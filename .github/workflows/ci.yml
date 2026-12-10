@@ -42,7 +42,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-14, ubuntu-latest]
+        os: [macos-15, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read
@@ -114,7 +114,7 @@ jobs:
           exit "$missing"
 
   build-smoke:
-    runs-on: macos-14
+    runs-on: macos-15
     permissions:
       contents: read
     steps:

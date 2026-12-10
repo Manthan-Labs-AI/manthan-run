@@ -360,6 +360,42 @@
         "LICENSES/README.md"
       ],
       "reason": "Source URL of the Apache License 2.0 text in LICENSES/."
+    },
+    {
+      "host": "claude.ai",
+      "pathPrefixes": [
+        "/install.sh",
+        "/install.ps1"
+      ],
+      "onlyIn": [
+        "scripts/manthan-launch.ts",
+        "scripts/manthan-launch.test.ts"
+      ],
+      "reason": "Official Claude Code install commands, printed by `manthan launch` when the client is missing. Never fetched or run by the runtime."
+    },
+    {
+      "host": "opencode.ai",
+      "pathPrefixes": [
+        "/config.json",
+        "/install",
+        "/v2/install",
+        "/docs"
+      ],
+      "onlyIn": [
+        "scripts/manthan-launch.ts",
+        "scripts/manthan-launch.test.ts"
+      ],
+      "reason": "OpenCode's configuration schema id in the inline configuration `manthan launch` passes, and its official install commands printed when the client is missing. Never fetched or run by the runtime."
+    },
+    {
+      "host": "code.claude.com",
+      "pathPrefixes": [
+        "/docs/"
+      ],
+      "onlyIn": [
+        "scripts/manthan-launch.ts"
+      ],
+      "reason": "Public Claude Code environment-variable reference, cited in a comment next to the variables it explains. Never fetched."
     }
   ],
   "ipv4": [

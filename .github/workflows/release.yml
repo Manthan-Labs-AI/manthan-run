@@ -14,11 +14,14 @@
 #            environment. This job checks out nothing and runs no code from the repository.
 #   verify   CI signing only: verifies the signed manifest against PUBLIC_RELEASE_PUBKEYS of the
 #            tagged source and every artifact against it. A failure stops the release.
-#   release  creates a DRAFT release with the artifacts
+#   release  creates a DRAFT release with the artifacts, then attaches the LGPL corresponding source
+#            (copied from the never-published store draft LGPL_STORE and checked against
+#            docs/legal/LGPL-SOURCE-SHA256SUMS before upload)
 #
-# Default mode is offline signing: this workflow never sees the signing key. The draft release is
-# verified and signed outside CI, the signature is attached, and only then is the release
-# published. CI signing runs only when the repository variable RELEASE_SIGNING_MODE is "ci".
+# Default mode: this workflow never sees the signing key. The publisher verifies the draft
+# (provenance attestation, checksums, manifest, LGPL set), signs it outside this repository, attaches
+# the signatures, and only then publishes. CI signing in this repository runs only when the repository
+# variable RELEASE_SIGNING_MODE is "ci" (not used).
 # Fail closed: release-verify.yml re-verifies every published release and turns it back into a
 # draft when the signed manifest is missing or does not verify. There is no unsigned public release.
 #
@@ -42,7 +45,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-14
+    runs-on: macos-15
     permissions:
       contents: read
       id-token: write
@@ -213,7 +216,7 @@ jobs:
     # CI signing only. Runs the verifier of the tagged source with its own PUBLIC_RELEASE_PUBKEYS.
     if: vars.RELEASE_SIGNING_MODE == 'ci'
     needs: [build, sign]
-    runs-on: macos-14
+    runs-on: macos-15
     permissions:
       contents: read
     steps:
@@ -245,7 +248,9 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-          sparse-checkout: CHANGELOG.md
+          sparse-checkout: |
+            CHANGELOG.md
+            docs/legal/LGPL-SOURCE-SHA256SUMS
           sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
@@ -259,3 +264,25 @@ jobs:
           # A draft is visible to maintainers only. It is published after the signature is
           # attached and verified, never before.
           gh release create "$TAG" artifacts/* --draft --verify-tag --title "$TAG" --notes-file CHANGELOG.md
+      - name: Attach the LGPL corresponding source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          # The never-published draft holding the corresponding source of the pinned Bun. Renamed with
+          # docs/legal when Bun changes (oss/publish/publish.ts LGPL_STORE_TAG).
+          LGPL_STORE: lgpl-sources-bun-0d9b296a
+        run: |
+          set -euo pipefail
+          sums="$GITHUB_WORKSPACE/docs/legal/LGPL-SOURCE-SHA256SUMS"
+          store=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"$LGPL_STORE\" and .draft) | .id")
+          if [ -z "$store" ]; then echo "LGPL source store $LGPL_STORE not found: the release stays a draft without it" >&2; exit 1; fi
+          mkdir -p "$RUNNER_TEMP/lgpl"
+          cd "$RUNNER_TEMP/lgpl"
+          awk '{print $2}' "$sums" | while read -r name; do
+            id=$(gh api "repos/$GITHUB_REPOSITORY/releases/$store/assets?per_page=100" --jq ".[] | select(.name == \"$name\") | .id")
+            if [ -z "$id" ]; then echo "store lacks $name" >&2; exit 1; fi
+            gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$id" > "$name"
+          done
+          sha256sum --check "$sums"
+          cp "$sums" LGPL-SOURCE-SHA256SUMS
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" $(awk '{print $2}' "$sums") LGPL-SOURCE-SHA256SUMS

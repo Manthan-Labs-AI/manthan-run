@@ -578,25 +578,34 @@ describe("local server: bind and key", () => {
       MANTHAN_TEST_ENGINE_URL: mock.url,
     });
     try {
-      // /health needs the key too, so wait for the port.
-      const deadline = Date.now() + 20_000;
-      while (!(await portListening(p)) && Date.now() < deadline) await Bun.sleep(100);
+      // Event-driven, so a slow start on a busy machine only waits longer: the key file appears before the
+      // server listens; readiness is /health answering 200 with that key; the CLI exiting fails at once.
       const keyPath = join(h.stateDir, "local-api-key");
-      expect(existsSync(keyPath)).toBe(true);
+      let exitCode: number | null = null;
+      void c.exited.then((code) => {
+        exitCode = code;
+      });
+      while (!existsSync(keyPath) || readFileSync(keyPath, "utf8").trim().length < 32) {
+        if (exitCode !== null) throw new Error(`the CLI exited with ${exitCode} before writing the key:\n${c.output()}`);
+        await Bun.sleep(100);
+      }
       expect(statSync(keyPath).mode & 0o777).toBe(0o600);
       const key = readFileSync(keyPath, "utf8").trim();
       expect(key.length).toBeGreaterThanOrEqual(32);
+      await waitForLocalServer(c, p, 50_000, { authorization: `Bearer ${key}` });
       expect(c.output()).not.toContain(key);
 
       const url = `http://127.0.0.1:${p}/health`;
-      expect((await fetch(url)).status).toBe(401);
-      expect((await fetch(url, { headers: { authorization: "Bearer wrong" } })).status).toBe(401);
-      expect((await fetch(url, { headers: { authorization: `Bearer ${key}` } })).status).toBe(200);
-      expect((await fetch(url, { headers: { "x-api-key": key } })).status).toBe(200);
+      const get = (headers: Record<string, string> = {}) => fetch(url, { headers, signal: AbortSignal.timeout(10_000) }).then((r) => r.status);
+      expect(await get()).toBe(401);
+      expect(await get({ authorization: "Bearer wrong" })).toBe(401);
+      expect(await get({ authorization: `Bearer ${key}` })).toBe(200);
+      expect(await get({ "x-api-key": key })).toBe(200);
     } finally {
       c.kill();
-      await c.exited;
+      // SIGKILL ends the CLI; never wait on its output pipes for longer than a moment.
+      await Promise.race([c.exited, Bun.sleep(5_000)]);
       h.cleanup();
     }
-  }, 40_000);
+  }, 60_000);
 });

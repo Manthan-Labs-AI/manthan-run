@@ -121,6 +121,7 @@ describe("installManthanToPath", () => {
     try {
       writeFileSync(src, "#!/bin/sh\necho manthan\n");
       chmodSync(src, 0o755);
+      // The install record goes to a temp file: a test run must never touch the real ~/.infer-pool/cli.json.
       const statePath = join(dir, "cli.json");
       const r = installManthanToPath({ sourcePath: src, destPath: dest, statePath });
       expect(JSON.parse(readFileSync(statePath, "utf8")).binaryPath).toBe(dest);

@@ -5,9 +5,9 @@
     "version": "1.0.0"
   },
   "version": "0.1.0",
-  "fileCount": 421,
-  "bytes": 4729355,
-  "treeSha256": "2022185495d754ad1e538cf57f6cf15800068d3e5016c7a990c870920f5bab3c",
+  "fileCount": 424,
+  "bytes": 4792482,
+  "treeSha256": "a5fd161ab93ad94cdd3ec25fccf7860c47ca5e5cdc2c931a24d2bcf2a1dfc458",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/bug_report.yml",
@@ -43,7 +43,7 @@
       "path": ".github/workflows/ci.yml",
       "bytes": 4429,
       "mode": "644",
-      "sha256": "b3a0acff59c1f2f2bf7f0bdf25e796305822d225552f6d301827432ff6713154"
+      "sha256": "7659a8e4709ceff56691a64ccdd4b1fb08ba0cfecbc5b8a01b1348f5ac38d19a"
     },
     {
       "path": ".github/workflows/codeql.yml",
@@ -55,13 +55,13 @@
       "path": ".github/workflows/release-verify.yml",
       "bytes": 2437,
       "mode": "644",
-      "sha256": "a2b52b31a4ca114121ab9985aeb0adc72df01f9f0e06adc79d6e1df7a2ca8a80"
+      "sha256": "f3b3f5e60a4a6bf31139c8ab1eb1e1c4bc28ec4c18ee767c12df559d7d292c02"
     },
     {
       "path": ".github/workflows/release.yml",
-      "bytes": 12460,
+      "bytes": 14211,
       "mode": "644",
-      "sha256": "045c853772f77849229779a1784182938d546dd7dbb9c41208f1f14e9e5a9f1d"
+      "sha256": "3c13bc03a4a89125b7b43450b91116b27f5449d1fd08b85608ced824cb9ba204"
     },
     {
       "path": ".github/workflows/scorecard.yml",
@@ -821,9 +821,9 @@
     },
     {
       "path": "apps/agent/src/local-server.e2e.test.ts",
-      "bytes": 26685,
+      "bytes": 27274,
       "mode": "644",
-      "sha256": "c82475522bb0d73eb96cfd5fbec11254c51ea25c76dd2079bbd51b16af248644"
+      "sha256": "b6a9c6874cbbf7bcaeb8443204ed88af2796755d740fe31e7b027f1032cd502d"
     },
     {
       "path": "apps/agent/src/local-server.test.ts",
@@ -1193,9 +1193,9 @@
     },
     {
       "path": "apps/agent/src/testing/local-cli.ts",
-      "bytes": 7845,
+      "bytes": 7892,
       "mode": "644",
-      "sha256": "966d18fcfd5cd4a0c16b885d3852d340e852600f58f727af3e9722cd5db0980f"
+      "sha256": "b9dfc87ff0fcdd3f696164f7da35932747bcc0eac1190f116b3f115b6e45ab16"
     },
     {
       "path": "apps/agent/src/testing/mock-engine-bin.ts",
@@ -1312,6 +1312,12 @@
       "sha256": "b042c5688f7648a00c6206e21d92c4590145e3e5c997ce4049ff4a2c959c3e06"
     },
     {
+      "path": "docs/legal/LGPL-SOURCE-SHA256SUMS",
+      "bytes": 469,
+      "mode": "644",
+      "sha256": "fc42880c9e4bc7d9c0d068ceac606718213595e015073f4a4758adf4b8fae0a3"
+    },
+    {
       "path": "docs/legal/MLX-RUNTIME.md",
       "bytes": 2695,
       "mode": "644",
@@ -1337,15 +1343,15 @@
     },
     {
       "path": "oss/check-public-git.test.ts",
-      "bytes": 14855,
+      "bytes": 15465,
       "mode": "644",
-      "sha256": "c42988b8207585d28247ad55552e7b75b8df1a2a2b0e7633a31669c83186a802"
+      "sha256": "3a7bb1bd4169b8b07f68fdbcd5112cf9e67b6a67093d08312c304fe57b4ff6f6"
     },
     {
       "path": "oss/check-public-git.ts",
-      "bytes": 22010,
+      "bytes": 22729,
       "mode": "644",
-      "sha256": "7021d5786f60fa6f4f646e13222d6c54a2d343370808441173438a9a60adc650"
+      "sha256": "3f2c26c65989e10bcdfe8cc215b1c12bd9097507ad335b36959de26bc2372c6d"
     },
     {
       "path": "oss/check-release-binary.test.ts",
@@ -1361,9 +1367,9 @@
     },
     {
       "path": "oss/host-allowlist.json",
-      "bytes": 11177,
+      "bytes": 12324,
       "mode": "644",
-      "sha256": "ae7cfc78707374d014b390bded1bcab062911bc28c7e1e632cf5fd346a92fd52"
+      "sha256": "84c438586cf26db132ab5934d82adbfcd9b041a2e78896d7e13aa779c5b65609"
     },
     {
       "path": "oss/licenses.test.ts",
@@ -1594,6 +1600,18 @@
       "sha256": "2c60a4e23687bfc2bbf613c6eaa429051cf0a4e5cc7cc7f0a6422306787ed6ad"
     },
     {
+      "path": "scripts/manthan-launch.test.ts",
+      "bytes": 20772,
+      "mode": "644",
+      "sha256": "4994c23880ddfed615d04d62434e61fe6144bddbd6d26091765ed64d6304e175"
+    },
+    {
+      "path": "scripts/manthan-launch.ts",
+      "bytes": 29286,
+      "mode": "644",
+      "sha256": "05ffa485b0cd1ae639e6ae9f4b73153f5d192fc0443d9df966fca23f30d6badb"
+    },
+    {
       "path": "scripts/manthan-local-models.ts",
       "bytes": 35515,
       "mode": "644",
@@ -1661,9 +1679,9 @@
     },
     {
       "path": "scripts/manthan-node.ts",
-      "bytes": 130835,
+      "bytes": 134208,
       "mode": "644",
-      "sha256": "dfdbd0383b4b7601ca209cd4143591fd116ec729a03d690df70124bdee4f4e5c"
+      "sha256": "f205c0fbd4b3203d8edb462811ba337620ad1b83cf5e0ed874177ffa9d8f6736"
     },
     {
       "path": "scripts/manthan-notices-bundle.ts",
@@ -1709,9 +1727,9 @@
     },
     {
       "path": "scripts/manthan-self-update.test.ts",
-      "bytes": 4478,
+      "bytes": 4588,
       "mode": "644",
-      "sha256": "0c6e7e21f04e9218cac46f3c890cd4becfdd7c1bc35a4086b356c091a3afa21f"
+      "sha256": "3dc9fa3db06de9abb7c9bcb949f7e2a52dc057e7a771529fae5873d63320ed24"
     },
     {
       "path": "scripts/manthan-self-update.ts",
@@ -2159,9 +2177,9 @@
     },
     {
       "path": "shared/model-artifacts.ts",
-      "bytes": 20129,
+      "bytes": 24383,
       "mode": "644",
-      "sha256": "254a3fb659f454d8ce6fda8b3b39414b385442a036e80f2a26c56f223c3d06c3"
+      "sha256": "aa0b993e869d8a4a6a8c6259c3c54e3c2c00da6790c615310b4ede88a5bb7250"
     },
     {
       "path": "shared/model-capabilities.ts",

@@ -59,8 +59,22 @@ export type CheckOptions = {
 };
 export type CheckResult = { ok: boolean; findings: Finding[]; commits: number; objects: { reachable: number; stored: number }; files: number };
 
+/**
+ * The environment for a git child without what a git hook exports (GIT_DIR, GIT_INDEX_FILE, GIT_WORK_TREE,
+ * GIT_AUTHOR_*, GIT_COMMITTER_*, ...). Run from a pre-commit hook, those would point the child at the
+ * outer repository or give its commits the outer commit's identity and date.
+ */
+export function gitChildEnv(base: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  const out: NodeJS.ProcessEnv = {};
+  for (const [k, v] of Object.entries(base)) {
+    if (/^GIT_(AUTHOR_|COMMITTER_)/.test(k) || /^GIT_(DIR|INDEX_FILE|WORK_TREE|PREFIX|COMMON_DIR|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES|NAMESPACE|QUARANTINE_PATH)$/.test(k)) continue;
+    out[k] = v;
+  }
+  return out;
+}
+
 function git(repo: string, args: string[], env?: Record<string, string>): { status: number; out: string; err: string } {
-  const r = spawnSync("git", ["-C", repo, ...args], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024, env: { ...process.env, GIT_TERMINAL_PROMPT: "0", ...env } });
+  const r = spawnSync("git", ["-C", repo, ...args], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024, env: { ...gitChildEnv(), GIT_TERMINAL_PROMPT: "0", ...env } });
   return { status: r.status ?? 1, out: r.stdout ?? "", err: r.stderr ?? "" };
 }
 
@@ -149,7 +163,7 @@ function headTree(repo: string): { path: string; mode: string; sha256: string; t
     return { mode, type, oid, path };
   });
   const blobs = entries.filter((e) => e.type === "blob");
-  const batch = spawnSync("git", ["-C", repo, "cat-file", "--batch"], { input: blobs.map((b) => b.oid).join("\n") + "\n", maxBuffer: 1024 * 1024 * 1024 });
+  const batch = spawnSync("git", ["-C", repo, "cat-file", "--batch"], { env: gitChildEnv(), input: blobs.map((b) => b.oid).join("\n") + "\n", maxBuffer: 1024 * 1024 * 1024 });
   const buf = batch.stdout as Buffer;
   const out: { path: string; mode: string; sha256: string; type: string }[] = entries.filter((e) => e.type !== "blob").map((e) => ({ path: e.path, mode: e.mode, sha256: "", type: e.type }));
   let off = 0;

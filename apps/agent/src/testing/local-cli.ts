@@ -196,7 +196,7 @@ export function portListening(port: number): Promise<boolean> {
 }
 
 /** Poll `/health` until the local server says ready, the child exits, or time runs out. */
-export async function waitForLocalServer(child: CliChild, port: number, timeoutMs = 30_000): Promise<void> {
+export async function waitForLocalServer(child: CliChild, port: number, timeoutMs = 30_000, headers: Record<string, string> = {}): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   let exitCode: number | null = null;
   void child.exited.then((c) => {
@@ -207,7 +207,7 @@ export async function waitForLocalServer(child: CliChild, port: number, timeoutM
       throw new Error(`the CLI exited with ${exitCode} before the local server was ready:\n${child.output()}`);
     }
     try {
-      const res = await fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(1000) });
+      const res = await fetch(`http://127.0.0.1:${port}/health`, { headers, signal: AbortSignal.timeout(1000) });
       if (res.ok) {
         const body = (await res.json()) as { ready?: boolean };
         if (body.ready) return;

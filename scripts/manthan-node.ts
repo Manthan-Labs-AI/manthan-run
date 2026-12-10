@@ -126,6 +126,7 @@ import {
 import type { MacCatalogEntry, MacGgufBuild } from "../shared/mac-catalog-types";
 import { productText } from "../shared/product-text";
 import { cmdMigrate } from "./manthan-migrate";
+import { launch, LaunchError, parseLaunchArgs, type LaunchArgs, type LaunchIO } from "./manthan-launch";
 import { describeStateDir } from "../shared/state-dir";
 import {
   BACKEND_CHOICE_ERROR,
@@ -205,6 +206,7 @@ import {
   redeemInstallCode,
   removeStoredKey,
   runSelector,
+  trustedApiOrigin,
   verifyConnection,
   withStoredKey,
   writeConfigRecord,
@@ -232,6 +234,7 @@ export type ManthanConfig = {
 };
 
 export type CliCommand =
+  | "launch"
   | "configure"
   | "run"
   | "pull"
@@ -295,6 +298,8 @@ export type ParsedCli = {
   backendSet?: string;
   /** `connect claude` target. */
   connectTarget?: string;
+  /** `manthan launch ...`: its own arguments, parsed by scripts/manthan-launch.ts. */
+  launchArgv?: string[];
   /** `connect claude --write-policy`. */
   writePolicy: boolean;
   /** `connect claude --uninstall`. */
@@ -694,6 +699,12 @@ export function parseCli(argv: string[]): ParsedCli {
 
   const cmd = argv[0]!;
   let rest = argv.slice(1);
+  if (cmd === "launch") {
+    // Its own flags and `-- <client args>`: parsed by manthan-launch.ts, never by the loop below.
+    out.command = "launch";
+    out.launchArgv = rest;
+    return out;
+  }
   if (cmd === "configure" || cmd === "config") {
     out.command = "configure";
   } else if (cmd === "run" || cmd === "start") {
@@ -747,11 +758,11 @@ export function parseCli(argv: string[]): ParsedCli {
     out.command = "version";
   } else if (cmd.startsWith("-")) {
     throw new Error(
-      `Unknown command "${cmd}". Use: manthan serve | run | pull | rm | ps | status | models | setup | connect | disconnect | mode | configure | update | migrate | install | doctor | help`,
+      `Unknown command "${cmd}". Use: manthan serve | run | pull | rm | ps | status | models | setup | connect | launch | disconnect | mode | configure | update | migrate | install | doctor | help`,
     );
   } else {
     throw new Error(
-      `Unknown command "${cmd}". Use: manthan serve | run | pull | rm | ps | status | models | setup | connect | disconnect | mode | configure | update | migrate | install | doctor | help`,
+      `Unknown command "${cmd}". Use: manthan serve | run | pull | rm | ps | status | models | setup | connect | launch | disconnect | mode | configure | update | migrate | install | doctor | help`,
     );
   }
 
@@ -1020,6 +1031,10 @@ Commands:
   manthan status          Mode, workspace, where the key is kept, then the local server (--check asks Manthan)
   manthan setup           Choose again: run locally or connect to Manthan Cloud
   manthan connect         Connect this Mac (install code with --code, or --key-stdin; checked before it is saved)
+  manthan launch [claude|opencode] [--model <id>]
+                          Start Claude Code or OpenCode in this folder on your Manthan models, with the
+                          key \`manthan connect\` saved (set only for that run; no config file is written).
+                          --yes accepts a pay-as-you-go model; opencode --config prints the config
   manthan disconnect      Remove the saved key from this Mac; models and settings stay
   manthan mode local|connected
                           Switch the saved mode without reconnecting
@@ -3159,6 +3174,74 @@ async function connectAccount(flags: ParsedCli, opts: { quietIntro?: boolean }):
   console.log(`[manthan] Connected to Manthan Cloud (workspace ${enterpriseId}). Key stored in ${rec.apiKeyStorage === "keychain" ? "the macOS Keychain" : `${CONFIG_PATH} (0600)`}.`);
 }
 
+/**
+ * `manthan launch [claude|opencode]`: the saved key (or the connect flow when none is saved), then
+ * scripts/manthan-launch.ts. Exits with the client's exit code.
+ */
+async function cmdLaunch(flags: ParsedCli): Promise<void> {
+  const fail = (err: unknown): never => {
+    if (err instanceof LaunchError || err instanceof AccountError) {
+      console.error(`[manthan] ${err.message}`);
+      process.exit(err.exitCode);
+    }
+    throw err;
+  };
+  let args: LaunchArgs;
+  try {
+    args = parseLaunchArgs(flags.launchArgv ?? []);
+  } catch (err) {
+    return fail(err);
+  }
+  const interactive = interactiveTerminal(process.env, false);
+  let cfg = configState() === "valid" ? loadConfig() : null;
+  if (!cfg) {
+    if (!interactive) {
+      return fail(new LaunchError("No Manthan connection is saved on this computer. Run `manthan connect --code <install code>` first, then `manthan launch` again."));
+    }
+    // Connecting for the launcher must not change how `manthan run` behaves: a saved local choice stays.
+    const priorMode = savedModeOf(CONFIG_PATH);
+    await connectAccount({ ...flags, yes: false }, {});
+    if (priorMode === "local") saveModeChoice("local");
+    cfg = loadConfig();
+    if (!cfg) return fail(new LaunchError("The connection was not saved. Run `manthan connect` and try again."));
+  }
+  let apiBase: string;
+  try {
+    apiBase = trustedApiOrigin(cfg.apiHost);
+  } catch (err) {
+    return fail(err);
+  }
+  const io: LaunchIO = {
+    interactive,
+    log: (line) => console.log(line),
+    confirm: (q) => confirmYesNo(`${q} [y/N]`),
+    choose: async (title, lines, defaultIndex) => {
+      console.log(title);
+      for (const l of lines) console.log(l);
+      const rl = createInterface({ input, output });
+      try {
+        for (;;) {
+          const hint = defaultIndex >= 0 ? ` [${defaultIndex + 1}]` : "";
+          const a = (await rl.question(`Number${hint} (q to cancel): `)).trim();
+          if (/^q(uit)?$/i.test(a)) return null;
+          if (!a && defaultIndex >= 0) return defaultIndex;
+          const n = Number(a);
+          if (Number.isInteger(n) && n >= 1 && n <= lines.length) return n - 1;
+          console.log(`Type a number from 1 to ${lines.length}.`);
+        }
+      } finally {
+        rl.close();
+      }
+    },
+  };
+  try {
+    const code = await launch(args, { apiBase, apiKey: cfg.apiKey, enterpriseId: cfg.enterpriseId || undefined }, io);
+    process.exit(code);
+  } catch (err) {
+    fail(err);
+  }
+}
+
 async function cmdDisconnect(): Promise<void> {
   const prior = readConfigRecord(CONFIG_PATH);
   if (!prior || !apiKeyOf(CONFIG_PATH, prior) && prior.apiKeyStorage !== "keychain") {
@@ -3326,6 +3409,9 @@ async function main(): Promise<void> {
       return;
     case "licenses":
       cmdLicenses();
+      return;
+    case "launch":
+      await cmdLaunch(flags);
       return;
     case "configure":
       await runConfigureInteractive(flags);

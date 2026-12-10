@@ -183,6 +183,55 @@ const MODEL_LICENSES: Record<string, ModelLicense> = {
   "glm-5.3-flash-selfhost": { license: "MIT", scope: "manthan_licensee", source: "huggingface.co/RedHatAI/GLM-5.3-Flash-NVFP4 card, revision 4756632d (license: mit; MIT permits hosting as a service), read 2026-11-30" },
   // HF card and LICENSE at the pinned revision: MIT (weights and code), not gated. Self-host only.
   "deepseek-v4-flash-0731-selfhost": { license: "MIT", scope: "manthan_licensee", source: "huggingface.co/deepseek-ai/DeepSeek-V4-Flash-0731 card and LICENSE, revision 7872f01b (license: mit; MIT permits hosting as a service), read 2026-11-30" },
+  // License records read 2026-12-07 from the official Hugging Face cards and LICENSE files.
+  // DeepSeek V4.1 Flash: deepseek-ai/DeepSeek-V4.1-Flash (revision 314113f8, not gated) and its
+  // -1017 build (revision 08c8657f, not gated): license: mit, LICENSE is the
+  // standard MIT text (Copyright (c) 2023 DeepSeek). MIT permits commercial use, sale and hosting as
+  // a service; the only condition is keeping the copyright and permission notice.
+  "deepseek-v4.1-flash": {
+    license: "MIT",
+    scope: "manthan_licensee",
+    source: "huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash card (revision 314113f8) and huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017 card (revision 08c8657f): license mit, LICENSE https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/LICENSE (standard MIT; commercial use and hosting as a service permitted), read 2026-12-07",
+  },
+  // A faster serving tier of the same weights (DeepSeek-V4.1-Flash-1017): the same license record as
+  // deepseek-v4.1-flash.
+  "deepseek-v4.1-flash-fast": {
+    license: "MIT",
+    scope: "manthan_licensee",
+    source: "Same weights as deepseek-v4.1-flash: huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017 card (revision 08c8657f): license mit, LICENSE https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/LICENSE (standard MIT; commercial use and hosting as a service permitted), read 2026-12-07",
+  },
+  // DeepSeek V4 Pro: deepseek-ai/DeepSeek-V4-Pro-0813 (revision 72e1d323, not
+  // gated; DeepSeek's deepseek-v4-pro is V4-Pro-0813): license mit, standard MIT LICENSE.
+  "deepseek-v4-pro": {
+    license: "MIT",
+    scope: "manthan_licensee",
+    source: "huggingface.co/deepseek-ai/DeepSeek-V4-Pro-0813 card (revision 72e1d323): license mit, LICENSE https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro-0813/blob/main/LICENSE (standard MIT; commercial use and hosting as a service permitted), read 2026-12-07",
+  },
+  // GLM-5.3: zai-org/GLM-5.3 (revision ba32f8c1, not gated): license other, license_name glm-5.3.
+  // The GLM-5.3 License is an MIT-style grant (use, copy, modify, distribute, sublicense, sell; run,
+  // deploy, fine-tune) with the notice kept. One added condition: a licensee running a Model as a
+  // Service business whose aggregate revenue with affiliates exceeds USD 10 billion in any 12
+  // consecutive months must pass Z.AI's security review before commercial use. Manthan is far
+  // below that threshold, so commercial hosting is permitted. Re-review if that ever changes.
+  "glm-5.3": {
+    license: "GLM-5.3 License",
+    scope: "manthan_licensee",
+    source: "huggingface.co/zai-org/GLM-5.3 card (revision ba32f8c1, license: other, license_name glm-5.3) and LICENSE https://huggingface.co/zai-org/GLM-5.3/blob/main/LICENSE (MIT-style grant incl. sell and deploy; Model as a Service needs Z.AI security review only above USD 10B aggregate revenue in 12 months), read 2026-12-07",
+  },
+  // Kimi K3.1 Pro: moonshotai/Kimi-K3.1-Pro (revision 80aff651, not gated): license other,
+  // license_name kimi-k3.1-pro. The Kimi K3.1-Pro License is an MIT-style grant (use, copy, modify,
+  // distribute, sublicense, sell; run, deploy) with the notice kept, plus: (2) a Model as a Service
+  // business whose aggregate revenue with affiliates exceeds USD 20 million in any 12 consecutive
+  // months needs a separate agreement with Moonshot AI before commercial use; (3) a product with
+  // more than 100 million monthly active users or more than USD 20 million monthly revenue must
+  // display "Kimi K3.1-Pro" prominently. Manthan is below both thresholds today, so commercial
+  // hosting is permitted. Operator note: re-review this record before Manthan's aggregate revenue
+  // approaches USD 20 million in 12 months.
+  "kimi-k3.1-pro": {
+    license: "Kimi K3.1-Pro License",
+    scope: "manthan_licensee",
+    source: "huggingface.co/moonshotai/Kimi-K3.1-Pro card (revision 80aff651, license: other, license_name kimi-k3.1-pro) and LICENSE https://huggingface.co/moonshotai/Kimi-K3.1-Pro/blob/main/LICENSE (MIT-style grant incl. sell and deploy; Model as a Service needs a Moonshot AI agreement above USD 20M aggregate revenue in 12 months; name display above 100M MAU or USD 20M monthly revenue), read 2026-12-07",
+  },
   "qwen2.5-3b": { license: "qwen-research", scope: "unsafe", source: `${RESEARCH} section 2 finding 6 (non-commercial)` },
   "iquest-coder-v1-14b-thinking": { license: null, scope: "unsafe", source: `${RESEARCH} section 2 finding 6 (GGUF repos declare no license)` },
   // Read 2026-11-26 from the Hugging Face cards (commercial use and hosting as a service: yes).

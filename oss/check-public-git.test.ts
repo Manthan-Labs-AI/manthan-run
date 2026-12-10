@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { type CheckOptions, checkPublicGit, identityProblem } from "./check-public-git";
+import { type CheckOptions, checkPublicGit, gitChildEnv, identityProblem } from "./check-public-git";
 
 const work = mkdtempSync(join(realpathSync(tmpdir()), "oss-public-git-"));
 const savedEnv: Record<string, string | undefined> = {};
@@ -39,7 +39,7 @@ const OPTS: CheckOptions = { allowIdentities: [BOT_ID], denylistPath: null, loca
 const webmail = (local: string) => `${local}@${["gmail", "com"].join(".")}`;
 
 function run(cwd: string, args: string[], env: Record<string, string> = {}): string {
-  const r = spawnSync("git", args, { cwd, encoding: "utf8", env: { ...process.env, ...ISOLATED_ENV, TZ: "UTC", ...env } });
+  const r = spawnSync("git", args, { cwd, encoding: "utf8", env: { ...gitChildEnv(), ...ISOLATED_ENV, TZ: "UTC", ...env } });
   if (r.status !== 0) throw new Error(`git ${args.join(" ")} failed: ${r.stderr}`);
   return r.stdout;
 }
@@ -176,7 +176,7 @@ describe("hooks and history", () => {
 
   test("an object that no commit reaches is refused", () => {
     const dir = initRepo("stray");
-    spawnSync("git", ["hash-object", "-w", "--stdin"], { cwd: dir, input: "left over from an earlier add\n", env: { ...process.env, ...ISOLATED_ENV } });
+    spawnSync("git", ["hash-object", "-w", "--stdin"], { cwd: dir, input: "left over from an earlier add\n", env: { ...gitChildEnv(), ...ISOLATED_ENV } });
     expect(details(dir).join("\n")).toContain("history: 1 object(s) in the repository are not reachable from the commit history");
   });
 
@@ -271,9 +271,17 @@ describe("commit metadata", () => {
     const head = run(dir, ["cat-file", "commit", "HEAD"]);
     const i = head.indexOf("\n\n");
     const signed = `${head.slice(0, i)}\ngpgsig -----BEGIN SSH SIGNATURE-----\n U1NIU0lHAAAAAQ==\n -----END SSH SIGNATURE-----${head.slice(i)}`;
-    const oid = spawnSync("git", ["hash-object", "-t", "commit", "-w", "--stdin"], { cwd: dir, input: signed, encoding: "utf8", env: { ...process.env, ...ISOLATED_ENV } }).stdout.trim();
+    const oid = spawnSync("git", ["hash-object", "-t", "commit", "-w", "--stdin"], { cwd: dir, input: signed, encoding: "utf8", env: { ...gitChildEnv(), ...ISOLATED_ENV } }).stdout.trim();
     run(dir, ["update-ref", "refs/heads/main", oid]);
     const d = details(dir, { ...OPTS, allowHistory: true }).join("\n");
     expect(d).toContain("carries a commit signature");
   });
 });
+
+describe("run from a git hook", () => {
+  test("git children never inherit what a hook exports (outer repository, identity, date)", () => {
+    const env = gitChildEnv({ PATH: "/usr/bin", HOME: "/h", GIT_DIR: "/outer/.git", GIT_INDEX_FILE: "/outer/.git/index", GIT_WORK_TREE: "/outer", GIT_AUTHOR_NAME: "Someone", GIT_AUTHOR_EMAIL: "someone@example.net", GIT_AUTHOR_DATE: "@1800000000 +0530", GIT_COMMITTER_NAME: "Someone", GIT_COMMITTER_DATE: "@1800000000 +0530", GIT_TERMINAL_PROMPT: "0" });
+    expect(env).toEqual({ PATH: "/usr/bin", HOME: "/h", GIT_TERMINAL_PROMPT: "0" });
+  });
+});
+
