@@ -1,0 +1,190 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:76bb0003-913c-5593-8a68-8fa89ed4b44a",
+  "version": 1,
+  "metadata": {
+    "component": {
+      "type": "application",
+      "name": "manthan-run",
+      "version": "0.1.0",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ]
+    },
+    "tools": [
+      {
+        "name": "oss/licenses.ts"
+      }
+    ]
+  },
+  "components": [
+    {
+      "type": "library",
+      "name": "llama.cpp (runtime b11146-slotckpt1)",
+      "version": "b11146 (commit 7fe450e), build b11146-slotckpt1, patches: b11146-slot-checkpoint-persist, b11146-required-tool-grammar",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/ggml-org/llama.cpp"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "llama.cpp (runtime llama-latest)",
+      "version": "v1.1.0 (commit 1715275), build v1.1.0-manthan1, patches: v1.1.0-required-tool-grammar",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/ggml-org/llama.cpp"
+        }
+      ]
+    },
+    {
+      "type": "platform",
+      "name": "Bun (JavaScript runtime embedded in the compiled binary)",
+      "version": "1.3.14 (tag bun-v1.3.14, commit 0d9b296af33f2b851fcbf4df3e9ec89751734ba4)",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT for Bun itself; statically linked components under their own licences, including LGPL-2.0 (JavaScriptCore/WebKit, as stated by Bun) and LGPL-2.1 (TinyCC)"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/oven-sh/bun/tree/bun-v1.3.14"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "Devstral chat template (apps/agent/chat-templates/devstral-small-2507.jinja)",
+      "version": "as committed",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40types/bun@1.4.5",
+      "name": "@types/bun",
+      "version": "1.4.5",
+      "scope": "excluded",
+      "purl": "pkg:npm/%40types/bun@1.4.5",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40types/node@26.1.1",
+      "name": "@types/node",
+      "version": "26.1.1",
+      "scope": "excluded",
+      "purl": "pkg:npm/%40types/node@26.1.1",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/bun-types@1.4.5",
+      "name": "bun-types",
+      "version": "1.4.5",
+      "scope": "excluded",
+      "purl": "pkg:npm/bun-types@1.4.5",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "license_text",
+          "value": "missing"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/typescript@5.9.3",
+      "name": "typescript",
+      "version": "5.9.3",
+      "scope": "excluded",
+      "purl": "pkg:npm/typescript@5.9.3",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/undici-types@8.3.0",
+      "name": "undici-types",
+      "version": "8.3.0",
+      "scope": "excluded",
+      "purl": "pkg:npm/undici-types@8.3.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a6db8096b2707bc0102d256917d4d33f298ba36d8c3f25de067a2b5bb379db27"
+        }
+      ]
+    }
+  ]
+}

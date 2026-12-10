@@ -1,0 +1,9 @@
+# Tests need no database and no network. The preload only points the Manthan state directory
+# at a temp folder, so no test touches the real one.
+[test]
+preload = ["./shared/testing/test-home-guard.ts"]
+pathIgnorePatterns = [
+  "node_modules/**",
+  "dist/**",
+]
+

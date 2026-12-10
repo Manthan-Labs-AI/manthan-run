@@ -1,0 +1,24 @@
+node_modules/
+dist/
+build/
+*.log
+.DS_Store
+
+# Never committed: local configuration and credentials.
+.env
+.env.*
+*.pem
+*.key
+*.p12
+
+# Never committed: build output. Runtime archives and binaries come from the release workflow.
+*.tar.gz
+*.tgz
+*.zip
+*.gguf
+*.pyc
+__pycache__/
+
+# Local debug dumps and scan reports.
+manthan-debug/
+*.scan-report.json

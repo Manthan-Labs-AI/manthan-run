@@ -1,0 +1,33 @@
+{
+  "name": "manthan-run",
+  "version": "0.1.0",
+  "description": "Run open-weight models on a Mac with llama.cpp. Standalone, with an optional connected mode.",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "author": "Manthan Labs",
+  "homepage": "https://github.com/Manthan-Labs-AI/manthan-run",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Manthan-Labs-AI/manthan-run.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Manthan-Labs-AI/manthan-run/issues"
+  },
+  "engines": {
+    "bun": "1.3.14"
+  },
+  "packageManager": "bun@1.3.14",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "bun test",
+    "scan": "bun oss/scan.ts .",
+    "licenses": "bun oss/licenses.ts --root .",
+    "build": "bun scripts/build-manthan-public.ts"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@types/bun": "1.4.5",
+    "typescript": "5.9.3"
+  }
+}

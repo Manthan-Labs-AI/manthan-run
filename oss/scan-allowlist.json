@@ -1,0 +1,29 @@
+{
+  "entries": [
+    {
+      "scanner": "proprietary",
+      "rule": "*",
+      "path": "oss/scan/proprietary.ts",
+      "reason": "This file defines the scanner's own path and word rules, so it names the terms it looks for."
+    },
+    {
+      "scanner": "proprietary",
+      "rule": "word:lease",
+      "path": "apps/agent/src/slot-kv-guard.ts",
+      "reason": "A slot lease here is the reservation of one llama.cpp cache slot for one request. It is engine code, not a machine rental."
+    },
+    {
+      "scanner": "proprietary",
+      "rule": "word:lease",
+      "path": "apps/agent/src/slot-kv-guard.test.ts",
+      "reason": "Tests of the cache slot reservation in slot-kv-guard.ts. Same meaning as there."
+    },
+    {
+      "scanner": "proprietary",
+      "rule": "word:lease",
+      "path": "apps/agent/src/index.ts",
+      "contains": "lotLease",
+      "reason": "Uses of the cache slot reservation from slot-kv-guard.ts (beginSlotLease, slotLease). Other uses of the word in this file still fail."
+    }
+  ]
+}

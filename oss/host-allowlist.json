@@ -1,0 +1,393 @@
+{
+  "hosts": [
+    {
+      "host": "localhost",
+      "subdomains": true,
+      "reason": "Loopback. The runtime and its engine listen on the local machine."
+    },
+    {
+      "host": "huggingface.co",
+      "subdomains": true,
+      "reason": "Model weights are downloaded from here by pinned revision."
+    },
+    {
+      "host": "hf.co",
+      "subdomains": true,
+      "reason": "Short form of the model host."
+    },
+    {
+      "host": "github.com",
+      "pathPrefixes": [
+        "/ggml-org/llama.cpp",
+        "/Manthan-Labs-AI/manthan-run",
+        "/astral-sh/python-build-standalone/releases/download/"
+      ],
+      "reason": "Upstream engine source, this repository, and the pinned standalone Python the MLX backend installs on first use (checked by sha256). No other repository path is allowed."
+    },
+    {
+      "host": "files.pythonhosted.org",
+      "reason": "The pinned MLX wheels (mlx, mlx-metal, mlx-lm and their dependencies), downloaded on first MLX use and checked by sha256 before pip installs them with --no-index --require-hashes."
+    },
+    {
+      "host": "api.manthanlabs.io",
+      "onlyIn": [
+        "apps/agent/src/connect/defaults.ts"
+      ],
+      "reason": "Default endpoint of the optional connected mode. One module only."
+    },
+    {
+      "host": "manthanlabs.io",
+      "onlyIn": [
+        "README.md",
+        "SECURITY.md",
+        "CODE_OF_CONDUCT.md",
+        "GOVERNANCE.md",
+        "TRADEMARKS.md",
+        "CONTRIBUTING.md",
+        ".github/**",
+        "docs/**"
+      ],
+      "reason": "Company domain in role mailboxes and project documents. Not allowed in code."
+    },
+    {
+      "host": "example.com",
+      "subdomains": true,
+      "reason": "RFC 2606 documentation domain used in tests and docs."
+    },
+    {
+      "host": "example.org",
+      "subdomains": true,
+      "reason": "RFC 2606 documentation domain used in tests and docs."
+    },
+    {
+      "host": "example.net",
+      "subdomains": true,
+      "reason": "RFC 2606 documentation domain used in tests and docs."
+    },
+    {
+      "host": "example",
+      "subdomains": true,
+      "reason": "RFC 2606 reserved top-level domain."
+    },
+    {
+      "host": "test",
+      "subdomains": true,
+      "reason": "RFC 2606 reserved top-level domain for tests."
+    },
+    {
+      "host": "invalid",
+      "subdomains": true,
+      "reason": "RFC 2606 reserved top-level domain that never resolves."
+    },
+    {
+      "host": "www.apache.org",
+      "pathPrefixes": [
+        "/licenses/"
+      ],
+      "onlyIn": [
+        "LICENSE",
+        "NOTICE",
+        "THIRD_PARTY_NOTICES.md",
+        "apps/agent/chat-templates/**"
+      ],
+      "reason": "Licence text and licence headers refer to the licence URL."
+    },
+    {
+      "host": "www.contributor-covenant.org",
+      "onlyIn": [
+        "CODE_OF_CONDUCT.md"
+      ],
+      "reason": "The code of conduct refers to the Contributor Covenant by URL."
+    },
+    {
+      "host": "developercertificate.org",
+      "onlyIn": [
+        "CONTRIBUTING.md",
+        ".github/**"
+      ],
+      "reason": "Developer Certificate of Origin text."
+    },
+    {
+      "host": "keepachangelog.com",
+      "onlyIn": [
+        "CHANGELOG.md"
+      ],
+      "reason": "Changelog format reference."
+    },
+    {
+      "host": "semver.org",
+      "onlyIn": [
+        "CHANGELOG.md",
+        "docs/**"
+      ],
+      "reason": "Versioning scheme reference."
+    },
+    {
+      "host": "cyclonedx.org",
+      "onlyIn": [
+        "sbom.cdx.json",
+        "oss/licenses.ts"
+      ],
+      "reason": "SBOM schema identifier."
+    },
+    {
+      "host": "bun.sh",
+      "onlyIn": [
+        "README.md",
+        "docs/**",
+        "THIRD_PARTY_NOTICES.md",
+        "sbom.cdx.json",
+        "oss/licenses.ts"
+      ],
+      "reason": "Where to get the pinned JavaScript runtime."
+    },
+    {
+      "host": "jedisct1.github.io",
+      "pathPrefixes": [
+        "/minisign"
+      ],
+      "onlyIn": [
+        "SECURITY.md",
+        "docs/**",
+        "scripts/manthan-release-verify.ts"
+      ],
+      "reason": "Home page of the signature tool used to verify releases."
+    },
+    {
+      "host": "github.com",
+      "pathPrefixes": [
+        "/PrismML-Eng/llama.cpp/releases/download/"
+      ],
+      "onlyIn": [
+        "apps/agent/src/prism-bonsai-runtime.ts"
+      ],
+      "reason": "Release assets of the upstream engine fork that one model needs. One module only."
+    },
+    {
+      "host": "github.com",
+      "pathPrefixes": [
+        "/Kitware/CMake/releases/download/"
+      ],
+      "onlyIn": [
+        "scripts/build-llama-slot-ckpt.ts"
+      ],
+      "reason": "Portable CMake download for the engine build script when CMake is not installed."
+    },
+    {
+      "host": "github.com",
+      "pathPrefixes": [
+        "/astral-sh/python-build-standalone/releases/download/"
+      ],
+      "onlyIn": [
+        "scripts/pack-manthan-node.sh"
+      ],
+      "reason": "Pinned stand-alone Python that the pack script embeds for the optional Python engine."
+    },
+    {
+      "host": "github.com",
+      "pathPrefixes": [
+        "/Blaizzy/mlx-video"
+      ],
+      "onlyIn": [
+        "shared/video-generation.ts"
+      ],
+      "reason": "Pinned commit of the upstream video package, installed by pip from its repository."
+    },
+    {
+      "host": "github.com",
+      "pathPrefixes": [
+        "/MiniMax-AI/MiniMax-M2.7"
+      ],
+      "onlyIn": [
+        "shared/model-artifacts.ts"
+      ],
+      "reason": "Where the licence of one model was read. A provenance note, never fetched."
+    },
+    {
+      "host": "bootstrap.pypa.io",
+      "pathPrefixes": [
+        "/get-pip.py"
+      ],
+      "onlyIn": [
+        "scripts/pack-manthan-node.sh"
+      ],
+      "reason": "Official pip bootstrap script, used by the pack script on a build host without pip."
+    },
+    {
+      "host": "flashinfer.ai",
+      "pathPrefixes": [
+        "/whl/"
+      ],
+      "onlyIn": [
+        "apps/agent/src/flashinfer-precompiled.ts",
+        "apps/agent/src/flashinfer-precompiled.test.ts"
+      ],
+      "reason": "Python package index of the FlashInfer project, for precompiled GPU kernels on Linux GPU runtimes."
+    },
+    {
+      "host": "vllm.ai",
+      "subdomains": true,
+      "onlyIn": [
+        "apps/agent/src/runtimes/vllm.ts"
+      ],
+      "reason": "Upstream vLLM recipes and forum threads cited in comments next to the flags they explain. Never fetched."
+    },
+    {
+      "host": "ai.google.dev",
+      "pathPrefixes": [
+        "/gemma/"
+      ],
+      "onlyIn": [
+        "shared/model-artifacts.ts"
+      ],
+      "reason": "Licence page of one model family. A provenance note, never fetched."
+    },
+    {
+      "host": "all-hands.dev",
+      "onlyIn": [
+        "apps/agent/chat-templates/devstral-small-2507.jinja"
+      ],
+      "reason": "Part of the model's upstream default system prompt. The chat template is kept byte for byte."
+    },
+    {
+      "host": "nothf.co",
+      "onlyIn": [
+        "apps/agent/src/hf-host.test.ts"
+      ],
+      "reason": "Look-alike host in a negative test of the model-host check. Never contacted."
+    },
+    {
+      "host": "evilhuggingface.co",
+      "onlyIn": [
+        "apps/agent/src/hf-host.test.ts"
+      ],
+      "reason": "Look-alike host in a negative test of the model-host check. Never contacted."
+    },
+    {
+      "host": "www.apple.com",
+      "pathPrefixes": [
+        "/DTDs/"
+      ],
+      "onlyIn": [
+        "scripts/mac-signing/entitlements.plist"
+      ],
+      "reason": "Document type identifier in the header of a property list. Never fetched."
+    },
+    {
+      "host": "opencode.ai",
+      "pathPrefixes": [
+        "/config.json"
+      ],
+      "onlyIn": [
+        "README.md",
+        "docs/clients/opencode.md"
+      ],
+      "reason": "JSON schema id of the OpenCode configuration file, shown in the tested client setup. Read by the user's editor, never fetched by the runtime."
+    },
+    {
+      "host": "code.claude.com",
+      "pathPrefixes": [
+        "/docs/"
+      ],
+      "onlyIn": [
+        "shared/anthropic-messages.ts"
+      ],
+      "reason": "Public protocol reference for the Anthropic-compatible gateway, cited in a comment next to the model id rule it explains. Never fetched."
+    },
+    {
+      "host": "github.com",
+      "pathPrefixes": [
+        "/oven-sh/bun",
+        "/oven-sh/WebKit",
+        "/oven-sh/tinycc"
+      ],
+      "onlyIn": [
+        "THIRD_PARTY_NOTICES.md",
+        "sbom.cdx.json",
+        "oss/licenses.ts",
+        "NOTICE",
+        "docs/legal/**"
+      ],
+      "reason": "Source of the Bun runtime that the compiled binary embeds, and of its LGPL components (JavaScriptCore, TinyCC): named for the corresponding-source and relinking notices."
+    },
+    {
+      "host": "codeload.github.com",
+      "pathPrefixes": [
+        "/oven-sh/bun/",
+        "/oven-sh/WebKit/",
+        "/oven-sh/tinycc/"
+      ],
+      "onlyIn": [
+        "docs/legal/**"
+      ],
+      "reason": "Archive download of the pinned Bun, TinyCC and WebKit commits, the corresponding source of the LGPL components in the binary (with the archive sha256 next to each URL)."
+    },
+    {
+      "host": "keys.openpgp.org",
+      "onlyIn": [
+        "docs/legal/**"
+      ],
+      "reason": "Where the Bun release signing key (fingerprint written next to it) is fetched to verify the Bun release checksums before relinking."
+    },
+    {
+      "host": "oven.sh",
+      "onlyIn": [
+        "docs/legal/**"
+      ],
+      "reason": "The user id of Bun's release signing key as gpg prints it (\"Robobun <robobun@oven.sh>\"), quoted so a reader can check the signature output."
+    },
+    {
+      "host": "github.com",
+      "onlyIn": [
+        "oss/check-public-git.ts",
+        "oss/check-public-git.test.ts"
+      ],
+      "reason": "The SSH remote form git@github.com:Manthan-Labs-AI/manthan-run.git, the only remote the git checker accepts besides the HTTPS form."
+    },
+    {
+      "host": "raw.githubusercontent.com",
+      "onlyIn": [
+        "LICENSES/README.md"
+      ],
+      "reason": "Source URL (pinned commit) of each verbatim licence text, listed next to its sha256."
+    },
+    {
+      "host": "www.apache.org",
+      "pathPrefixes": [
+        "/licenses/"
+      ],
+      "onlyIn": [
+        "LICENSES/README.md"
+      ],
+      "reason": "Source URL of the Apache License 2.0 text in LICENSES/."
+    }
+  ],
+  "ipv4": [
+    {
+      "cidr": "127.0.0.0/8",
+      "reason": "Loopback."
+    },
+    {
+      "cidr": "192.0.2.0/24",
+      "reason": "RFC 5737 TEST-NET-1, documentation only."
+    },
+    {
+      "cidr": "198.51.100.0/24",
+      "reason": "RFC 5737 TEST-NET-2, documentation only."
+    },
+    {
+      "cidr": "203.0.113.0/24",
+      "reason": "RFC 5737 TEST-NET-3, documentation only."
+    },
+    {
+      "cidr": "0.0.0.0/32",
+      "reason": "The unspecified address. It appears where a bind-all host is detected and rewritten to loopback. It is not a destination."
+    }
+  ],
+  "notHosts": [
+    {
+      "token": "flags.local",
+      "reason": "A property read inside a template literal in scripts/manthan-mode.test.ts (flags.local, the --local flag). Not a host name."
+    }
+  ]
+}

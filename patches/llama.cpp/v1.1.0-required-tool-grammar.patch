@@ -1,0 +1,135 @@
+diff --git a/common/chat-auto-parser-generator.cpp b/common/chat-auto-parser-generator.cpp
+index d3e0a7f11..09424ea53 100644
+--- a/common/chat-auto-parser-generator.cpp
++++ b/common/chat-auto-parser-generator.cpp
+@@ -234,6 +234,12 @@ common_peg_parser analyze_tools::build_tool_parser_json_native(parser_build_cont
+             format.fun_name_is_key, format.id_field, format.gen_id_field, format.parameter_order, format.openai_wrapper_trigger, inputs.tool_choice);
+     }
+ 
++    // tool_choice=required: reasoning, then the call. Free text before the
++    // call is a valid prefix of until(marker), so prose never gets masked.
++    if (inputs.tool_choice == COMMON_CHAT_TOOL_CHOICE_REQUIRED) {
++        return ctx.reasoning_parser + tools_parser + p.end();
++    }
++
+     // Handle content wrappers if present
+     if (ctx.content && ctx.content->is_always_wrapped()) {
+         auto wrapped_content = ctx.content->build_optional_wrapped(ctx);
+@@ -364,6 +370,10 @@ common_peg_parser analyze_tools::build_tool_parser_tag_json(parser_build_context
+         tool_calls = p.optional(tool_calls);
+     }
+ 
++    if (require_calls) {
++        return ctx.reasoning_parser + tool_calls + p.end();
++    }
++
+     std::string trigger_marker       = !format.section_start.empty() ? format.section_start : format.per_call_start;
+     auto        content_before_tools = trigger_marker.empty() ? p.eps() : p.until(trigger_marker);
+     return ctx.reasoning_parser + p.optional(p.content(content_before_tools)) + tool_calls + p.end();
+@@ -485,6 +495,10 @@ common_peg_parser analyze_tools::build_tool_parser_tag_tagged(parser_build_conte
+         tool_calls = p.optional(tool_calls);
+     }
+ 
++    if (require_tools) {
++        return ctx.reasoning_parser + tool_calls + p.end();
++    }
++
+     std::string trigger_marker       = !format.section_start.empty() ? format.section_start : format.per_call_start;
+     auto        content_before_tools = trigger_marker.empty() ? p.eps() : p.until(trigger_marker);
+     return ctx.reasoning_parser + p.optional(p.content(content_before_tools)) + tool_calls + p.end();
+diff --git a/common/parsers/inkling.cpp b/common/parsers/inkling.cpp
+index 082bd86fd..afb35465e 100644
+--- a/common/parsers/inkling.cpp
++++ b/common/parsers/inkling.cpp
+@@ -140,7 +140,9 @@ common_chat_params common_chat_params_init_inkling(const common_chat_template &
+             });
+ 
+             auto calls = inputs.parallel_tool_calls ? tool_choice + p.zero_or_more(header + tool_choice) : tool_choice;
+-            return blocks + header + calls;
++            // tool_choice=required: thinking blocks, then the call. A text block
++            // before the call would let the turn spend its budget on prose.
++            return p.zero_or_more(header + thinking) + header + calls;
+         }
+ 
+         auto name  = p.until(tool_json);
+diff --git a/common/parsers/qwen3-coder.cpp b/common/parsers/qwen3-coder.cpp
+index c943b93f3..181e0bb5a 100644
+--- a/common/parsers/qwen3-coder.cpp
++++ b/common/parsers/qwen3-coder.cpp
+@@ -172,6 +172,12 @@ common_chat_params common_chat_params_init_qwen3_coder(const common_chat_templat
+             // stop the content before them
+             auto content_end = (p.literal("\n\n") + starts) | (p.literal("\n") + starts) | starts;
+ 
++            // tool_choice=required: after reasoning, only a tool call is a valid
++            // continuation. Content-until-marker stays a legal prefix for every
++            // prose token, so the sampler can write an essay and never call.
++            if (inputs.tool_choice == COMMON_CHAT_TOOL_CHOICE_REQUIRED) {
++                return generation_prompt + (reasoning << p.repeat(tool_calls, 1, 1));
++            }
+             return generation_prompt + (reasoning << p.content(p.until(content_end)) << p.repeat(tool_calls, min_calls, 1));
+         }
+ 
+diff --git a/tools/server/server-chat.cpp b/tools/server/server-chat.cpp
+index 1724a6702..6a50c6266 100644
+--- a/tools/server/server-chat.cpp
++++ b/tools/server/server-chat.cpp
+@@ -624,8 +624,14 @@ json server_chat_convert_anthropic_to_oai(const json & body) {
+             std::string type = json_value(tc, "type", std::string());
+             if (type == "auto") {
+                 oai_body["tool_choice"] = "auto";
+-            } else if (type == "any" || type == "tool") {
++            } else if (type == "any") {
+                 oai_body["tool_choice"] = "required";
++            } else if (type == "tool") {
++                // Keep the name. A bare "required" would allow every tool.
++                oai_body["tool_choice"] = {
++                    {"type", "function"},
++                    {"function", {{"name", json_value(tc, "name", std::string())}}}
++                };
+             }
+         }
+     }
+diff --git a/tools/server/server-common.cpp b/tools/server/server-common.cpp
+index 8bceea6aa..34f300807 100644
+--- a/tools/server/server-common.cpp
++++ b/tools/server/server-common.cpp
+@@ -1496,9 +1496,38 @@ json oaicompat_chat_params_parse(
+     json llama_params;
+ 
+     auto tools = json_value(body, "tools", json());
+-    auto has_tools = tools.is_array() && !tools.empty();
+     auto stream = json_value(body, "stream", false);
+     auto tool_choice = json_value(body, "tool_choice", json("auto"));
++    // A named function tool_choice keeps only that tool. The specialized
++    // parsers (qwen3-coder, inkling) build the grammar from every tool in the
++    // list and ignore tool_choice.allowed, so a named call would allow them all.
++    if (tool_choice.is_object() && json_value(tool_choice, "type", std::string()) == "function") {
++        std::string name;
++        if (tool_choice.contains("function") && tool_choice.at("function").is_object()) {
++            name = json_value(tool_choice.at("function"), "name", std::string());
++        }
++        if (name.empty()) {
++            throw std::invalid_argument("tool_choice object is missing a function name");
++        }
++        if (!tools.is_array()) {
++            throw std::invalid_argument("tool_choice function requires tools");
++        }
++        json filtered = json::array();
++        for (const auto & tool : tools) {
++            if (!tool.is_object() || !tool.contains("function") || !tool.at("function").is_object()) {
++                continue;
++            }
++            if (json_value(tool.at("function"), "name", std::string()) == name) {
++                filtered.push_back(tool);
++            }
++        }
++        if (filtered.empty()) {
++            throw std::invalid_argument("tool_choice function is not in tools: " + name);
++        }
++        tools = std::move(filtered);
++        body["tools"] = tools;
++    }
++    auto has_tools = tools.is_array() && !tools.empty();
+ 
+     if (!opt.use_jinja) {
+         if (has_tools) {

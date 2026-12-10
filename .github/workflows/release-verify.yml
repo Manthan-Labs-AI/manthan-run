@@ -1,0 +1,60 @@
+# Release verify: runs when a release is published. Fail closed: a published public release whose
+# signed manifest is missing or does not verify is turned back into a draft at once, so
+# `manthan update` and install.sh (which refuse it anyway) never see it as "latest".
+#
+#   verify     read-only token. Checks out the tag, downloads the published manifest, its
+#              signature and the binary, and runs the verifier of the tagged source with its own
+#              PUBLIC_RELEASE_PUBKEYS (channel public, version = tag, sha256 and size).
+#   unpublish  runs only when verify failed. No checkout, no repository code: marks the release
+#              as a draft again.
+#
+# Rules: no workflow_dispatch; every action pinned to a full commit SHA; no `set -x`.
+name: release-verify
+
+on:
+  release:
+    types: [published]
+
+permissions: {}
+
+jobs:
+  verify:
+    runs-on: macos-14
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.release.tag_name }}
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - name: Download the published release files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          mkdir -p published
+          gh release download "$TAG" --dir published --pattern manthan-release-manifest.json --pattern manthan-release-manifest.json.minisig --pattern manthan-darwin-arm64
+      - name: The signed manifest verifies, and the binary matches it
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: bun scripts/release-signing/release-manifest.ts verify --dir published --version "${TAG#v}" --allow-missing
+
+  unpublish:
+    needs: verify
+    if: ${{ always() && needs.verify.result == 'failure' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Turn the release back into a draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh release edit "$TAG" --repo "$REPO" --draft=true
+          echo "::error::release $TAG has no valid signed manifest; it was turned back into a draft"
+          exit 1

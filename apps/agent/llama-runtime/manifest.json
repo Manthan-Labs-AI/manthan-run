@@ -1,0 +1,42 @@
+{
+  "build": "b11146-slotckpt1",
+  "asset": "llama-b11146-slotckpt1-bin-macos-arm64.tar.gz",
+  "sha256": "f0ef33704e61ae819c0b79d0d021d4512a504861f7f9e7ed5399d6802a42b649",
+  "inputsHash": "d92cd1ac20ce8feb9c965d06d946e19844f97c82639935ffaea6bf3ab2511d28",
+  "builtAt": "2026-12-06T15:52:12.297Z",
+  "default": "b11146-slotckpt1",
+  "runtimes": {
+    "b11146-slotckpt1": {
+      "id": "b11146-slotckpt1",
+      "build": "b11146-slotckpt1",
+      "asset": "llama-b11146-slotckpt1-bin-macos-arm64.tar.gz",
+      "sha256": "f0ef33704e61ae819c0b79d0d021d4512a504861f7f9e7ed5399d6802a42b649",
+      "inputsHash": "d92cd1ac20ce8feb9c965d06d946e19844f97c82639935ffaea6bf3ab2511d28",
+      "builtAt": "2026-12-06T15:52:12.297Z",
+      "upstreamTag": "b11146",
+      "commit": "7fe450e",
+      "patches": [
+        "b11146-slot-checkpoint-persist",
+        "b11146-required-tool-grammar"
+      ],
+      "bytes": 5095089
+    },
+    "llama-latest": {
+      "id": "llama-latest",
+      "build": "v1.1.0-manthan1",
+      "asset": "llama-v1.1.0-manthan1-bin-macos-arm64.tar.gz",
+      "sha256": "e0f86e620b98fac4e5e7a98bccff2b5a1711079b6b774c6da417e7a4f30382d6",
+      "inputsHash": "6c177ca72fe6701c09458260e74cbfc88936e48fa64a083f9451ddb85a9dba43",
+      "builtAt": "2026-12-06T15:54:00.158Z",
+      "upstreamTag": "v1.1.0",
+      "commit": "1715275",
+      "patches": [
+        "v1.1.0-required-tool-grammar"
+      ],
+      "upstreamed": [
+        "b11146-slot-checkpoint-persist"
+      ],
+      "bytes": 7180546
+    }
+  }
+}

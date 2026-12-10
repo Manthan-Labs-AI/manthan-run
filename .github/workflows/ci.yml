@@ -1,0 +1,135 @@
+# Continuous integration: runs on every pull request and on every push to main.
+#
+# Rules for this file:
+#   - No secrets. Pull requests from forks run with a read-only token.
+#   - No pull_request_target, no workflow_dispatch, no workflow_run.
+#   - Every action is pinned to a full 40-character commit SHA, with the release tag as a comment.
+#     Dependabot keeps them current. oss/workflows-pinned.test.ts (run by `bun test`) fails on any
+#     `uses:` that is not pinned to a SHA.
+#   - `bun install --frozen-lockfile` installs exactly the committed bun.lock.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  BUN_VERSION_FILE: package.json
+
+jobs:
+  typecheck:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: ${{ env.BUN_VERSION_FILE }}
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-14, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: ${{ env.BUN_VERSION_FILE }}
+      - run: bun install --frozen-lockfile
+      - run: bun test
+
+  scan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: ${{ env.BUN_VERSION_FILE }}
+      - name: Secret, identity, endpoint, private-code and build-metadata scanners
+        run: bun oss/scan.ts .
+
+  licenses:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: ${{ env.BUN_VERSION_FILE }}
+      - run: bun install --frozen-lockfile
+      - name: Licence audit
+        run: bun oss/licenses.ts --root .
+      - name: Notices and SBOM are current
+        run: |
+          bun oss/licenses.ts --root . --write
+          git diff --exit-code -- THIRD_PARTY_NOTICES.md sbom.cdx.json
+
+  dco:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Every commit is signed off
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          missing=0
+          for c in $(git rev-list "$BASE_SHA..$HEAD_SHA"); do
+            if ! git show -s --format=%B "$c" | grep -q '^Signed-off-by: '; then
+              echo "::error::commit $c has no Signed-off-by line (see CONTRIBUTING.md)"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+  build-smoke:
+    runs-on: macos-14
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: ${{ env.BUN_VERSION_FILE }}
+      - run: bun install --frozen-lockfile
+      - name: Compile the CLI
+        run: bun run build
+      - name: The binary starts without a network and without a configuration
+        run: |
+          ./dist/manthan --version
+          ./dist/manthan --help > /dev/null
+      - name: Build-metadata scan of the compiled binary
+        run: bun oss/scan/buildmeta.ts dist

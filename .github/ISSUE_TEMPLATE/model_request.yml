@@ -1,0 +1,56 @@
+name: Model request
+description: Ask for a model to be added to the Mac catalog.
+labels: [model-request]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A model can be added when a GGUF build exists that llama.cpp runs at the pinned version,
+        and the model's licence allows the use. Fill in what you know.
+  - type: input
+    id: model
+    attributes:
+      label: Model name and developer
+    validations:
+      required: true
+  - type: input
+    id: repo
+    attributes:
+      label: GGUF repository on the model host
+      description: Repository name and, if you know it, the revision and the file.
+    validations:
+      required: true
+  - type: input
+    id: license
+    attributes:
+      label: Licence
+      description: SPDX id or the name of the licence, and any limit on commercial use.
+    validations:
+      required: true
+  - type: input
+    id: arch
+    attributes:
+      label: Architecture
+      description: The llama.cpp architecture name, if known, and the upstream version that added it.
+  - type: checkboxes
+    id: needs
+    attributes:
+      label: What the model is for
+      options:
+        - label: Chat
+        - label: Coding
+        - label: Tool calling
+        - label: Reasoning
+        - label: Long context
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Have you run it?
+      description: >
+        If you ran it with llama.cpp on a Mac, give the machine, the quantization, the context size
+        and the command. Measured numbers only, with the command that produced them.
+  - type: textarea
+    id: template
+    attributes:
+      label: Chat template and tool-call format
+      description: Anything known about the chat template, the tool-call parser or reasoning fields.

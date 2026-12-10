@@ -1,0 +1,27 @@
+Manthan Runtime
+Copyright 2026 MANTHANLABS AI LLP
+
+This product includes software developed by third parties.
+
+llama.cpp and ggml
+  Copyright (c) 2023-2026 The ggml authors
+  Licensed under the MIT License. The upstream LICENSE file is reproduced verbatim in
+  LICENSES/llama.cpp-LICENSE.txt.
+  https://github.com/ggml-org/llama.cpp
+  Release builds of this project contain llama.cpp built from a pinned upstream tag with the
+  patches in patches/llama.cpp/. Those patches are derived from llama.cpp source files and are
+  offered under the MIT License as well as the Apache License 2.0.
+
+Bun runtime
+  The release binary is built with `bun build --compile` and contains the Bun runtime (MIT) and
+  the libraries Bun links into it, including JavaScriptCore/WebKit (LGPL-2.0, as stated by Bun)
+  and TinyCC (LGPL-2.1). See THIRD_PARTY_NOTICES.md, LICENSES/, docs/legal/CORRESPONDING-SOURCE.md
+  and docs/legal/RELINKING.md.
+
+Devstral chat template (apps/agent/chat-templates/devstral-small-2507.jinja)
+  Copyright 2025-present the Unsloth team.
+  Licensed under the Apache License, Version 2.0. The file is derived from the Unsloth edition of
+  the Devstral chat template and keeps its original header.
+
+The full list of third-party components and their licence texts is in THIRD_PARTY_NOTICES.md and
+LICENSES/. A release binary prints the same notices with `manthan licenses`.

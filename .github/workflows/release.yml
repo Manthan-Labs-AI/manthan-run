@@ -1,0 +1,261 @@
+# Release: runs when a version tag is pushed. Only the publisher can create a v* tag (tag ruleset).
+#
+# What it does:
+#   build    macOS arm64 runner: scanners, llama.cpp runtimes from the pinned tags and patches,
+#            the CLI binary with both runtimes and the third-party notices embedded (it runs
+#            offline and never downloads an engine), deterministic archive with LICENSE, NOTICE,
+#            THIRD_PARTY_NOTICES.md, LICENSES/ and docs/legal/, SHA256SUMS, SBOM, build provenance
+#            attestation
+#            and the release manifest `manthan-release-manifest.json` (channel public, version,
+#            build stamp, createdAt, and os/arch/sha256/size of every artifact). Fails at once when
+#            PUBLIC_RELEASE_PUBKEYS is empty: a release its own updater cannot verify is not built.
+#   sign     OPTIONAL, off by default. Signs the release manifest (and SHA256SUMS, for people) with
+#            minisign. The signing key is read ONLY in this job, ONLY from the protected `release`
+#            environment. This job checks out nothing and runs no code from the repository.
+#   verify   CI signing only: verifies the signed manifest against PUBLIC_RELEASE_PUBKEYS of the
+#            tagged source and every artifact against it. A failure stops the release.
+#   release  creates a DRAFT release with the artifacts
+#
+# Default mode is offline signing: this workflow never sees the signing key. The draft release is
+# verified and signed outside CI, the signature is attached, and only then is the release
+# published. CI signing runs only when the repository variable RELEASE_SIGNING_MODE is "ci".
+# Fail closed: release-verify.yml re-verifies every published release and turns it back into a
+# draft when the signed manifest is missing or does not verify. There is no unsigned public release.
+#
+# Rules for this file:
+#   - No workflow_dispatch: a release is never started by hand from the web interface.
+#   - A failed release is not re-run from the web interface. Fix the source and publish the next version.
+#   - No `set -x`, no printing of the environment.
+#   - Every action is pinned to a full commit SHA, with the release tag as a comment (Dependabot updates them).
+#   - `bun install --frozen-lockfile` installs exactly the committed bun.lock.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: macos-14
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - name: Version comes from the tag and matches package.json
+        id: version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          pkg="$(bun -e 'console.log(JSON.parse(await Bun.file("package.json").text()).version)')"
+          if [ "$version" != "$pkg" ]; then
+            echo "::error::tag $TAG does not match package.json version $pkg"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
+
+      - name: Release trust is configured (fail closed)
+        run: bun scripts/release-signing/release-manifest.ts check-trust
+
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun test
+
+      - name: Scanners and licence audit
+        run: |
+          bun oss/scan.ts .
+          bun oss/licenses.ts --root . --write
+
+      - name: Build the llama.cpp runtimes from the pinned tags and patches
+        run: |
+          git show HEAD:apps/agent/llama-runtime/manifest.json > "$RUNNER_TEMP/committed-runtime-manifest.json"
+          bun scripts/llama-runtime-release.ts
+
+      - name: Runtime notices, and the rebuilt runtimes against the committed sha256
+        run: |
+          # Each runtime must carry the upstream LICENSE (byte for byte LICENSES/llama.cpp-LICENSE.txt),
+          # THIRD_PARTY_NOTICES and MANTHAN-PATCHES.txt.
+          bun oss/licenses.ts --root . --require-runtime-notices
+          # A different sha256 is reported, not fatal: the build is reproducible on one toolchain,
+          # and the runner's Xcode can differ from the machine that committed the manifest.
+          bun -e '
+            const committed = JSON.parse(await Bun.file(process.argv[1]).text()).runtimes;
+            const rebuilt = JSON.parse(await Bun.file("apps/agent/llama-runtime/manifest.json").text()).runtimes;
+            for (const [id, r] of Object.entries(rebuilt)) {
+              const same = committed[id]?.sha256 === r.sha256;
+              console.log(`${id} ${r.asset} sha256=${r.sha256} ${same ? "matches the committed manifest" : "differs from the committed " + (committed[id]?.sha256 ?? "(none)")}`);
+              if (!same) console.log(`::warning::llama runtime ${id} was not reproduced byte for byte on this runner`);
+            }' "$RUNNER_TEMP/committed-runtime-manifest.json"
+
+      - name: Embed the runtimes and the third-party notices
+        run: |
+          bun scripts/llama-runtime-release.ts --write-vendor apps/agent/src/llama-vendor-bundle.ts
+          bun oss/licenses.ts --root . --write-bundle scripts/manthan-notices-bundle.ts
+
+      - name: Compile the CLI
+        run: bun run build
+
+      - name: The binary carries both runtimes and the notices
+        run: bun oss/check-release-binary.ts dist/manthan --root .
+
+      - name: Smoke test
+        run: |
+          ./dist/manthan --version
+          ./dist/manthan licenses > "$RUNNER_TEMP/licenses.txt"
+          grep -q "Copyright (c) 2023-2026 The ggml authors" "$RUNNER_TEMP/licenses.txt"
+
+      - name: Deterministic archive
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir -p stage out
+          cp dist/manthan stage/manthan
+          cp LICENSE NOTICE THIRD_PARTY_NOTICES.md stage/
+          # Licence texts and the LGPL source and relinking pages ship next to the binary.
+          cp -R LICENSES stage/LICENSES
+          mkdir -p stage/docs/legal
+          cp docs/legal/CORRESPONDING-SOURCE.md docs/legal/RELINKING.md stage/docs/legal/
+          # Fixed timestamps, sorted entries, neutral owner, no gzip header timestamp.
+          find stage -exec touch -h -d "$(date -u -r "$SOURCE_DATE_EPOCH" +%Y-%m-%dT%H:%M:%SZ)" {} +
+          (cd stage && find . -type f | LC_ALL=C sort | sed 's|^\./||' > ../filelist.txt)
+          tar --uid 0 --gid 0 --uname root --gname wheel --no-mac-metadata --no-xattrs -cf - -C stage -T filelist.txt | gzip -n -9 > "out/manthan-${VERSION}-darwin-arm64.tar.gz"
+          cp dist/manthan out/manthan-darwin-arm64
+          cp sbom.cdx.json out/sbom.cdx.json
+
+      - name: Build-metadata scan of everything that ships
+        run: bun oss/scan/buildmeta.ts out
+
+      - name: Release manifest (the object that is signed; the updater and install.sh trust only it)
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          created="$(date -u -r "$SOURCE_DATE_EPOCH" +%Y-%m-%dT%H:%M:%SZ)"
+          bun scripts/release-signing/release-manifest.ts write --out out/manthan-release-manifest.json \
+            --version "$VERSION" --created-at "$created" --artifact out/manthan-darwin-arm64:darwin:arm64
+          cat out/manthan-release-manifest.json
+
+      - name: Checksums
+        run: |
+          cd out
+          shasum -a 256 manthan-*.tar.gz manthan-darwin-arm64 sbom.cdx.json manthan-release-manifest.json > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Build provenance attestation
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        with:
+          subject-path: |
+            out/manthan-*.tar.gz
+            out/manthan-darwin-arm64
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-files
+          path: out
+          if-no-files-found: error
+          retention-days: 30
+
+  sign:
+    # Off unless the repository variable says so. See the header of this file.
+    if: vars.RELEASE_SIGNING_MODE == 'ci'
+    needs: build
+    runs-on: ubuntu-latest
+    # The `release` environment is restricted to v* tags. The signing key exists nowhere else.
+    environment: release
+    permissions: {}
+    steps:
+      # No checkout. Nothing from the repository runs in this job.
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release-files
+          path: out
+      - name: Install minisign
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends minisign
+      - name: Checksums still match the files
+        run: cd out && sha256sum --check SHA256SUMS
+      - name: Sign the release manifest and SHA256SUMS
+        env:
+          MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
+          MINISIGN_PASSWORD: ${{ secrets.MINISIGN_PASSWORD }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          umask 077
+          key="$RUNNER_TEMP/minisign.key"
+          printf '%s\n' "$MINISIGN_SECRET_KEY" > "$key"
+          printf '%s\n' "$MINISIGN_PASSWORD" | minisign -S -s "$key" -m out/manthan-release-manifest.json -x out/manthan-release-manifest.json.minisig -t "manthan-run release channel=public version=${VERSION}"
+          printf '%s\n' "$MINISIGN_PASSWORD" | minisign -S -s "$key" -m out/SHA256SUMS -x out/SHA256SUMS.minisig -t "manthan-run ${GITHUB_REF_NAME}"
+          rm -f "$key"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-signature
+          path: |
+            out/manthan-release-manifest.json.minisig
+            out/SHA256SUMS.minisig
+          if-no-files-found: error
+
+  verify:
+    # CI signing only. Runs the verifier of the tagged source with its own PUBLIC_RELEASE_PUBKEYS.
+    if: vars.RELEASE_SIGNING_MODE == 'ci'
+    needs: [build, sign]
+    runs-on: macos-14
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          path: signed
+          merge-multiple: true
+      - name: The signed manifest verifies, and every artifact matches it
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: bun scripts/release-signing/release-manifest.ts verify --dir signed --version "$VERSION" --allow-missing
+
+  release:
+    needs: [build, sign, verify]
+    # CI signing: only after the signed manifest verified. Offline mode (sign and verify skipped):
+    # a draft, which is signed and verified outside CI before it is published (release-verify.yml
+    # turns a published release without a valid signature back into a draft).
+    if: ${{ !cancelled() && needs.build.result == 'success' && ((needs.sign.result == 'success' && needs.verify.result == 'success') || (needs.sign.result == 'skipped' && needs.verify.result == 'skipped')) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          sparse-checkout: CHANGELOG.md
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          # A draft is visible to maintainers only. It is published after the signature is
+          # attached and verified, never before.
+          gh release create "$TAG" artifacts/* --draft --verify-tag --title "$TAG" --notes-file CHANGELOG.md
