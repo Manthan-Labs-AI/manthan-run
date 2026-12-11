@@ -261,15 +261,32 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
+          set -euo pipefail
           # A draft is visible to maintainers only. It is published after the signature is
-          # attached and verified, never before.
-          gh release create "$TAG" artifacts/* --draft --verify-tag --title "$TAG" --notes-file CHANGELOG.md
+          # attached and verified, never before. The notes are this version's CHANGELOG section
+          # (generated at export) and the pinned install and verification commands.
+          v="${TAG#v}"
+          awk -v h="## [$v]" 'index($0, h) == 1 { f = 1; next } f && /^## \[/ { exit } f' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then echo "CHANGELOG.md has no section for $v" >&2; exit 1; fi
+          cat >> "$RUNNER_TEMP/notes.md" <<EOF
+
+          ## Install
+
+          macOS 14 or later on Apple Silicon. The installer verifies the signed manifest and the binary checksum (needs \`minisign\`).
+
+          \`\`\`sh
+          curl -fsSL https://github.com/Manthan-Labs-AI/manthan-run/raw/$TAG/install.sh | sh -s -- --version $v
+          \`\`\`
+
+          Already installed: \`manthan update\`. Verification by hand: [SECURITY.md](https://github.com/Manthan-Labs-AI/manthan-run/blob/$TAG/.github/SECURITY.md).
+          EOF
+          gh release create "$TAG" artifacts/* --draft --verify-tag --title "Manthan Run $v" --notes-file "$RUNNER_TEMP/notes.md"
       - name: Attach the LGPL corresponding source
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-          # The never-published draft holding the corresponding source of the pinned Bun. Renamed with
-          # docs/legal when Bun changes (oss/publish/publish.ts LGPL_STORE_TAG).
+          # The never-published draft holding the corresponding source of the pinned Bun
+          # (docs/legal/CORRESPONDING-SOURCE.md). Renamed together with docs/legal when Bun changes.
           LGPL_STORE: lgpl-sources-bun-0d9b296a
         run: |
           set -euo pipefail

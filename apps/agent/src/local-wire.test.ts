@@ -648,7 +648,7 @@ describe("OpenAI request to agent job", () => {
       const local = openAiRequestToAgentJob({ ...base, headers, body });
       expect(local.ok).toBe(true);
       if (!local.ok) return;
-      // What the gateway computes (apps/api/src/session-id.ts is a re-export shim of shared/session-id.ts).
+      // What the gateway computes (it re-exports shared/session-id.ts).
       const gateway = resolveSessionId({
         headers,
         body: { model: MODEL },

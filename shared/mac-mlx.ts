@@ -344,7 +344,7 @@ const NO_XML_TOOL_PARSER =
 
 /**
  * The five models of the open-source release. Pins (repository, commit, files, LFS sha256) are from
- * the Hugging Face API, 8 Dec 2026 (research/.../mlx/MLX-WEIGHTS-AND-SUPPORT.md). Every status stays
+ * the Hugging Face API, 8 Dec 2026 (Manthan's MLX weights and support review). Every status stays
  * "unavailable" until GPU qualification records a calibrated memory plan and the coding-client
  * checks; nothing here has been loaded on a Mac by Manthan yet.
  */
@@ -412,7 +412,7 @@ export const MLX_QUALIFICATION_BY_ID: Readonly<Record<string, MlxQualification>>
         path: "chat_template.jinja",
         sizeBytes: 18_683,
         // Byte-identical to tokenizer.chat_template in the QAT Q4_0 GGUF llama.cpp runs
-        // (research/.../mlx/GEMMA-MLX-TEMPLATE-ANALYSIS.md, 8 Dec 2026).
+        // (Manthan's Gemma MLX template comparison, 8 Dec 2026).
         sha256: "ae53464bf3be25802b3a5b37def7fd89667067d7577049b3b2d74c4d8de4c6d4",
       },
     },

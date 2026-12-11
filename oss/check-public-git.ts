@@ -9,7 +9,7 @@
  *   --allow-history                   accept more than one commit (later pushes; the first push is
  *                                     one commit)
  *   --manifest <file>                 the export manifest to compare with (default:
- *                                     <repo>/EXPORT-MANIFEST.json as written by the export)
+ *                                     <repo>/.github/EXPORT-MANIFEST.json as written by the export)
  *   --denylist <file>                 extra forbidden identities (default oss/denylist.private.json
  *                                     next to this file, when present: its `forbiddenIdentities`)
  *   --json                            print the findings as JSON
@@ -44,7 +44,7 @@ import { join, resolve } from "node:path";
 import { isPersonalWebmail } from "./scan/identity";
 
 export const ALLOWED_REMOTE_URLS = ["https://github.com/Manthan-Labs-AI/manthan-run.git", "git@github.com:Manthan-Labs-AI/manthan-run.git"] as const;
-export const EXPORT_MANIFEST = "EXPORT-MANIFEST.json";
+export const EXPORT_MANIFEST = ".github/EXPORT-MANIFEST.json";
 const ALLOWED_CREDENTIAL_HELPERS = new Set(["osxkeychain", "manager", "manager-core", "wincred", "libsecret"]);
 const TOKEN_RE = /\b(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{20,}|xox[abpr]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16})\b/;
 

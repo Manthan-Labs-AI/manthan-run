@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, statSync, writeFileSync, appendFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  aria2Program,
   cachedModelLine,
   curlDownload,
   DEFAULT_STALL_POLICY,
@@ -114,6 +115,15 @@ describe("stall detection", () => {
       backoffMs: [100],
     });
     expect(stallPolicy({ NODE_ENV: "test", MANTHAN_TEST_DOWNLOAD_STALL: "bad" })).toEqual(DEFAULT_STALL_POLICY);
+  });
+
+  test("aria2c is used when on PATH; the test seam hides it only under NODE_ENV=test", () => {
+    const onPath = Bun.which("aria2c");
+    expect(aria2Program({})).toBe(onPath);
+    expect(aria2Program({ MANTHAN_TEST_DOWNLOADER: "curl" })).toBe(onPath);
+    expect(aria2Program({ NODE_ENV: "test" })).toBe(onPath);
+    expect(aria2Program({ NODE_ENV: "test", MANTHAN_TEST_DOWNLOADER: "aria2" })).toBe(onPath);
+    expect(aria2Program({ NODE_ENV: "test", MANTHAN_TEST_DOWNLOADER: "curl" })).toBeNull();
   });
 });
 

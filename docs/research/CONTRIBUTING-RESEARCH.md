@@ -17,8 +17,9 @@ A performance change must not change what the model computes.
 
 ## The research log
 
-Research is recorded in an append-only log, one file per line of work (`LOG.md` in the research
-folder). The log is written while the work happens.
+Research is recorded in an append-only log, one file per line of work, written while the work
+happens. This repository has no shared research folder: keep the log (for example `LOG.md`) with
+your raw results, and attach both to the pull request (see "What to send").
 
 Each entry has:
 

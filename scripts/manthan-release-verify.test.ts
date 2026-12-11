@@ -160,23 +160,8 @@ describe("minisign verification (unit)", () => {
     expect(r).toBe("untrusted_key");
   });
 
-  test("the manifest sign-release.sh writes is the shape the verifier reads", () => {
-    const dir = mkdtempSync(join(tmpdir(), "manthan-manifest-"));
-    try {
-      const bin = join(dir, NAME);
-      writeFileSync(bin, NEW_BIN);
-      const env = { ...process.env, MANTHAN_MINISIGN_KEY: "" };
-      const r = Bun.spawnSync(["bash", join(import.meta.dir, "mac-signing/sign-release.sh"), "manifest", dir, bin], { env });
-      expect(r.exitCode).toBe(0);
-      const written = readFileSync(join(dir, "manthan-release.json"), "utf8");
-      expect(existsSync(join(dir, "manthan-release.json.minisig"))).toBe(false);
-      const out = verifySignedRelease({ payload: { manifest: written, signature: minisign(written, key) }, trustedKeys: [key.pub], binaryName: NAME });
-      expect(out.file).toEqual({ name: NAME, bytes: NEW_BIN.length, sha256: sha(NEW_BIN) });
-      expect(out.createdAt).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
+  // The manifest the commercial sign-release.sh writes is checked against this verifier in
+  // scripts/manthan-update-downgrade.test.ts (the public tree does not carry that script).
 
   test("every key embedded in this build parses (guards a bad paste)", () => {
     for (const k of [...PUBLIC_RELEASE_PUBKEYS, ...COMMERCIAL_RELEASE_PUBKEYS]) expect(parseMinisignPublicKey(k).keyIdHex).toMatch(/^[0-9A-F]{16}$/);

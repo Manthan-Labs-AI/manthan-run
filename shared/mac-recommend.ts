@@ -3,8 +3,8 @@
  * the Mac in front of us: recommended / minimum / not_suitable, the build
  * (quant) to download, the context it supports, and an estimated speed range.
  *
- * Method and constants: docs/mac-catalog/research-apple-silicon-memory-2026-11-26.md
- * sections 2, 4, 5, 7 and 9. Every number here is either configured (catalog),
+ * Method and constants: Manthan's Apple silicon memory study (26 Nov 2026): budgets, speed,
+ * exclusion rules, draft models and the 36-64 GB tier. Every number here is either configured (catalog),
  * estimated (this formula) or measured (a real llama.cpp timing the agent
  * recorded on this Mac). The output keeps the three apart.
  *

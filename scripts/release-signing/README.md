@@ -1,33 +1,23 @@
 # Release signing
 
-Status: prepared, not active. No signing key exists yet and none is in this repository. Both trust
-lists in `shared/manthan-release-trust.ts` are empty:
+Every public release since v0.1.2 is signed with minisign. The binary trusts two public keys, listed in
+`shared/manthan-release-trust.ts` (`PUBLIC_RELEASE_PUBKEYS`) and in [SECURITY.md](../../.github/SECURITY.md):
 
-- `PUBLIC_RELEASE_PUBKEYS`: the public channel (this repository's GitHub releases). Empty: a
-  public build's `manthan update` refuses and points at the releases page, `install.sh` refuses,
-  and the release workflow fails before building.
-- `COMMERCIAL_RELEASE_PUBKEYS`: the commercial channel (Manthan account builds). Empty: the
-  commercial binary keeps today's sha256 checks against the authenticated releases endpoint.
+- primary, key id `FBD6250867B8E437`: signs every release;
+- backup, key id `709A287EA3B70115`: kept offline, used only to recover from a lost or compromised primary.
 
-Background and the threat model: `oss/PUBLISHING.md` section 6 (option B, offline signing).
+`install.sh` embeds the primary key. The secret keys are never in this repository.
 
-## Two authorities, two channels, never mixed
+## Channels
 
-| | Public | Commercial |
-|---|---|---|
-| Binary | `scripts/build-manthan-public.ts` (`MANTHAN_DISTRIBUTION="public"`) | `scripts/pack-manthan-node.sh` (`MANTHAN_DISTRIBUTION="commercial"`) |
-| `manthan update` source | `<repo>/releases/latest/download/` only | the authenticated Manthan releases endpoint only |
-| Signed object | `manthan-release-manifest.json` (schema 2) | `manthan-release.json` (schema 1, `"channel": "commercial"`) |
-| Trusted comment | `manthan-run release channel=public version=<v>` | `manthan-commercial <commit>` |
-| Key list | `PUBLIC_RELEASE_PUBKEYS` | `COMMERCIAL_RELEASE_PUBKEYS` |
-| Key holder | the release key holder, offline (this document) | a dedicated access-controlled signing environment (separate design, not in this repository) |
-
-The channel is compiled into the binary. A Manthan account configured on a public build does not
-switch it to the commercial channel; a commercial build with no account, `--local`, or an
-unusable config never falls back to the public channel. A key from one list never verifies the
-other channel: the list is chosen by the channel, and the signed bytes (manifest field and
-trusted comment) name the channel, so even a signing oracle on one side cannot produce a file the
-other side accepts.
+The channel is compiled into the binary. This repository's builds (`scripts/build-manthan-public.ts`,
+`MANTHAN_DISTRIBUTION="public"`) update only from this repository's GitHub releases and only accept a manifest
+signed by a key in `PUBLIC_RELEASE_PUBKEYS`. Manthan's account distribution uses a separate channel with its own
+key list (`COMMERCIAL_RELEASE_PUBKEYS`). A key from one list never verifies the other channel: the list is chosen
+by the channel, and the signed bytes (manifest field and trusted comment) name the channel, so even a signing
+oracle on one side cannot produce a file the other side accepts. A public build connected to a Manthan workspace
+stays on the public channel; on a connected Mac it may fetch the same signed files from the workspace mirror when
+GitHub cannot be reached, and verifies them exactly as below.
 
 ## What is signed (public channel)
 
@@ -72,41 +62,10 @@ Anyone can check a downloaded release the same way:
 bun scripts/release-signing/release-manifest.ts verify --dir <folder> --pub manthan-release.pub --version <v>
 ```
 
-## One-time key ceremony (air-gapped machine, release key holder)
-
-Do this once, on a machine that has never held the publishing App key and stays offline.
-
-1. Install minisign on that machine from a source you trust (package manager, then disconnect).
-2. Create the primary key and a backup key. Use a strong, different passphrase for each:
-
-   ```sh
-   minisign -G -p manthan-release.pub -s manthan-release.key
-   minisign -G -p manthan-release-backup.pub -s manthan-release-backup.key
-   ```
-
-   Both public keys are embedded from the first signed release, so a lost or compromised primary
-   does not strand installed runtimes.
-3. Back up each secret key to two offline, encrypted media stored in separate places. Store the
-   passphrases separately from the drives. The backup key's secret is never used routinely.
-4. Copy out only the two `.pub` files. Never copy a `.key` file to a networked machine.
-5. Put the public keys in code: the second line of each `.pub` file (starts with `RW`) goes into
-   `PUBLIC_RELEASE_PUBKEYS`, primary first, and the primary goes into `MANTHAN_RELEASE_PUBKEY` in
-   `oss/public/install.sh` (replacing the placeholder):
-
-   ```ts
-   export const PUBLIC_RELEASE_PUBKEYS: readonly string[] = ["RW...primary...", "RW...backup..."];
-   ```
-
-   Publish the same lines, with their key ids, in `SECURITY.md` and the release notes.
-6. Never put a public-channel key in `COMMERCIAL_RELEASE_PUBKEYS`, and never put the public secret
-   key on the API host, a pack host or in CI.
-7. Check `MANTHAN_PUBLIC_REPO_URL` (`https://github.com/Manthan-Labs-AI/manthan-run`) and keep
-   `oss/host-allowlist.json` in step.
-
 ## Compatibility vector
 
 The TypeScript verifier is tested against a test-only signer, and the lifecycle check of
-2026-12-07 used signatures made by the real minisign 0.12 tool. To repeat against the ceremony's
+2026-12-07 used signatures made by the real minisign 0.12 tool. To repeat against another
 minisign build, make a throwaway key on any machine (never the release key):
 
 ```sh
@@ -119,49 +78,27 @@ rm throwaway.key
 MANTHAN_MINISIGN_VECTOR_DIR=$PWD bun test ./shared/minisign.test.ts
 ```
 
-## Per release (public)
+## How a release is signed
 
-1. Tag `v<version>`. CI (`release.yml`, no signing secret in the default mode) fails at once when
-   `PUBLIC_RELEASE_PUBKEYS` is empty, then builds the stamped binary (`SOURCE_DATE_EPOCH` = tag
-   commit time), writes the manifest and `SHA256SUMS`, the provenance attestation and a DRAFT.
-2. On an online machine without the App key, download the draft and check: the tag's tree equals
-   the private export's `treeSha256`; `gh attestation verify` for the binary and tarball;
-   `shasum -a 256 -c SHA256SUMS`.
-3. Copy only `manthan-release-manifest.json` (and `SHA256SUMS`) to the air-gapped machine.
-   Compare with step 2, then sign:
+Releases are built by this repository's `release.yml` on GitHub-hosted runners: the stamped binary
+(`SOURCE_DATE_EPOCH` = tag commit time), the archive, the SBOM, `manthan-release-manifest.json`, `SHA256SUMS`,
+a build provenance attestation and the LGPL corresponding source, as a DRAFT release. Before anything is signed,
+Manthan's release pipeline checks the draft:
 
-   ```sh
-   minisign -S -s manthan-release.key -m manthan-release-manifest.json \
-     -t "manthan-run release channel=public version=<version>"
-   minisign -S -s manthan-release.key -m SHA256SUMS -t "manthan-run v<version>"
-   ```
+1. the public CI passed on the release commit (macOS tests, typecheck, scans, licences, build smoke);
+2. the provenance attestation of the binary and the archive (`gh attestation verify`, this repository's
+   `release.yml` at that tag, GitHub-hosted runners only);
+3. every file against `SHA256SUMS` and the manifest, and the LGPL source set against
+   `docs/legal/LGPL-SOURCE-SHA256SUMS`.
 
-4. Copy the two `.minisig` files back and run
-   `bun scripts/release-signing/release-manifest.ts verify --dir <draft folder> --version <version>`
-   (it uses the keys embedded in the tagged source).
-5. Attach the signatures and publish. `release-verify.yml` verifies every published release again
-   and turns it back into a draft when the signed manifest is missing or does not verify. There
-   is no unsigned public release. In `RELEASE_SIGNING_MODE=ci` the `sign` and `verify` jobs do
-   steps 3 and 4 in CI and the release job waits for both.
+Only then are the manifest and `SHA256SUMS` signed with the primary key, in an isolated job that holds the key and
+runs no repository code. Both signatures are verified against the pinned primary public key, attached and verified
+again, and the release is published. `release-verify.yml` verifies every published release once more and turns it
+back into a draft when the signed manifest is missing or does not verify. There is no unsigned public release.
 
-## Commercial channel (rollout, no key yet)
+## Rotation (each channel's list rotates on its own)
 
-1. Today: `COMMERCIAL_RELEASE_PUBKEYS` empty. The pack writes `manthan-release.json` with
-   `"channel": "commercial"` and signs it only when `MANTHAN_MINISIGN_KEY` is set. Binaries keep
-   the sha256 checks (unsigned manifest cross-check, build stamp downgrade guard). Decisions are
-   identical to the release before the split.
-2. Server-side signing operational: every served manifest is signed
-   (`-t "manthan-commercial <commit>"`). Set `MANTHAN_REQUIRE_SIGNED_MANIFEST=1` for the
-   commercial pack: it then refuses to build when signing is unavailable, and `sign-release.sh`
-   refuses to write an unsigned manifest.
-3. Canary: a commercial build with the commercial public key in `COMMERCIAL_RELEASE_PUBKEYS`,
-   installed on a test Mac; `manthan update --check` reports the signing key.
-4. Enforce: ship that build to everyone. Do not fill the list before step 2 has served signed
-   manifests for at least one release.
-
-## Rotation (either channel; each list rotates on its own)
-
-1. Generate the new key in a new ceremony.
+1. Generate the new key offline.
 2. Transition release N: embed `[current, new]` (keep the backup while trusted), signed with the
    current key. The new key is announced in a release signed by the old key, so installed
    runtimes learn it through a signature they already trust.

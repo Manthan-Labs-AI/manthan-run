@@ -5,12 +5,70 @@ All notable changes to this project are recorded here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Versions stay at `0.x` until the local
 API and the connected-mode protocol are stable.
 
+Tags `v0.1.0` and `v0.1.1` were created while the first release was prepared and were never
+published as releases. 0.1.2 is the first public release; it includes the changes listed under
+those tags below.
+
 ## [Unreleased]
 
-## [0.1.0] - first public release (date set at publication)
+## [0.1.3] - 2026-12-11
 
-First public release of manthan-run for Apple Silicon Macs. It contains everything in 0.1.0-rc.1
-below, plus:
+### Fixed
+
+- `manthan connect --key-stdin` and `manthan configure --key-stdin` read the key when standard input
+  is a file (`< keyfile`). Before, the key was read as empty and the command stopped.
+- Messages about an unavailable engine build or model, and about `MANTHAN_KEEP_LLAMA`, say what to do
+  instead of naming development scripts.
+- `install.sh --help` works when the script is piped (`curl ... | sh -s -- --help`).
+
+### Changed
+
+- Documentation reorganised: a quick start, guides for the launcher, connected mode and each coding
+  client, a CLI reference, and the architecture with every network destination. The security policy
+  publishes both release keys and the manual verification steps.
+- Release notes are the version's section of this changelog, with the pinned install command.
+
+## [0.1.2] - 2026-12-11
+
+First public release of Manthan Run, for Apple Silicon Macs with macOS 14 or later.
+
+### Added
+
+- Local inference with no account: a bundled llama.cpp engine with Metal, embedded in the binary,
+  hardware-aware model selection and pinned model downloads checked by SHA-256 (`serve`, `pull`,
+  `rm`, `ps`, `models`, `doctor`).
+- Local API on `127.0.0.1:11500`: OpenAI Chat Completions and Anthropic Messages compatible routes,
+  with streaming and tool calls, and the limits listed in `docs/reference/api-compatibility.md`.
+- Manual Claude Code and OpenCode setup, printed by `manthan serve`.
+- Experimental, opt-in MLX backend for Qwen3.5 9B (`--backend`, `MANTHAN_BACKEND`,
+  `manthan backend`); it downloads its own pinned Python runtime on first use.
+- Local or connected mode in one binary: `manthan connect`, `setup`, `mode`, `status`,
+  `disconnect`, with the workspace key in the macOS Keychain.
+- `manthan launch claude|opencode`: starts Claude Code or OpenCode on the models of your connected
+  Manthan workspace (cloud models only; a pay-as-you-go model is used only when you choose it, in the menu or with
+  `--model`, and confirm it or pass `--yes`).
+- Signed releases: a minisign-signed release manifest and `SHA256SUMS`, `install.sh` that verifies
+  them, `manthan update`, `update --check` and `update --rollback`, an SBOM, a build provenance
+  attestation and the LGPL corresponding source. Binaries are ad hoc code signed, not notarized.
+
+### Notes
+
+- The local-model mode of `manthan launch` (`--local`) that was in tag `v0.1.1` is not part of
+  0.1.2. Compared with tag `v0.1.0`, 0.1.2 adds only a test seam that is compiled out of the release
+  binary.
+
+Model compatibility evidence comes from release-candidate builds before 0.1.2 (see the client pages
+in `docs/guides/clients/`). No performance claims are made.
+
+## [0.1.1] - tagged, not published
+
+Release attempt. Tag `v0.1.1` exists; no release was published from it. Its changes are in 0.1.2,
+except the local-model launcher, which was removed again.
+
+## [0.1.0] - tagged, not published
+
+Release attempt. Tag `v0.1.0` exists; no release was published from it. Its changes are in 0.1.2.
+It contains everything in 0.1.0-rc.1 below, plus:
 
 ### Added
 
@@ -30,7 +88,7 @@ below, plus:
 - Optional MLX backend (`--backend auto|llamacpp|mlx`, `MANTHAN_BACKEND`, `manthan backend`).
   Experimental for Qwen3.5 9B, unavailable for the other models; `auto` runs llama.cpp for every
   model in this release. MLX downloads its own runtime (standalone CPython 3.12 and pinned wheels)
-  and model files, each checked by size and SHA-256. See `docs/backends.md` and
+  and model files, each checked by size and SHA-256. See `docs/concepts/backends.md` and
   `docs/legal/MLX-RUNTIME.md`.
 - MLX tool calls for Qwen (XML form) and gpt-oss (Harmony), and chat templates that receive
   tool-call arguments as objects, as llama.cpp renders them.
@@ -39,8 +97,8 @@ below, plus:
 - Coding clients: on the 0.1.0 release candidate (10 Dec 2026) Qwen3.5 9B passed Claude Code and
   OpenCode on llama.cpp and on MLX; gpt-oss 20B and Gemma 4 26B-A4B passed the API checks (clients
   only partly re-run because of free memory). Earlier release candidates (8-9 Dec) passed both clients
-  with Gemma 4 26B-A4B, gpt-oss 20B and Qwen3.6 35B-A3B, and OpenCode with Inkling 2 Mini. See the
-  README table.
+  with Gemma 4 26B-A4B, gpt-oss 20B and Qwen3.6 35B-A3B (UD-IQ3_XXS build only), and OpenCode with Inkling 2 Mini. See the
+  client pages.
 
 ### Changed
 
@@ -65,7 +123,7 @@ First release candidate of manthan-run for Apple Silicon Macs.
 - Two llama.cpp runtimes built from pinned upstream tags plus the patches in `patches/llama.cpp/`,
   embedded in the release binary; rebuilt from upstream byte for byte on one toolchain.
 - Mac model catalog of 18 models with pinned GGUF revisions, SHA-256 checks, licences and a
-  build and context plan per memory size (`docs/hardware-and-models.md`).
+  build and context plan per memory size (`docs/guides/hardware-and-models.md`).
 - Signed public releases: a minisign-signed release manifest (channel, version, build stamp,
   date, size and SHA-256 per binary), `install.sh` that verifies it, and `manthan update` that
   refuses unsigned, revoked, cross-channel and older releases and keeps the previous binary.

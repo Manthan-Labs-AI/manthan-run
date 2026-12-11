@@ -562,7 +562,8 @@ describe("first-run refusals: clear message, next step, nothing wasted", () => {
     expect(out).not.toContain("Flags (serve, run)");
   }, 30_000);
 
-  test("serve refuses a model too big for this Mac before any download (offline, real catalog)", async () => {
+  // The memory policy is macOS only (serve skips it on other systems), so this runs on a Mac.
+  test.if(process.platform === "darwin")("serve refuses a model too big for this Mac before any download (offline, real catalog)", async () => {
     const h = isolatedHome();
     home = h;
     // A fixed 32 GB reading (test seam): the memory policy refuses it as physical memory, exit 2.

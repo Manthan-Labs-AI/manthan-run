@@ -48,11 +48,12 @@ beforeAll(() => {
 });
 afterAll(() => server.stop(true));
 
-async function cli(h: IsolatedHome, args: string[], extra: Record<string, string> = {}, stdin?: string): Promise<{ code: number; out: string }> {
+/** `stdin`: text (a Blob: a pipe on macOS, a memory file on Linux) or a file on disk (`< file`). */
+async function cli(h: IsolatedHome, args: string[], extra: Record<string, string> = {}, stdin?: string | { file: string }): Promise<{ code: number; out: string }> {
   const proc = Bun.spawn([process.execPath, ...PUBLIC_BUILD_FLAGS, CLI_PATH, ...args], {
     cwd: h.cwd,
     env: cliEnv(h, { MANTHAN_TEST_API_ORIGIN: origin, MANTHAN_API_HOST: "api.example.test", MANTHAN_OFFLINE: "0", ...extra }),
-    stdin: stdin === undefined ? "ignore" : new Blob([stdin]),
+    stdin: stdin === undefined ? "ignore" : typeof stdin === "string" ? new Blob([stdin]) : Bun.file(stdin.file),
     stdout: "pipe",
     stderr: "pipe",
   });
@@ -140,6 +141,20 @@ describe("connect, disconnect, mode, status", () => {
       const r = await cli(h, ["connect", "--key-stdin", "--enterprise-id", "ent-1"], {}, `${GOOD_KEY}\n`);
       expect(r.code).toBe(0);
       expect(cfg(h).apiKey).toBe(GOOD_KEY); // file storage under test (no Keychain)
+    } finally {
+      h.cleanup();
+    }
+  }, 60_000);
+
+  test("--key-stdin with stdin redirected from a file (`< keyfile`): the key is read", async () => {
+    const h = isolatedHome();
+    try {
+      const keyFile = join(h.home, "key.txt");
+      writeFileSync(keyFile, `${GOOD_KEY}\n`, { mode: 0o600 });
+      const r = await cli(h, ["connect", "--key-stdin", "--enterprise-id", "ent-1"], {}, { file: keyFile });
+      expect(r.code).toBe(0);
+      expect(cfg(h).apiKey).toBe(GOOD_KEY);
+      expect(r.out).not.toContain(GOOD_KEY);
     } finally {
       h.cleanup();
     }

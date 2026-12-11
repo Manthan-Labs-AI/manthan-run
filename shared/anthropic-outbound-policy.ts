@@ -4,7 +4,7 @@
  * The translator asks this policy about every tool call it is about to hand to the client. The
  * open-source runtime ships the no-op below: nothing is blocked, deferred or rewritten, and the
  * client judges each call itself. A gateway installs its own policy once, at import time, before
- * any translator is constructed (apps/api/src/anthropic-messages.ts does this).
+ * any translator is constructed (the Manthan service's gateway does this).
  *
  * Member types are the signatures of the functions a gateway installs. They are written out here
  * so this module imports nothing outside shared/.

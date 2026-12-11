@@ -1,7 +1,7 @@
 /**
  * Client chat messages reduced to the canonical field set every Manthan layer sends to an engine:
  * text flattened into `content`, images and files kept in `content_parts`, tool calls normalized.
- * The gateway's request boundary (apps/api/src/chat-v1/request-boundary.ts) and the local server
+ * The Manthan service's request boundary (its gateway) and the local server
  * both use this one function, so a message reaches the agent in the same shape either way.
  */
 import { ensureToolCallIds } from "./ensure-tool-call-ids";

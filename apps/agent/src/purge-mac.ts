@@ -26,7 +26,7 @@ export function purgeMacCommands(): { auth: string[]; purge: string[] } {
 
 /**
  * Local mode (`manthan serve`, `manthan run` without an account) never runs sudo: a user runtime
- * asks for no password and takes no privilege (RC8 and RC10 verbose runs logged the purge attempt
+ * asks for no password and takes no privilege (verbose release-candidate runs logged the purge attempt
  * and its "a password is required" errors). Only a connected Mac agent may purge, as before.
  */
 export function purgeAllowed(env: NodeJS.ProcessEnv = process.env): boolean {

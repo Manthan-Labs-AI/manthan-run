@@ -1877,7 +1877,7 @@ export async function assertVllmStillServing(
  *
  * `/health` is not enough: MiniMax on SM120 loaded, answered /health, then
  * Worker_TP0 died on the first `/v1/completions` (vLLM #35566). Unlike
- * warmVllmKernels (best-effort kernel JIT), this fails the boot so agent:auto
+ * warmVllmKernels (best-effort kernel JIT), this fails the boot so the agent supervisor
  * restarts instead of advertising a dead engine.
  *
  * Opt out: VLLM_SMOKE=0 (not recommended on TP>1 NVFP4).

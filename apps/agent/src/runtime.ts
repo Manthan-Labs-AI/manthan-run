@@ -84,6 +84,7 @@ import { createMetalBudgetLogScanner, setActiveMacWeights } from "./mac-hardware
 import { ensureCatalogBuild, macCatalogBuildForPreset } from "./mac-catalog-build";
 import { engineConsoleLabel, isLocalMode, isOffline, offlineRefusal } from "./run-mode";
 import {
+  aria2Program,
   cachedModelLine,
   curlDownload,
   DownloadProgress,
@@ -201,7 +202,7 @@ function attachLifecycle(
     return (opts?: { force?: boolean }) => {
       if (!opts?.force) {
         console.log(
-          `[llama] MANTHAN_KEEP_LLAMA=1 - leave pid ${child.pid ?? "?"} running (bun run agent:kill to stop)`,
+          `[llama] MANTHAN_KEEP_LLAMA=1 - leave pid ${child.pid ?? "?"} running (stop it with: kill ${child.pid ?? "<pid>"})`,
         );
         return;
       }
@@ -1693,7 +1694,7 @@ export function localCtxCheckpointArgs(
  * Local mode only: the KV cache type the local serve memory plan budgeted for this model
  * (MANTHAN_LOCAL_KV_TYPE, set by `serve` from `planLocalServeMemory`), or null to keep the default.
  * Gemma 4 only (`isGemma4Model`), and only f16: q8_0 KV costs Gemma 4 23-32% decode in the Metal
- * flash-attention kernel (RC12 decode-gap cells, 8 Dec 2026). The plan picks f16 only when it
+ * flash-attention kernel (decode measurements, 8 Dec 2026). The plan picks f16 only when it
  * keeps the q8_0 plan's context; otherwise the variable is absent and q8_0 stays. A pinned
  * LLAMA_CACHE_TYPE_K / LLAMA_CACHE_TYPE_V always wins. Every other model's argv is unchanged.
  */
@@ -2104,7 +2105,7 @@ export function llamaReasoningBudgetFields(opts?: {
     }
     // Inkling still writes a short thinking message at effort "none" (about 40 tokens). A 0
     // budget forces the end tag at once and the reply never reached visible text: empty content
-    // and finish "length" on most requests (RC13 Inkling run, 8 Dec 2026). -1 leaves the
+    // and finish "length" on most requests (release-candidate Inkling run, 8 Dec 2026). -1 leaves the
     // engine's own budget; the thinking goes to reasoning_content, the answer to content.
     if (!thinkingOn) fields.reasoning_budget_tokens = -1;
   }
@@ -2146,12 +2147,12 @@ export function answerTokenReserve(maxTokens: number): number {
 const INKLING_REASONING_FIELDS = new WeakSet<object>();
 /**
  * Inkling 2: the smallest thinking budget the cap may leave. Inkling writes a thinking message of
- * about 40-80 tokens even at effort "none" (RC13/RC14 runs, 8 Dec 2026); a budget below that ends
- * the message near its start, the RC13 empty-reply failure at budget 0.
+ * about 40-80 tokens even at effort "none" (release-candidate runs, 8 Dec 2026); a budget below that
+ * ends the message near its start, the empty-reply failure seen at budget 0.
  */
 const INKLING_MIN_THINK_BUDGET_TOKENS = 64;
 
-/** Inkling's verified thinking-off fields (RC14: every reply had content, finish stop). */
+/** Inkling's verified thinking-off fields (release-candidate re-test: every reply had content, finish stop). */
 function inklingThinkingOffFields(): Record<string, unknown> {
   return {
     chat_template_kwargs: { enable_thinking: false, reasoning_effort: "none" },
@@ -2173,7 +2174,7 @@ export function capReasoningBudgetFieldsForMaxTokens(
   if (think + reserve <= maxTok) return fields;
   const capped = Math.max(0, maxTok - reserve);
   // Inkling 2: a budget of 0 (or near it) plus `{enable_thinking: false}`, which drops the
-  // `reasoning_effort` its template reads, is the RC13 empty-reply shape (12 of 13 requests empty,
+  // `reasoning_effort` its template reads, is the empty-reply shape (12 of 13 requests empty,
   // finish "length"). Too small a max_tokens for thinking gets Inkling's thinking-off fields instead.
   if (INKLING_REASONING_FIELDS.has(fields) && capped < INKLING_MIN_THINK_BUDGET_TOKENS) {
     return inklingThinkingOffFields();
@@ -2464,8 +2465,8 @@ export function createThinkContentGate(opts?: {
 /**
  * Human label for boot logs: reasoning toggle + thinking budget. Given the spawn argv, the toggle
  * is the `--reasoning` value the engine actually starts with: gpt-oss 20B in local mode and
- * required-reasoning models start with it on while the process-wide flag stays off, and RC12
- * printed "reasoning: off" for gpt-oss although the engine ran `--reasoning on` (8 Dec 2026).
+ * required-reasoning models start with it on while the process-wide flag stays off, and a release
+ * candidate printed "reasoning: off" for gpt-oss although the engine ran `--reasoning on` (8 Dec 2026).
  */
 export function reasoningLabel(spawnArgv?: readonly string[]): string {
   const i = spawnArgv ? spawnArgv.lastIndexOf("--reasoning") : -1;
@@ -2872,9 +2873,9 @@ async function assertChatTemplateApplied(
  * Judges the `/apply-template` probe at engine start: did the chat template render the probe tool
  * (`list_files`) into the prompt? Only a diagnostic log line depends on it. Gemma 4 renders tools as
  * `<|tool>declaration:list_files{...}<tool|>`; before it was recognised every Gemma 4 start logged
- * "WARN - tools not rendered" although the tools reached the model (RC11 overnight check, 8 Dec 2026).
+ * "WARN - tools not rendered" although the tools reached the model (release-candidate check, 8 Dec 2026).
  * Inkling 2 Mini renders a JSON tool list after `<|message_system|>tool_declare<|content_xml|>`
- * (same false warning on the RC13 Inkling start, 8 Dec 2026).
+ * (same false warning on a release-candidate Inkling start, 8 Dec 2026).
  */
 export function classifyToolTemplateRender(p: string): { ok: boolean; flavor: string } {
   const gemma4 = /<\|tool>declaration:list_files\b/.test(p);
@@ -3446,7 +3447,7 @@ export function llamaRuntimeIdForActiveModel(model = activeModelKey()): string {
 }
 
 /**
- * The llama.cpp label of the runtime this model starts on (the boot block). RC13 printed the
+ * The llama.cpp label of the runtime this model starts on (the boot block). A release candidate printed the
  * default pin ("v0.5.0 commit 7fe450e binaries b11146-slotckpt1") for Inkling 2 Mini, whose engine
  * is llama-latest v1.1.0-manthan1. Models on the default runtime keep `formatLlamaCppBaseline()`.
  */
@@ -3877,7 +3878,7 @@ function resolveSlotCkptBuildScript(): string | null {
     candidates.push(join(root, "scripts", "build-llama-slot-ckpt.ts"));
   }
 
-  // Walk up from cwd for an infer-pool checkout (dev convenience).
+  // Walk up from cwd for a source checkout (dev convenience).
   let dir = process.cwd();
   for (let i = 0; i < 6; i++) {
     candidates.push(join(dir, "scripts", "build-llama-slot-ckpt.ts"));
@@ -3905,8 +3906,7 @@ async function buildManthanSlotCkptPin(): Promise<{
     console.warn(
       "[llama] slot-ckpt auto-build skipped (no scripts/build-llama-slot-ckpt.ts). " +
         "Packed manthan cannot compile llama.cpp. " +
-        "From an infer-pool checkout: bun run llama:slot-ckpt (then restart), " +
-        "or host the tarball on the API (var/manthan-llama/).",
+        "From a source checkout: bun scripts/llama-runtime-release.ts builds the engine (then restart).",
     );
     return null;
   }
@@ -4064,7 +4064,7 @@ async function downloadPinnedLlamaRelease(opts?: {
       throw new Error(
         `failed to fetch ${asset}. ${lastErr || "no urls"}. ` +
           (isManthanSlotCkptPin()
-            ? `Build locally: bun run llama:slot-ckpt (then restart). Or pack+host on API: bun run llama:slot-ckpt -- --pack → copy into API host var/manthan-llama/ and restart manthan-api`
+            ? `Build it from a source checkout: bun scripts/llama-runtime-release.ts (then restart).`
             : `Check network / GitHub access.`),
       );
     }
@@ -4613,7 +4613,7 @@ async function downloadFile(url: string, dest: string, minBytes = 1_000_000) {
   // Hugging Face Xet CDN signs *per-range* URLs. aria2 split (-x/-s > 1) gets
   // HTTP 403 on most connections. Keep HF on a single stream (curl or aria2 -x1).
   const isHuggingFace = isHuggingFaceHost(url);
-  const aria2 = Bun.which("aria2c");
+  const aria2 = aria2Program();
   const wantMulti = Math.min(
     32,
     Math.max(1, Number(process.env.MODEL_DOWNLOAD_CONNECTIONS || "16") || 16),
@@ -5080,9 +5080,8 @@ export async function assertConfiguredModelSupported(
     if (!gate.available) {
       throw new Error(
         `Model "${preset.id}" is unavailable: ${gate.reason || NEWER_LLAMA_RUNTIME_REASON} ` +
-          `On this laptop: pull latest infer-pool, ensure LLAMA_RELEASE=${LLAMA_RELEASE}, ` +
-          `then re-run bun run agent:auto (downloads ~/.infer-pool/bin/llama-${LLAMA_RELEASE}/). ` +
-          `Or set MODEL=devstral-small-2507 explicitly. Never auto-switched.`,
+          `Update to a build whose llama.cpp runtime supports it (this one: ${LLAMA_RELEASE}), ` +
+          `or choose another model (\`manthan models\`). Never auto-switched.`,
       );
     }
     return;

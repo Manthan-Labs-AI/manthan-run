@@ -3,12 +3,12 @@
 The source code in this repository is licensed under the Apache License 2.0. That licence does not
 grant any right to use trademarks (section 6 of the licence).
 
-"Manthan", "Manthan Runtime", "Manthan Labs", "Manthan Cloud" and the Manthan logo are trademarks
+"Manthan", "Manthan Run", "Manthan Labs", "Manthan Cloud" and the Manthan logo are trademarks
 of the project owner. Registration status is not stated here.
 
 ## What you may do without asking
 
-- State, truthfully, that your software is based on or compatible with Manthan Runtime.
+- State, truthfully, that your software is based on or compatible with Manthan Run.
 - Refer to the project by name when you write about it, package it unmodified, or link to it.
 
 ## What needs written permission

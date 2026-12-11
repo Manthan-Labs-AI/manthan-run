@@ -3,3 +3,6 @@ contact_links:
   - name: Report a security vulnerability
     url: https://github.com/Manthan-Labs-AI/manthan-run/security/policy
     about: Do not open a public issue for a vulnerability. Follow the security policy.
+  - name: Questions, ideas and show and tell
+    url: https://github.com/Manthan-Labs-AI/manthan-run/discussions
+    about: Ask about setup, share what you run on your Mac, or suggest an idea.

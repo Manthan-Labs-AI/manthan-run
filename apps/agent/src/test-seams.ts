@@ -7,8 +7,9 @@
  * and model-download.ts `stallPolicy`).
  * Each is also honoured only under `NODE_ENV=test`.
  *
- * The packed `manthan` binary must not contain them at all. scripts/pack-manthan-node.sh compiles
- * with `--define process.env.MANTHAN_BUILD_KIND="release"`, and every seam body sits inside
+ * The packed `manthan` binary must not contain them at all. Every release build
+ * (scripts/build-manthan-public.ts, and the commercial pack) compiles with
+ * `--define process.env.MANTHAN_BUILD_KIND="release"`, and every seam body sits inside
  *
  *     if (process.env.MANTHAN_BUILD_KIND !== "release") { ... }
  *

@@ -158,7 +158,7 @@ export function checkAllLlamaRuntimes(opts?: { root?: string; dir?: string; ids?
  * runtime embedded as a file, `LLAMA_VENDOR` kept as the default for older call sites.
  */
 export function llamaVendorBundleSource(entries: LlamaRuntimeEntry[], defaultId = DEFAULT_LLAMA_RUNTIME_ID): string {
-  const lines = ["/** Written by scripts/pack-manthan-node.sh for the Apple Silicon binary. Empty in dev. */"];
+  const lines = ["/** Written by the release build for the Apple Silicon binary (llama-runtime-release.ts --write-vendor). Empty in dev. */"];
   entries.forEach((e, i) => lines.push(`import llamaTar${i} from "../llama-runtime/${e.asset}" with { type: "file" };`));
   lines.push("export type LlamaVendor = { asset: string; sha256: string; path: string; id?: string };");
   lines.push("export const LLAMA_VENDORS: LlamaVendor[] = [");

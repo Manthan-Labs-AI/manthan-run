@@ -212,10 +212,8 @@ describe("public release manifest", () => {
 describe("build defines and fail-closed signing", () => {
   const root = join(import.meta.dir, "..");
 
-  test("the commercial pack defines commercial; the public build defines public, version and stamp", () => {
-    const pack = readFileSync(join(root, "scripts/pack-manthan-node.sh"), "utf8");
-    expect(pack).toContain(`DISTRIBUTION_DEFINE=(--define 'MANTHAN_DISTRIBUTION="commercial"')`);
-    expect(pack).toContain('"${DISTRIBUTION_DEFINE[@]}" "${RELEASE_DEFINE[@]}" --outfile');
+  // The commercial pack's define is checked in scripts/pack-manthan-node-guards.test.ts.
+  test("the public build defines public, version and stamp", () => {
     const d = publicBuildDefines({ version: "0.2.0", epoch: 1800000000, commit: "abcdef1" });
     expect(d).toContain('MANTHAN_DISTRIBUTION="public"');
     expect(d).toContain('MANTHAN_VERSION="0.2.0"');
@@ -240,26 +238,6 @@ describe("build defines and fail-closed signing", () => {
     const ver = readFileSync(join(wf, "release-verify.yml"), "utf8");
     expect(ver).toContain("types: [published]");
     expect(ver).toContain("--draft=true");
-  });
-
-  test("sign-release.sh: MANTHAN_REQUIRE_SIGNED_MANIFEST=1 without a key fails and writes nothing; default unchanged", () => {
-    const sign = join(root, "scripts/mac-signing/sign-release.sh");
-    if (!existsSync(sign)) return; // not in the public tree
-    const dir = mkdtempSync(join(tmpdir(), "manthan-signreq-"));
-    try {
-      const bin = join(dir, "manthan-darwin-arm64");
-      writeFileSync(bin, "x");
-      const env = { ...process.env, MANTHAN_MINISIGN_KEY: "" };
-      const ok = Bun.spawnSync(["bash", sign, "manifest", dir, bin], { env });
-      expect(ok.exitCode).toBe(0);
-      expect(JSON.parse(readFileSync(join(dir, "manthan-release.json"), "utf8")).channel).toBe("commercial");
-      rmSync(join(dir, "manthan-release.json"));
-      const req = Bun.spawnSync(["bash", sign, "manifest", dir, bin], { env: { ...env, MANTHAN_REQUIRE_SIGNED_MANIFEST: "1" } });
-      expect(req.exitCode).toBe(1);
-      expect(existsSync(join(dir, "manthan-release.json"))).toBe(false);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
   });
 });
 

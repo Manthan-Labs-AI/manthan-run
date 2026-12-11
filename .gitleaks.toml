@@ -1,5 +1,5 @@
-# gitleaks configuration. The project's own scanners (oss/scan/) are the release gate; gitleaks is
-# a second, independent check in CI.
+# gitleaks configuration for contributors who run gitleaks locally (`gitleaks detect`). CI and the
+# release gate use the project's own scanners (oss/scan/, `bun run scan`).
 title = "manthan-run"
 
 [extend]

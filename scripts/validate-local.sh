@@ -8,8 +8,7 @@
 #   MANTHAN_VALIDATE_LOCAL_OK=1 bash scripts/validate-local.sh <model> [port]
 #   MANTHAN_VALIDATE_LOCAL_OK=1 MANTHAN_BIN=/path/to/manthan bash scripts/validate-local.sh <model> [port]
 #
-# MANTHAN_BIN runs a compiled binary (for example one packed by scripts/pack-manthan-node.sh,
-# which embeds the engine) instead of the source checkout. HOME, MANTHAN_STATE_DIR and
+# MANTHAN_BIN runs a compiled binary (for example a release build, which embeds the engine) instead of the source checkout. HOME, MANTHAN_STATE_DIR and
 # VALIDATE_OUT_DIR are honoured either way.
 #
 # What it does, each step with a time limit:

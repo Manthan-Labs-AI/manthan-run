@@ -1,212 +1,177 @@
-# manthan-run
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/banner-light.svg">
+    <img alt="Manthan Run" src="docs/assets/banner-light.svg" width="640">
+  </picture>
+</p>
 
-manthan-run runs open-weight language models on Apple Silicon Macs and serves them to your own
-tools through an OpenAI-compatible and an Anthropic-compatible API on `127.0.0.1`. It drives a
-pinned, patched build of [llama.cpp](https://github.com/ggml-org/llama.cpp) that is embedded in
-the release binary, picks a model build and context size that fit the machine, and keeps the
-prompt cache warm between requests.
+<h1 align="center">Manthan Run</h1>
 
-- **No account, works offline.** Local mode needs no sign-in. After a model is downloaded,
-  `manthan serve --offline` runs with no network at all.
-- **No telemetry.** In local mode the only outbound connections are the model download from
-  Hugging Face (`manthan pull`, or the first `manthan serve` of a model) and the release check you
-  start yourself with `manthan update`. Nothing else is contacted and nothing is reported anywhere.
-- **Pinned and verified.** Every catalog model is a pinned GGUF revision whose SHA-256 is checked
-  after download. Release binaries are signed with minisign.
+<p align="center"><strong>Your Mac is an inference server.</strong></p>
 
-**Status: release candidate.** No public release has been published yet, so `install.sh` and
-`manthan update` have nothing to install until the first signed release. Building from source
-works today. Linux, Windows and Intel Macs are not supported.
+<p align="center">
+  <a href="https://github.com/Manthan-Labs-AI/manthan-run/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Manthan-Labs-AI/manthan-run"></a>
+  <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue"></a>
+  <img alt="Platform: macOS 14+ | Apple Silicon" src="https://img.shields.io/badge/platform-macOS%2014%2B%20%7C%20Apple%20Silicon-lightgrey">
+</p>
 
-## Quick start
+Run open-weight AI models on Apple Silicon. Serve them through OpenAI- and Anthropic-compatible
+APIs on `127.0.0.1`, use them with Claude Code and OpenCode, or connect your Mac to a Manthan
+workspace.
 
-### 1. Install
+[Download](https://github.com/Manthan-Labs-AI/manthan-run/releases/latest) ·
+[Documentation](docs/README.md) · [Website](https://manthanlabs.io)
 
-From a release (once the first signed release is published):
+## Get started
 
-```sh
-brew install minisign      # once: install.sh checks the release signature with it
-sh install.sh              # installs into ~/.local/bin; --prefix <dir> chooses another folder
-```
+Requires macOS 14 or later on Apple Silicon (M1 or later). Available memory and disk space decide
+which models you can run. Linux, Windows and Intel Macs are not supported.
 
-`install.sh` is in the root of this repository. It verifies the signed release manifest, then the
-size and SHA-256 of the binary, checks that the binary starts, and only then moves it into place.
-It never uses sudo. See [docs/install.md](docs/install.md).
-
-From source (works now): see [docs/build.md](docs/build.md). A plain `bun run build` gives a CLI
-without the engine; the build page lists the extra commands that build llama.cpp from upstream and
-embed it, exactly as the release workflow does. Then `./dist/manthan install` copies the binary to
-`~/.local/bin/manthan` and prints the `PATH` line to add if that folder is not on your `PATH`; the
-commands below assume `manthan` is on your `PATH`.
-
-### 2. Pick and download a model
+Install the signed release. The installer needs `minisign` to verify the download (available
+through Homebrew):
 
 ```sh
-manthan models             # models that fit this Mac, with each model's licence
-manthan pull qwen3.5-4b    # 2.7 GB; asks you to accept the model licence, then checks the SHA-256
+brew install minisign
+curl -fsSL https://github.com/Manthan-Labs-AI/manthan-run/raw/v0.1.2/install.sh -o manthan-install.sh
+sh manthan-install.sh --version 0.1.2
 ```
 
-### 3. Serve it
+Read the script first if you prefer. It verifies the signed release manifest, then the size and
+SHA-256 of the binary, checks that the binary starts, and only then moves it into
+`~/.local/bin`. It never uses sudo. If `manthan` is not found afterwards, add the `PATH` line it
+prints. Details, manual verification and troubleshooting: [installation guide](docs/install.md).
+
+Find a model that fits your Mac, then start a local server:
 
 ```sh
-manthan serve qwen3.5-4b   # loads the model and serves http://127.0.0.1:11500
-manthan ps                 # in another terminal: what is running
+manthan models
+manthan serve qwen3.5-4b
 ```
 
-### 4. Call it
+`serve` downloads the pinned model if needed (about 2.7 GB for this one), asks you to accept its
+licence, checks its SHA-256 and starts on `http://127.0.0.1:11500`. Pick another model from
+`manthan models` if this one does not fit.
+
+In another terminal:
 
 ```sh
 curl http://127.0.0.1:11500/v1/chat/completions \
-  -H 'content-type: application/json' \
-  -d '{"model":"qwen3.5-4b","messages":[{"role":"user","content":"Say hello."}]}'
+  -H 'Content-Type: application/json' \
+  -d '{"model":"qwen3.5-4b","messages":[{"role":"user","content":"Explain a hash table in one paragraph."}]}'
 ```
 
-(This `curl` line was not part of the recorded release-candidate run. The route is covered by the
-automated tests and was exercised by both coding clients below.)
+That is your local inference endpoint. No account or cloud subscription is needed. Step by step:
+[quick start](docs/quickstart.md).
 
-## Coding clients
+## Built for developers
 
-What has been checked, on an M1 Pro Mac with 32 GB (real two-turn coding sessions: create a file, run
-a command, check the resulting program):
+- **Your hardware, your models.** Memory-aware model selection, pinned GGUF downloads and SHA-256
+  checks for every catalog model.
+- **Use your existing tools.** OpenAI Chat Completions and Anthropic Messages routes, with
+  streaming and tool calls. See [API compatibility](docs/reference/api-compatibility.md) for what
+  is supported and where it differs.
+- **Stay local.** No account, no telemetry. A downloaded model serves with no network at all
+  (`manthan serve <model> --offline`). Local inference never sends prompts to Manthan.
+- **A runtime, not another model manager.** The release binary embeds a pinned, patched
+  [llama.cpp](https://github.com/ggml-org/llama.cpp) engine with Metal and keeps the prompt cache
+  warm between requests. An experimental MLX backend is available for Qwen3.5 9B.
+- **One binary, two modes.** Work locally, or connect the Mac to a Manthan workspace.
+- **Updates you can verify.** Minisign-signed releases, updates only when you ask, and rollback to
+  the previous binary.
 
-| Model | 0.1.0 release candidate (10 Dec 2026) | Earlier release candidates (7-9 Dec 2026) |
-|---|---|---|
-| Qwen3.5 9B | API checks, Claude Code and OpenCode pass (llama.cpp); on MLX both clients pass, with the limits in [backends](docs/backends.md) | passed |
-| gpt-oss 20B | API checks and reasoning pass; Claude Code first turn passes; the second turn and OpenCode did not run because other apps left too little free memory | passed both clients |
-| Gemma 4 26B-A4B | API checks pass (no separate reasoning output, as before); clients not re-run (free memory) | passed both clients |
-| Qwen3.6 35B-A3B | not re-run | passed both clients |
-| Inkling 2 Mini | not re-run | API checks and OpenCode passed; Claude Code did not finish within the test's time limit |
-| Qwen3.5 4B | not re-run | passed both clients (7 Dec) |
+## Use your coding tools
 
-Large models need free memory: with other apps open, `manthan` lowers the context or refuses to
-start rather than slow the Mac down, and says so. Small models are noticeably weaker at tool use than
-large hosted models: expect more malformed or repeated tool calls and more turns where the model
-describes an action instead of taking it.
+### Local models
 
-Claude Code ([full page](docs/clients/claude-code.md)):
+Start `manthan serve` and use the client setup it prints in the terminal.
+
+| Client | Setup |
+| --- | --- |
+| Claude Code | [Anthropic Messages setup](docs/guides/clients/claude-code.md) |
+| OpenCode | [OpenAI-compatible provider setup](docs/guides/clients/opencode.md) |
+| Your own program | [API reference](docs/reference/api-compatibility.md) |
+
+Qwen3.5 4B and 9B have recorded two-turn Claude Code and OpenCode runs on release-candidate builds
+before 0.1.2; other models have partial records. Model quality, tool use and context capacity vary.
+The client pages list exactly what was run, and the [hardware and model guide](docs/guides/hardware-and-models.md)
+shows the evidence level of each model.
+
+### Manthan workspaces
+
+If you use a Manthan workspace, `manthan launch` starts Claude Code or OpenCode on your
+workspace's models:
 
 ```sh
-export ANTHROPIC_BASE_URL=http://127.0.0.1:11500
-export ANTHROPIC_AUTH_TOKEN=local ANTHROPIC_API_KEY=""
-export ANTHROPIC_MODEL=qwen3.5-4b ANTHROPIC_DEFAULT_OPUS_MODEL=qwen3.5-4b \
-       ANTHROPIC_DEFAULT_SONNET_MODEL=qwen3.5-4b ANTHROPIC_DEFAULT_HAIKU_MODEL=qwen3.5-4b \
-       ANTHROPIC_SMALL_FAST_MODEL=qwen3.5-4b
-export CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS=1 CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
-claude
+manthan connect
+manthan launch claude      # or: manthan launch opencode
 ```
 
-OpenCode ([full page](docs/clients/opencode.md)), `opencode.json` in your project:
+In this release the launcher uses Manthan Cloud, not the local server. Hosted models can be
+charged per use; a pay-as-you-go model is never picked without your explicit choice. See the
+[launcher guide](docs/guides/launch.md) and [connected mode](docs/guides/connected-mode.md). The
+local API and the manual client setup work without a workspace.
 
-```json
-{
-  "$schema": "https://opencode.ai/config.json",
-  "provider": {
-    "manthan-local": {
-      "npm": "@ai-sdk/openai-compatible",
-      "name": "manthan-run (local)",
-      "options": { "baseURL": "http://127.0.0.1:11500/v1", "apiKey": "local", "includeUsage": true },
-      "models": { "qwen3.5-4b": { "name": "qwen3.5-4b" } }
-    }
-  },
-  "model": "manthan-local/qwen3.5-4b"
-}
-```
+## Local by choice
 
-Routes, request fields and known gaps: [docs/api-compatibility.md](docs/api-compatibility.md).
-
-## Backends
-
-llama.cpp runs every model by default. MLX is an opt-in second backend: in this release it is
-experimental for Qwen3.5 9B (`manthan serve qwen3.5-9b --backend mlx`) and unavailable for the other
-models. `manthan backend` shows the status of each model. MLX downloads its own pinned runtime the
-first time. See [docs/backends.md](docs/backends.md).
-
-## Updates
-
-`manthan update` runs only when you start it. It downloads the signed release manifest of the
-latest public release, verifies the signature with the public key built into your binary, refuses
-anything that is not newer than what is installed, checks the new binary starts, and keeps the
-previous one: `manthan update --rollback` puts it back. `manthan update --check` only reports.
-Nothing updates in the background.
-
-## Uninstall
+After a model is downloaded you can serve it with no network access:
 
 ```sh
-rm -f ~/.local/bin/manthan ~/.local/bin/manthan.previous   # or the folder you gave install.sh --prefix
-rm -rf ~/.manthan                                          # models and settings; ~/.infer-pool on older installs
+manthan serve qwen3.5-4b --offline
 ```
 
-## Where state lives
+Network use, completely:
 
-- New installs keep models, settings and logs in `~/.manthan`.
-- A Mac that already has `~/.infer-pool` from an earlier build keeps using it. Nothing is moved.
-- `MANTHAN_HOME=/absolute/path` chooses another folder.
-- `manthan doctor` shows which folder is in use and why.
-- `manthan migrate` moves an existing `~/.infer-pool` to `~/.manthan` when you ask: without
-  `--yes` it only prints the plan, and `--undo --yes` reverses it.
+- model downloads come from Hugging Face (`manthan pull`, or the first `manthan serve` of a model);
+- `manthan update` checks this repository's GitHub releases, only when you run it;
+- the optional MLX backend downloads its own Python runtime and wheels the first time (GitHub and
+  the Python package host), then the model files from Hugging Face;
+- connected mode and `manthan launch` talk to Manthan Cloud; on a connected Mac, `manthan update`
+  can fetch the same signed release files from the workspace mirror when GitHub cannot be reached.
 
-## Not supported in this release
+Nothing else is contacted, and nothing is reported anywhere. The full table is in
+[architecture](docs/concepts/architecture.md#network-destinations).
 
-- Linux, Windows, Intel Macs and GPU servers.
-- Calls from a web page: the server refuses CORS preflight requests, so a browser cannot call the
-  completion routes. Call it from a program.
-- A client that stays connected but stops reading its stream is not detected; only a disconnect
-  cancels the request.
-- Local mode does not include the reliability layer that Manthan's connected service runs for
-  coding agents (loop interruption, server-side compaction, server tools such as web search).
-  When the context fills, the request fails with a context-length error and your client compacts.
-- More than one `manthan serve` at a time: a second one is refused with a message naming the
-  running one (its port and pid). Stop it, then start again.
+## Manage your runtime
 
-## Local or connected
+| Command | Purpose |
+| --- | --- |
+| `manthan models` | Models that fit this Mac, with licences |
+| `manthan pull qwen3.5-4b` | Download a model |
+| `manthan ps` | Show the running local server |
+| `manthan doctor` | Support report (JSON) |
+| `manthan backend` | Backend status per model (llama.cpp, MLX) |
+| `manthan update --check` | Check for a newer release |
+| `manthan update` | Install a verified newer release |
+| `manthan update --rollback` | Restore the previous binary |
 
-The first `manthan run` in a terminal asks once:
+Every command and flag: [CLI reference](docs/reference/cli.md).
 
-```
-  › Run locally            Nothing leaves this Mac. No account needed.
-    Connect to Manthan     Use this Mac with your Manthan workspace.
-```
+## Under the hood
 
-and remembers the answer. Local needs no account. Connected links the Mac to a Manthan workspace;
-`manthan run` then takes requests from that workspace. The same binary does both, whichever way it
-was installed.
+- [Architecture and code map](docs/concepts/architecture.md)
+- [Inference backends](docs/concepts/backends.md)
+- [Build from source](docs/build.md)
+- [Benchmark methodology](docs/benchmarks/METHODOLOGY.md)
 
-```sh
-manthan connect --code <install code>   # from the Manthan console; single use, expires quickly
-manthan status                          # mode, workspace, where the key is kept
-manthan mode local                      # switch back to local; the connection is kept
-manthan mode connected
-manthan disconnect                      # remove the key from this Mac; models stay
-manthan setup                           # ask the first question again
-```
+Performance comparisons are published only with reproducible workloads, hardware, model builds and
+raw results under that methodology. None are published yet.
 
-The key is stored in the macOS Keychain, never shown, and never passed on a command line.
-Scripts and servers never get a question: they run locally, or connect without one when
-`MANTHAN_INSTALL_CODE` (or `MANTHAN_API_HOST`, `MANTHAN_ENTERPRISE_ID` and `MANTHAN_API_KEY`) is set;
-`install.sh` accepts the same variable. A connected run never turns into a local one: if Manthan
-refuses the key it stops (exit 77). Updates always come from the signed releases.
+## Contribute
 
-## Documentation
+Have a model request, a compatibility problem or an improvement?
+[Open an issue](https://github.com/Manthan-Labs-AI/manthan-run/issues). Read
+[CONTRIBUTING.md](CONTRIBUTING.md) before you send a pull request (DCO sign-off, tests, scanners).
+Report vulnerabilities privately, as described in the [security policy](.github/SECURITY.md).
 
-- [docs/install.md](docs/install.md): install, verify, update, uninstall, data folder, troubleshooting
-- [docs/hardware-and-models.md](docs/hardware-and-models.md): supported Macs, models, licences, memory fit
-- [docs/backends.md](docs/backends.md): llama.cpp and MLX, what `auto` runs, the MLX runtime download
-- [docs/api-compatibility.md](docs/api-compatibility.md): local API routes and known gaps
-- [docs/clients/claude-code.md](docs/clients/claude-code.md) and [docs/clients/opencode.md](docs/clients/opencode.md): tested client setups
-- [docs/architecture.md](docs/architecture.md): how the pieces fit together
-- [docs/build.md](docs/build.md): building the CLI and the engine from source
-- [docs/benchmarks/METHODOLOGY.md](docs/benchmarks/METHODOLOGY.md): how performance is measured (no numbers published yet)
-- [docs/research/CONTRIBUTING-RESEARCH.md](docs/research/CONTRIBUTING-RESEARCH.md): rules for performance research
-- [RELEASE-CHECKLIST.md](RELEASE-CHECKLIST.md): release gates, for maintainers
-
-## Contributing, security, licence
-
-Read [CONTRIBUTING.md](CONTRIBUTING.md) first (DCO sign-off, tests, scanners). Report a
-vulnerability privately as described in [SECURITY.md](SECURITY.md).
+## Licence
 
 Apache License 2.0. See [LICENSE](LICENSE), [NOTICE](NOTICE) and
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md); `manthan licenses` prints the notices built into
-the binary. The optional MLX runtime is downloaded separately; its components and licences are
-listed in [docs/legal/MLX-RUNTIME.md](docs/legal/MLX-RUNTIME.md). The llama.cpp patches in `patches/llama.cpp/` are additionally offered under the MIT
-License so that they can be sent upstream. "Manthan" and the Manthan logo are trademarks and are
-not licensed with the code; see [TRADEMARKS.md](TRADEMARKS.md).
+the binary. The LGPL components of the bundled Bun runtime are covered by the
+[corresponding-source](docs/legal/CORRESPONDING-SOURCE.md) and [relinking](docs/legal/RELINKING.md)
+pages. The optional MLX runtime is downloaded separately; its components are listed in
+[MLX-RUNTIME.md](docs/legal/MLX-RUNTIME.md). Models keep their own licences. The llama.cpp patches
+in `patches/llama.cpp/` are additionally offered under the MIT License so that they can be sent
+upstream. "Manthan" and the Manthan logo are trademarks and are not licensed with the code; see
+[trademarks](docs/legal/TRADEMARKS.md).

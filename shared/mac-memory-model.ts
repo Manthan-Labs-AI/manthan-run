@@ -1,9 +1,8 @@
 /**
  * Mac memory and speed model for llama.cpp GGUF (pure functions, no I/O).
  *
- * Source: docs/mac-catalog/research-apple-silicon-memory-2026-11-26.md
- * sections 2 (budgets), 3 (KV), 4 (speed), 5 (exclusion rules), 7.3 (draft) and
- * 9 (36-64 GB). Every output is an ESTIMATE. Constants are policy or published
+ * Source: Manthan's Apple silicon memory study (26 Nov 2026): budgets, KV, speed,
+ * exclusion rules, draft models and the 36-64 GB tier. Every output is an ESTIMATE. Constants are policy or published
  * numbers, not measurements on the user's Mac.
  *
  * Ownership: Lane A (catalog). The recommendation engine (`shared/mac-recommend.ts`,
@@ -44,7 +43,7 @@ export type MacArchFacts = {
    * llama.cpp KV cache type the local serve memory plan prefers on Metal when it keeps the same
    * context as the q8_0 plan (shared/local-serve-memory.ts `planLocalServeMemory`). Unset: q8_0.
    * Set for Gemma 4 in the public catalog only: q8_0 KV costs Gemma 4 23-32% decode in the
-   * Metal flash-attention kernel (RC12 decode-gap cells, 8 Dec 2026).
+   * Metal flash-attention kernel (decode measurements, 8 Dec 2026).
    */
   metalKvType?: "f16";
   /**

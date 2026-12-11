@@ -38,13 +38,13 @@
     {
       "host": "manthanlabs.io",
       "onlyIn": [
+        ".github/**",
+        "CODE_OF_CONDUCT.md",
+        "CONTRIBUTING.md",
+        "GOVERNANCE.md",
         "README.md",
         "SECURITY.md",
-        "CODE_OF_CONDUCT.md",
-        "GOVERNANCE.md",
         "TRADEMARKS.md",
-        "CONTRIBUTING.md",
-        ".github/**",
         "docs/**"
       ],
       "reason": "Company domain in role mailboxes and project documents. Not allowed in code."
@@ -95,7 +95,8 @@
     {
       "host": "www.contributor-covenant.org",
       "onlyIn": [
-        "CODE_OF_CONDUCT.md"
+        "CODE_OF_CONDUCT.md",
+        ".github/CODE_OF_CONDUCT.md"
       ],
       "reason": "The code of conduct refers to the Contributor Covenant by URL."
     },
@@ -147,6 +148,7 @@
         "/minisign"
       ],
       "onlyIn": [
+        ".github/SECURITY.md",
         "SECURITY.md",
         "docs/**",
         "scripts/manthan-release-verify.ts"
@@ -176,16 +178,6 @@
     {
       "host": "github.com",
       "pathPrefixes": [
-        "/astral-sh/python-build-standalone/releases/download/"
-      ],
-      "onlyIn": [
-        "scripts/pack-manthan-node.sh"
-      ],
-      "reason": "Pinned stand-alone Python that the pack script embeds for the optional Python engine."
-    },
-    {
-      "host": "github.com",
-      "pathPrefixes": [
         "/Blaizzy/mlx-video"
       ],
       "onlyIn": [
@@ -202,16 +194,6 @@
         "shared/model-artifacts.ts"
       ],
       "reason": "Where the licence of one model was read. A provenance note, never fetched."
-    },
-    {
-      "host": "bootstrap.pypa.io",
-      "pathPrefixes": [
-        "/get-pip.py"
-      ],
-      "onlyIn": [
-        "scripts/pack-manthan-node.sh"
-      ],
-      "reason": "Official pip bootstrap script, used by the pack script on a build host without pip."
     },
     {
       "host": "flashinfer.ai",
@@ -262,16 +244,6 @@
         "apps/agent/src/hf-host.test.ts"
       ],
       "reason": "Look-alike host in a negative test of the model-host check. Never contacted."
-    },
-    {
-      "host": "www.apple.com",
-      "pathPrefixes": [
-        "/DTDs/"
-      ],
-      "onlyIn": [
-        "scripts/mac-signing/entitlements.plist"
-      ],
-      "reason": "Document type identifier in the header of a property list. Never fetched."
     },
     {
       "host": "opencode.ai",
@@ -396,6 +368,27 @@
         "scripts/manthan-launch.ts"
       ],
       "reason": "Public Claude Code environment-variable reference, cited in a comment next to the variables it explains. Never fetched."
+    },
+    {
+      "host": "www.w3.org",
+      "pathPrefixes": [
+        "/2000/svg"
+      ],
+      "onlyIn": [
+        "docs/assets/**"
+      ],
+      "reason": "The SVG namespace identifier in the brand banners. A name, never fetched."
+    },
+    {
+      "host": "img.shields.io",
+      "pathPrefixes": [
+        "/github/v/release/Manthan-Labs-AI/manthan-run",
+        "/badge/"
+      ],
+      "onlyIn": [
+        "README.md"
+      ],
+      "reason": "Static README badges (latest release, licence, platform). Images only, loaded by the reader's browser."
     }
   ],
   "ipv4": [

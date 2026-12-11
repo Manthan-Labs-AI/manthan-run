@@ -1,9 +1,11 @@
 #!/bin/sh
-# Install the public Manthan build (manthan-run) on a Mac with Apple silicon.
+# Install Manthan Run (the public `manthan` build) on a Mac with Apple silicon.
 #
 #   sh install.sh                     install the latest release into ~/.local/bin
 #   sh install.sh --prefix <dir>      install into another folder you own
-#   sh install.sh --version 0.2.0     install a specific release
+#   sh install.sh --version <v>       install a specific release, for example 0.1.2
+#   sh install.sh --help              show the usage
+#   curl -fsSL <url of this script> | sh -s -- --version <v>     the same, piped
 #
 # What it does, and nothing else:
 #   1. downloads manthan-release-manifest.json, its minisign signature and the binary from the
@@ -15,18 +17,38 @@
 # It never uses sudo and never installs anything that did not verify. There is no unsigned mode.
 #
 # Without minisign: `brew install minisign`, then run this again. Or download the release by hand
-# and compare the SHA256 printed on the release page (docs/install.md). After the first verified
-# install, `manthan update` verifies every later release itself.
+# and verify it as docs/install.md describes. After the first verified install, `manthan update`
+# verifies every later release itself.
 set -eu
 
-# Public release key (minisign, the base64 line of manthan-release.pub). Placeholder until the key
-# ceremony (scripts/release-signing/README.md); the script refuses to run while it is.
+# Public release key (minisign, the base64 line of manthan-release.pub): the primary release key,
+# key id FBD6250867B8E437, also printed in .github/SECURITY.md. The script refuses to run if this is
+# not a minisign public key.
 MANTHAN_RELEASE_PUBKEY="RWQ35LhnCCXW+yDGr9VODL4bbwp0wjYg0VwDa0pn24/Ncl5BLkYo+IRu"
 REPO_URL="https://github.com/Manthan-Labs-AI/manthan-run"
 ASSET="manthan-darwin-arm64"
 MANIFEST="manthan-release-manifest.json"
 
 say() { printf '%s\n' "manthan-install: $*" >&2; }
+# Printed by --help. Not read from this file, so it also works when the script is piped into sh.
+usage() {
+  cat <<'USAGE'
+Install Manthan Run (the public `manthan` build) on a Mac with Apple silicon.
+
+  sh install.sh                     install the latest release into ~/.local/bin
+  sh install.sh --prefix <dir>      install into another folder you own
+  sh install.sh --version <v>       install a specific release, for example 0.1.2
+  curl -fsSL <url of this script> | sh -s -- --version <v>     the same, piped
+
+It downloads the signed release manifest, its minisign signature and the binary from the public
+GitHub release (https only), verifies the signature with the release public key in this script,
+checks the binary's size and sha256 against the signed manifest and that it starts, then moves it
+into place (the previous one is kept as manthan.previous). It never uses sudo and never installs
+anything that did not verify. It needs minisign:  brew install minisign
+
+With MANTHAN_INSTALL_CODE set, it runs `manthan connect` after installing.
+USAGE
+}
 die() { say "$*"; say "nothing was installed."; exit 1; }
 
 prefix="${HOME:?HOME is not set}/.local/bin"
@@ -35,7 +57,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --prefix) [ $# -ge 2 ] || die "--prefix needs a folder"; prefix="$2"; shift 2 ;;
     --version) [ $# -ge 2 ] || die "--version needs a value"; version="$2"; shift 2 ;;
-    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
+    -h|--help) usage; exit 0 ;;
     *) die "unknown argument: $1" ;;
   esac
 done
@@ -56,7 +78,7 @@ command -v shasum >/dev/null 2>&1 || die "shasum is required"
 if ! command -v minisign >/dev/null 2>&1; then
   say "minisign is not installed, so the release signature cannot be checked."
   say "install it with:  brew install minisign   then run this script again."
-  say "or download ${ASSET} from ${REPO_URL}/releases and compare its SHA256 with the release page (docs/install.md)."
+  say "or download ${ASSET} from ${REPO_URL}/releases and verify it as docs/install.md describes."
   die "refusing to install an unverified binary"
 fi
 

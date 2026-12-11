@@ -6,7 +6,7 @@
  * server; on next start, reattach when model/peers/ctx still match
  * (skips the multi‑GB RPC weight ship).
  *
- * Force a full reload while kept: bun run agent:kill && bun run agent:auto
+ * Force a full reload while kept: stop the kept engine process (kill <pid>), then start again.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -256,7 +256,7 @@ function attachedRuntime(opts: {
     stop: (opts?: { force?: boolean }) => {
       if (keepLlamaEnabled() && !opts?.force) {
         console.log(
-          `[llama] MANTHAN_KEEP_LLAMA=1 - leave pid ${pid} running (bun run agent:kill to stop)`,
+          `[llama] MANTHAN_KEEP_LLAMA=1 - leave pid ${pid} running (stop it with: kill ${pid})`,
         );
         return;
       }

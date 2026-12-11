@@ -8,14 +8,14 @@
  * of a model for that comparison.
  *
  * Calibration evidence (7 Dec 2026, M1 Pro 32 GB, desktop apps open, 64k context, 2-turn session;
- * actual = Metal allocation delta plus engine heap, GiB, estimate with the RC9 constants):
+ * actual = Metal allocation delta plus engine heap, GiB, estimate with the earlier constants):
  *   Qwen3.5 9B Q4_K_M (2 slots)    estimate 11.08-11.36, actual steady 8.96-9.15
  *   gpt-oss 20B MXFP4               estimate 12.95,       actual steady 12.62-12.63
  *   Gemma 4 26B-A4B QAT Q4_0        estimate 15.83,       actual steady 15.35
  *   Qwen3.6 35B-A3B UD-IQ3_XXS      estimate 13.97,       actual steady 13.60-13.73
  * The load peak never exceeded steady (0 transient, within 0.15 GiB at 0.5 s sampling), and KV plus
  * compute was 0.4-0.5 GiB under the estimate every time: hence `loadPeakShareOfWeights` 0.02,
- * `loadPeakMinGib` 0.25 and `computeBaseGib` 0.25 (RC10). Weights, KV and state factors stay 1.0.
+ * `loadPeakMinGib` 0.25 and `computeBaseGib` 0.25 (release-candidate calibration). Weights, KV and state factors stay 1.0.
  * The Qwen3.5 9B gap is the prompt cache and checkpoints counted at their caps, which a short
  * session does not fill: the plan keeps counting them at their caps (a long session can fill
  * them), but the refusal decision (`localMemoryFit`) uses the minimum: no prompt cache and the
@@ -48,7 +48,7 @@ export const LOCAL_MEMORY_CALIBRATION = {
   /** Fixed engine overhead beside the weights (Metal library, tokenizer, buffers), GiB. */
   engineOverheadGib: 0.25,
   /**
-   * Compute buffers independent of the context, GiB. 0.25 since RC10: measured KV + compute
+   * Compute buffers independent of the context, GiB. 0.25 since the release-candidate calibration: measured KV + compute
    * (untagged Metal buffers) was 0.4-0.5 GiB under the 0.5 estimate on all four models below.
    */
   computeBaseGib: 0.25,
@@ -75,7 +75,7 @@ export const LOCAL_MEMORY_CALIBRATION = {
   /**
    * Transient peak while the model loads (weights mapped while compute buffers are allocated and
    * the warmup runs), beyond the steady estimate less the prompt cache: max(share x weights, the
-   * minimum), GiB. RC9 used 0.10 and 0.5 GiB; RC10 uses 0.02 and 0.25 GiB because no load
+   * minimum), GiB. An earlier calibration used 0.10 and 0.5 GiB; the current one uses 0.02 and 0.25 GiB because no load
    * transient above steady was measured (calibration evidence in the module comment).
    */
   loadPeakShareOfWeights: 0.02,
@@ -205,7 +205,7 @@ function ceil2(n: number): number {
  * one cached, else a conservative default, macOS's recommended working set for that RAM size
  * (about 2/3 of RAM up to 36 GB, 3/4 above). The catalog's estimate (3/4 from 18 GB) let a fresh
  * HOME on a 32 GB Mac rate Qwen3.6 35B-A3B Q4_K_M "fits after closing apps" (24 GiB budget) where
- * the measured limit (21.3 GiB) makes it "does not fit this Mac" (RC10, n08).
+ * the measured limit (21.3 GiB) makes it "does not fit this Mac" (a release-candidate run).
  */
 export function localDefaultWiredCapGb(ramGb: number): number {
   return ramGb * (ramGb <= 36 ? 2 / 3 : 3 / 4);
@@ -656,7 +656,7 @@ export const LOCAL_RESTART_CREDIT_WINDOW_MS = 15 * 60_000;
 /**
  * The memory free for the first check of a start shortly after the same build last started, GiB.
  * Right after a run macOS still holds that model's file in its file cache (and has compressed other
- * apps), so the same model read less free memory and was refused on its next start (RC10, Gemma 4
+ * apps), so the same model read less free memory and was refused on its next start (a release-candidate run, Gemma 4
  * 26B-A4B: 11.9 GB free right after, 14.7-15.4 GB later). The engine maps those same file pages,
  * so the growth of the file cache since the previous start's reading is credited back, bounded as
  * `localLoadAvailableGb`: at most the file size, at most what the free memory dropped since then,
@@ -687,7 +687,7 @@ export function localRestartAvailableGb(opts: {
  * first check credited a previous start's file cache back, the baseline stays that start's reading:
  * measured from this start's own reading (which already holds the model's file) the before-load
  * check saw no growth and took the credit back, so a restart within the window was still refused
- * (RC11 overnight, Gemma 4 26B-A4B, 8 Dec 2026: credited 18.8 GiB, refused at 14.0).
+ * (a release-candidate run, Gemma 4 26B-A4B, 8 Dec 2026: credited 18.8 GiB, refused at 14.0).
  */
 export function localStartFileCacheBaselineGb(opts: {
   previous: { fileCacheGb: number | null } | null;
@@ -824,7 +824,7 @@ function gbText(v: number): string {
 /**
  * A refusal's "needs" and "leaves" (or "at most") pair: the need rounded up, the room rounded down,
  * so the printed room is always below the printed need, as the unrounded numbers that refused it
- * are (RC10 printed "leaves 14.3 GB" against "needs about 14.3 GB"). When both land on one display
+ * are (a release-candidate build printed "leaves 14.3 GB" against "needs about 14.3 GB"). When both land on one display
  * step, the room shows one step lower.
  */
 function refusalPair(needGib: number, roomGib: number): { need: string; room: string } {

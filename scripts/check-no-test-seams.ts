@@ -4,8 +4,8 @@
  *
  *   bun scripts/check-no-test-seams.ts <binary> [<binary> ...]
  *
- * scripts/pack-manthan-node.sh compiles with `--define process.env.MANTHAN_BUILD_KIND="release"`
- * and runs this on the result before signing. Any `MANTHAN_TEST_` name in the bytes means a seam
+ * Every release build (scripts/build-manthan-public.ts, and the commercial pack) compiles with
+ * `--define process.env.MANTHAN_BUILD_KIND="release"` and runs this on the result before signing. Any `MANTHAN_TEST_` name in the bytes means a seam
  * branch was not dropped (apps/agent/src/test-seams.ts explains the pattern); exit 1.
  */
 import { existsSync, readFileSync } from "node:fs";

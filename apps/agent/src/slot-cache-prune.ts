@@ -141,7 +141,7 @@ export function pruneSlotCacheDir(
 
 /**
  * Local mode keeps saved slot state per model build under one root (`<state dir>/slot-cache/<build>`,
- * set by `serve`), bounded as a whole. RC10 testing filled the folder to 6.3 GB in 51 files (1.1 GB
+ * set by `serve`), bounded as a whole. Release-candidate testing filled the folder to 6.3 GB in 51 files (1.1 GB
  * after two short runs) under the old 20 GB cap. The root is exported by `serve` as this variable.
  */
 export const LOCAL_SLOT_CACHE_ROOT_ENV = "MANTHAN_LOCAL_SLOT_CACHE_ROOT";

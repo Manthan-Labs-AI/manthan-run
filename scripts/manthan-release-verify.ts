@@ -1,6 +1,6 @@
 /**
  * Verify the signed Mac release manifest (`manthan-release.json` + `manthan-release.json.minisig`)
- * written by scripts/mac-signing/sign-release.sh, before connected `manthan update` replaces the
+ * written by the commercial pack's signing step, before connected `manthan update` replaces the
  * binary. The minisign format and verifier live in shared/minisign.ts (re-exported here).
  */
 import { ReleaseVerifyError, verifyMinisign } from "../shared/minisign";

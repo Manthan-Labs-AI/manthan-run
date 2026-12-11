@@ -187,7 +187,7 @@ export function parseVmStatFileBackedBytes(stdout: string | null | undefined): n
  * count also holds anonymous pages, so this reads low, never high. This is what the local memory
  * policy credits back: when a model file that was already cached (after `pull` or the sha256
  * re-verify) is mapped by the engine, its pages move from inactive to active, so the available
- * memory drops while the total file cache stays the same (Qwen3.6 35B-A3B on RC12, 8 Dec 2026:
+ * memory drops while the total file cache stays the same (Qwen3.6 35B-A3B in a release-candidate run, 8 Dec 2026:
  * file-backed 16.8 -> 16.5 GiB, active 5.8 -> 11.1 GiB, the restart refused). null when unknown.
  */
 export function parseVmStatUnavailableFileCacheBytes(stdout: string | null | undefined): number | null {

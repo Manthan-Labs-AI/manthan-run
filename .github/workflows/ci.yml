@@ -55,6 +55,12 @@ jobs:
           bun-version-file: ${{ env.BUN_VERSION_FILE }}
       - run: bun install --frozen-lockfile
       - run: bun test
+      # The MLX server's request and cache contract. Standard-library Python only (MLX itself is
+      # imported lazily by the server and is not needed here); the runner's python3 is enough.
+      - name: MLX server contract tests
+        if: runner.os == 'macOS'
+        working-directory: apps/agent/mlx
+        run: python3 -B -m unittest test_manthan_mlx_contract
 
   scan:
     runs-on: ubuntu-latest

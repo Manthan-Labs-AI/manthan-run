@@ -143,7 +143,7 @@ describe("Inkling 2 reasoning shape", () => {
   });
 
   test("thinking off leaves Inkling's short thinking unbudgeted, another model keeps budget 0", () => {
-    // RC13 Inkling run (8 Dec 2026): with reasoning_budget_tokens 0 the engine returned empty
+    // Release-candidate Inkling run (8 Dec 2026): with reasoning_budget_tokens 0 the engine returned empty
     // content and finish "length" on most requests; with -1 every reply had its answer.
     process.env.LLAMA_REASONING = "off";
     expect(llamaReasoningBudgetFields({ modelId: INK })!.reasoning_budget_tokens).toBe(-1);
@@ -195,7 +195,8 @@ describe("public catalog: release campaign runs of 8 Dec 2026", () => {
         expect(r).toMatchObject({ runtime: "llamacpp", kind: "benchmark", quant, hardware: "M1 Pro, 32 GB" });
         expect(r.modelRevision).toBe(e.builds.find((b) => b.quant === quant)!.revision);
         expect(r.ctx).toBeGreaterThan(0);
-        expect(r.source).toContain(`Manthan release campaign record (not published), ${id}/OVERNIGHT-RESULTS.md`);
+        expect(r.source).toStartWith("Recorded run on a 32 GB M1 Pro Mac, 2026-12-08, release-candidate build: ");
+        expect(r.source).not.toMatch(/not published|OVERNIGHT|campaign|\bRC\d+\b/);
       }
       expect(runs.some((r) => r.decodeTokS != null)).toBe(true);
       expect(e.validation).toBe("measured_on_mac");

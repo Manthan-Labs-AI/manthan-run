@@ -39,7 +39,7 @@ export function isLocalMode(env: Env = process.env): boolean {
 
 /**
  * The model name the console shows for an engine start: in local mode the catalog id the user
- * chose (`MANTHAN_LOCAL_MODEL_ID`, set by `serve`), never an internal preset id (RC10 printed
+ * chose (`MANTHAN_LOCAL_MODEL_ID`, set by `serve`), never an internal preset id (a release-candidate build printed
  * "Starting the inference engine for qwen3.6-35b-a3b-iq3"). Connected mode keeps the model id.
  */
 export function engineConsoleLabel(modelId: string, env: Env = process.env): string {

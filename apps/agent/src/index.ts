@@ -2668,7 +2668,7 @@ async function bindLeaderToPeers(peerObjs: AttachPeer[], tensorSplit?: string) {
         }
       }
 
-      // Auto hard-reset (same as manual agent:kill ggml) + HELLO again.
+      // Auto hard-reset (stop the ggml helpers, as a manual kill would) + HELLO again.
       if (!runtime && peersCanUseLan(peerObjs)) {
         const cause =
           lastBindErr instanceof Error ? lastBindErr.message : lastBindErr;
@@ -3100,7 +3100,7 @@ function cloneMessages(messages: ChatTurn[]): ChatTurn[] {
  * retries went further (system + last user, cache off). None of it reached the
  * client, which then answered a conversation it had never seen. The engine
  * counts the real tokens; its overflow fails the job and the API answers 400
- * context_length_exceeded (apps/api/src/context-overflow.ts).
+ * context_length_exceeded.
  */
 function fitMessagesForContext(
   messages: ChatTurn[],
@@ -5037,7 +5037,7 @@ async function handleJob(job: {
   temperature?: number;
   max_tokens?: number;
   reasoning_effort?: string;
-  /** Claude path: agent must not retry a plan that has no tool call (apps/api ServerJobMessage). */
+  /** Claude path: agent must not retry a plan that has no tool call (the service's job message). */
   skip_tool_avoidance?: boolean;
   stop?: string | string[];
   response_format?: unknown;
@@ -7515,7 +7515,7 @@ function finishAgentShutdown(reason: string, code: number) {
   if (keepLlamaEnabled()) {
     console.log(
       `[agent] ${reason} - MANTHAN_KEEP_LLAMA=1 · agent exiting, llama/ggml kept ` +
-        `(bun run agent:kill to stop inference)`,
+        `(stop the engine process to end inference)`,
     );
     try {
       // stop() is a no-op for kept children (detaches only).

@@ -1,17 +1,15 @@
-# Dependency update pull requests are imported into the source repository like any contribution
-# and ship with the next release.
+# This repository is generated from the Manthan source repository, and every release replaces the tree.
+# Dependency updates are made there and ship with the next release, so version-update pull requests are
+# not opened here (they would be overwritten). Dependabot alerts and security reports stay on.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
-    commit-message:
-      prefix: ci
+    open-pull-requests-limit: 0
   - package-ecosystem: bun
     directory: /
     schedule:
       interval: weekly
-    open-pull-requests-limit: 5
-    commit-message:
-      prefix: deps
+    open-pull-requests-limit: 0

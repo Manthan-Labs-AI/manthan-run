@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 /**
  * Public build of the `manthan` binary (`bun run build` in the public repository; the release
- * workflow runs it). Not used by the commercial pack (scripts/pack-manthan-node.sh).
+ * workflow runs it). The commercial pack is a separate script, not in the public repository.
  *
  *   bun scripts/build-manthan-public.ts [--outfile dist/manthan] [--version <v>]
  *

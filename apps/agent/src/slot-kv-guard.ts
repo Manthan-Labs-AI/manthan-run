@@ -182,11 +182,11 @@ export function requestKindFromJob(opts: {
  * Anthropic client that sends none: the id is derived from the first user message, or taken from
  * the body) is never a helper: its first turn has no tools and no assistant turn, so the helper
  * shape would put it on an aux slot while turn two runs as main on another slot, and turn two
- * re-read the whole prompt (RC8, Qwen3.5 9B: cached_tokens 0 on turn 2, a 2.7k-token re-prefill).
+ * re-read the whole prompt (a release-candidate run, Qwen3.5 9B: cached_tokens 0 on turn 2, a 2.7k-token re-prefill).
  * A header session is a helper only when its key says so (`/aux`): the local wire gives that key to
  * the helpers of the coding clients that send them (Claude Code, OpenCode, Kilo Code; local-wire.ts
  * `localSessionId`, shared/session-id.ts). Any other client's first turn under a header (`x-session-id`)
- * is its conversation (RC10, Qwen3.6 35B-A3B: cached_tokens 0 on turn 2). A job without a session
+ * is its conversation (another release-candidate run, Qwen3.6 35B-A3B: cached_tokens 0 on turn 2). A job without a session
  * source keeps the shape rule, and connected mode is unchanged (`requestKindFromJob`).
  */
 export function localRequestKindFromJob(opts: {

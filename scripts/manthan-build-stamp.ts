@@ -1,7 +1,7 @@
 /**
  * Build stamp embedded in the compiled `manthan` binary (security audit S-6, downgrade refusal).
  *
- * scripts/pack-manthan-node.sh compiles with
+ * The release build (scripts/build-manthan-public.ts, and the commercial pack) compiles with
  *   --define MANTHAN_BUILD_STAMP="manthan-build-stamp:<unix seconds>:<commit>"
  * so the literal sits in the binary's bytes. `manthan update` reads the stamp from the downloaded
  * bytes (after the sha256 check, before anything runs or is installed) and refuses a binary that

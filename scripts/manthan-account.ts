@@ -391,11 +391,13 @@ export function readHidden(prompt: string): Promise<string> {
   });
 }
 
-/** Read all of stdin (for `--key-stdin` and unattended installers). */
+/**
+ * Read all of stdin (for `--key-stdin` and unattended installers). `Bun.stdin` reads a pipe and a
+ * regular file alike; iterating `process.stdin` read nothing when stdin was a file
+ * (`manthan connect --key-stdin < keyfile`, and Bun's Blob stdin on Linux).
+ */
 export async function readStdinSecret(): Promise<string> {
-  const chunks: Buffer[] = [];
-  for await (const c of input) chunks.push(Buffer.from(c));
-  return Buffer.concat(chunks).toString("utf8").trim();
+  return (await Bun.stdin.text()).trim();
 }
 
 /* ------------------------------------------------------------------ status */

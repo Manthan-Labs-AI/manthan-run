@@ -2,11 +2,12 @@
 
 ## Requirements
 
-- An Apple Silicon Mac running macOS.
+- An Apple Silicon Mac running macOS 14 or later.
 - [Bun](https://bun.sh), at the exact version in `package.json` under `engines.bun`.
 - For the engine: Xcode command line tools (`xcode-select --install`) and git. CMake is used when
   it is on `PATH`; otherwise the build script downloads a pinned portable CMake (exact version,
   SHA-256 checked) into the runtime's data folder (`tools/` under `~/.manthan`, or `~/.infer-pool` on older installs).
+- For the MLX contract tests only: a `python3` (3.10 or later) on `PATH`.
 - Network access for the first build: the package registry (`bun install`) and GitHub (the pinned
   llama.cpp tag). Model weights come from Hugging Face when you pull a model.
 
@@ -19,6 +20,13 @@ bun test
 ```
 
 `bun test` needs no network, no database and no model.
+
+The MLX server's Python contract tests are not part of `bun test` (and CI does not run them yet).
+Run them when you change `apps/agent/mlx/`:
+
+```sh
+cd apps/agent/mlx && python3 -m unittest test_manthan_mlx_contract
+```
 
 `bun.lock` is committed. `bun install --frozen-lockfile` installs exactly those versions and fails
 when `package.json` and the lockfile disagree; CI runs it that way.
@@ -60,8 +68,8 @@ that is expected. The build fetches llama.cpp from its upstream repository into 
 `/private/tmp/manthan-llama-build/<runtime id>` (fixed so that builds on different Macs match),
 compiles with Metal, and writes `apps/agent/llama-runtime/<archive>.tar.gz`, its `.sha256` and an
 updated `manifest.json`. Every runtime in `shared/llama-runtimes.ts` is built; the binary needs
-all of them. Without `MANTHAN_LLAMA_NO_INSTALL=1` the build also installs the engine into
-`~/.infer-pool/bin` for development use (set `LLAMA_BIN_DIR` to that folder when the data folder is `~/.manthan`). Runtime archives are build output: they are not
+all of them. Without `MANTHAN_LLAMA_NO_INSTALL=1` the build also installs the engine into the
+fixed development folder `~/.infer-pool/bin`, whatever data folder you use. Runtime archives are build output: they are not
 committed to this repository. Release archives are produced by the release workflow on a hosted
 runner, with a neutral build path and neutral archive owners.
 
@@ -72,34 +80,30 @@ loopback address, and the build stops if a download was enabled or left a file i
 
 ## Build a binary that carries the engine
 
-```sh
-bash scripts/pack-manthan-node.sh
-./var/manthan-node/manthan --version
-```
-
-The pack script refuses to run unless `bun --version` equals `engines.bun` in `package.json` and
-every runtime archive matches `manifest.json`. It embeds the archives and the third-party notices,
-compiles `var/manthan-node/manthan-darwin-arm64` and writes its `.sha256` and
-`manthan-release.json`. The signature `bun build --compile` writes is reported invalid by
-`codesign -v` (the payload is appended after it), so the pack script re-signs the binary ad hoc
-(`codesign --force --sign - --identifier manthan`) and stops unless `codesign -v` passes. Without
-signing credentials the Developer ID signing and notarization steps are skipped and the binary keeps
-that ad hoc signature; it runs on the Mac that built it.
-
-The release workflow (`.github/workflows/release.yml`) does the same with `bun run build`:
+This is the sequence the release workflow (`.github/workflows/release.yml`) runs after the runtimes
+are built (previous section):
 
 ```sh
+export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+MANTHAN_LLAMA_NO_INSTALL=1 bun scripts/llama-runtime-release.ts      # if not built yet
+bun oss/licenses.ts --root . --require-runtime-notices                 # each runtime carries its notices
 bun scripts/llama-runtime-release.ts --write-vendor apps/agent/src/llama-vendor-bundle.ts
 bun oss/licenses.ts --root . --write-bundle scripts/manthan-notices-bundle.ts
 bun run build
 bun oss/check-release-binary.ts dist/manthan --root .   # both runtimes and the notices are inside
+./dist/manthan --version                                # manthan <version> (...) built ... channel=public
 ./dist/manthan licenses                                 # prints the embedded notices
 ```
 
+`bun run build` runs `scripts/build-manthan-public.ts`: it compiles the public distribution
+(`MANTHAN_DISTRIBUTION="public"`, updates only from the signed public releases), stamps the
+version from `package.json` and the build time from `SOURCE_DATE_EPOCH`, re-signs the binary ad hoc
+and checks it with `codesign -v`. The result runs offline, with no account, on any Apple Silicon
+Mac with macOS 14 or later; it is not signed with a Developer ID and not notarized.
+
 The two `--write-*` steps rewrite tracked files (`apps/agent/src/llama-vendor-bundle.ts` and
-`scripts/manthan-notices-bundle.ts`). Restore them with `git checkout --` afterwards; the pack
-script restores them itself. In local mode the binary never downloads an engine: without an
-embedded runtime it refuses and says so.
+`scripts/manthan-notices-bundle.ts`). Restore them with `git checkout --` afterwards. In local mode
+the binary never downloads an engine: without an embedded runtime it refuses and says so.
 
 ## Licences
 
@@ -114,7 +118,7 @@ archive carries all of them next to the binary.
 refuses to start unless you set `MANTHAN_VALIDATE_LOCAL_OK=1`. Pull the model first, then:
 
 ```sh
-MANTHAN_VALIDATE_LOCAL_OK=1 MANTHAN_BIN=./var/manthan-node/manthan-darwin-arm64 \
+MANTHAN_VALIDATE_LOCAL_OK=1 MANTHAN_BIN=./dist/manthan \
   bash scripts/validate-local.sh qwen3.5-2b
 ```
 
@@ -124,11 +128,13 @@ needs `LLAMA_SERVER_BIN`.
 ## Checks that run in CI
 
 ```sh
+bun run typecheck
+bun test
 bun run scan        # secrets, identity, endpoints, private code, build metadata
 bun run licenses    # licence audit (dependencies, LICENSES/ sha256, llama.cpp notice, runtime archives); add --write to regenerate the notices and the SBOM
 ```
 
-Both must pass before a change can be released.
+All of them must pass before a change can be released.
 
 ## Reproducibility
 
@@ -149,6 +155,3 @@ that Mac produced byte-identical, `codesign -v`-valid binaries:
 SOURCE_DATE_EPOCH=1796601600 bun run build
 ./dist/manthan --version     # manthan <version> (<sha256 prefix>) built 2026-12-07T00:00:00Z ... channel=public
 ```
-
-The commercial pack script (`scripts/pack-manthan-node.sh`) still stamps its binary with the build
-time.

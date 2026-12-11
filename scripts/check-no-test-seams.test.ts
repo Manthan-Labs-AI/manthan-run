@@ -35,15 +35,6 @@ describe("check-no-test-seams", () => {
     expect(testSeamNamesIn(new TextEncoder().encode("MANTHAN_MODE MANTHAN_STATE_DIR"))).toEqual([]);
   });
 
-  test("the pack script compiles with the release define and runs the check before signing", () => {
-    const pack = readFileSync(join(ROOT, "scripts/pack-manthan-node.sh"), "utf8");
-    expect(pack).toContain(`RELEASE_DEFINE=(--define 'process.env.MANTHAN_BUILD_KIND="release"')`);
-    expect(pack).toContain('"${RELEASE_DEFINE[@]}" --outfile');
-    const check = pack.indexOf('scripts/check-no-test-seams.ts" "$OUT_DIR/$name"');
-    expect(check).toBeGreaterThan(0);
-    expect(check).toBeLessThan(pack.indexOf("sign-release.sh\" sign"));
-  });
-
   test("every seam body sits behind the literal release condition the bundler folds", () => {
     for (const f of SEAM_FILES) {
       const src = readFileSync(join(ROOT, f), "utf8");

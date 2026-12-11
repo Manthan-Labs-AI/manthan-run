@@ -1,10 +1,10 @@
 #!/usr/bin/env bun
 /**
- * End-user BYO worker CLI (compiled as `manthan`). No repo checkout.
+ * The `manthan` command-line tool (compiled into one binary). No repo checkout needed.
  *
  *   manthan serve         # local mode: serve a model on this machine, no account
  *   manthan pull / rm / ps # local model files and the running local server
- *   manthan configure     # enterprise id, API host, member API key
+ *   manthan configure     # connected mode: organisation id, API host, API key
  *   manthan run           # no account: local mode; configured: connect to Manthan
  *   manthan models        # list recipes that fit this Mac
  *   manthan update        # latest Manthan CLI and llama server
@@ -12,8 +12,7 @@
  *
  * Compliance: hello uses the member API key (not a GPU machine token).
  *
- * Dev:  bun run agent:node -- configure
- * Pack: bun run agent:node:pack
+ * From source: bun scripts/manthan-node.ts <command>
  */
 import { cmdLicenses } from "./manthan-notices";
 import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
@@ -2726,7 +2725,7 @@ async function cmdRunLocal(flags: ParsedCli): Promise<void> {
       spawn = { ...spawn, ctx: memoryPlan.ctx, maxOutput: Math.min(spawn.maxOutput ?? Infinity, maxOutputForContext(runId, memoryPlan.ctx)) };
     }
   }
-  // The context and reply budget the engine really starts with (RC10 printed "context 65536 ·
+  // The context and reply budget the engine really starts with (a release-candidate build printed "context 65536 ·
   // replies up to 8,192" and then lowered the context to 16,384 with replies up to 4,096).
   if (planWillRun && isPreset(runId) && spawn.ctx != null && spawn.maxOutput != null) {
     console.log(spawnStartLine({ ctx: spawn.ctx, maxOutput: spawn.maxOutput, thinking: spawn.thinking, yes: !!(flags.yes || process.env.MANTHAN_ASSUME_YES) }));
@@ -2841,7 +2840,7 @@ export function enforceLocalMemoryPolicy(opts: {
 /**
  * `models` / `doctor` (local mode): the memory policy for the build the row shows: the build already
  * downloaded (the row's size and "Downloaded" are of it), else the build a plain `serve <id>`
- * starts. RC10 showed the downloaded UD-IQ3_XXS size beside the Q4_K_M verdict ("free about 12 GB").
+ * starts. A release-candidate build showed the downloaded UD-IQ3_XXS size beside the Q4_K_M verdict ("free about 12 GB").
  */
 export function localMemoryStatusFor(
   entry: MacCatalogEntry,

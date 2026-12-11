@@ -85,6 +85,9 @@ export function cliEnv(h: IsolatedHome, extra: Record<string, string> = {}): Rec
     MANTHAN_AUTO_BREW_LLAMA: "0",
     MANTHAN_OFFLINE: "1",
     MANTHAN_VERBOSE: "1",
+    // The download tests exercise the curl path (resume, stall recovery, interrupt wording); aria2c
+    // in /usr/bin (GitHub's Ubuntu image) must not switch them to aria2.
+    MANTHAN_TEST_DOWNLOADER: "curl",
     LLAMA_PARALLEL: "1",
     // A repo `.env` read by a build extension must not override these.
     API_TLS: "0",

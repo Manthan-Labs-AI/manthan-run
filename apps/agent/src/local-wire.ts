@@ -177,7 +177,7 @@ function parallelToolCallsOf(v: unknown): boolean | undefined {
  *
  * Only for a coding client that sends helpers (`helperClient`: Claude Code, OpenCode, Kilo Code).
  * Any other client's first turn has the same shape and is the conversation itself: split off, it
- * ran on a helper slot under another key, and turn two re-read the whole prompt (RC10, Qwen3.6
+ * ran on a helper slot under another key, and turn two re-read the whole prompt (a release-candidate run, Qwen3.6
  * 35B-A3B, OpenAI client with `x-session-id`: cached_tokens 0 on turn 2).
  */
 export function localSessionId(resolved: ResolvedSessionId, messages: ChatMessage[], tools: unknown, helperClient: boolean): string {

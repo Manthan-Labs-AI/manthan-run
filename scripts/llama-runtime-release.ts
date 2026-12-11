@@ -11,7 +11,7 @@
  *   bun run llama:release -- --dry-run   print each runtime's status and the build it would run
  *   bun run llama:release -- --runtime <id>   only that runtime
  *   bun run llama:release -- --write-vendor <file>   write the binary's llama vendor bundle
- *                                        (every committed runtime; used by pack-manthan-node.sh)
+ *                                        (every committed runtime; used by the release builds)
  *
  * The pre-commit hook (scripts/git-hooks/pre-commit) runs this and stages the result, so a commit
  * that changes a runtime's inputs carries the matching runtime and `git pull` on the API

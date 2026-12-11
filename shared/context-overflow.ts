@@ -21,8 +21,8 @@
 const CONTEXT_OVERFLOW_PATTERNS: RegExp[] = [
   // Agent friendlyError copy for llama.cpp / MLX overflow (apps/agent/src/friendly-error.ts).
   /too long for the model context/i,
-  // API friendlyError copy for the same llama.cpp / MLX texts from an older agent
-  // (pool.failJob stores friendlyError(raw), apps/api/src/friendly-error.ts).
+  // The Manthan service's friendlyError copy for the same llama.cpp / MLX texts from an older
+  // agent (its job pool stores friendlyError(raw)).
   /needed more memory than the model has/i,
   // Agent compaction gave up (apps/agent/src/index.ts fitMessagesForContext).
   /prompt still exceeds context after compact/i,

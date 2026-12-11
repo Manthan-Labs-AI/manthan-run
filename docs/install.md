@@ -1,35 +1,45 @@
-# Install
+# Install and update
 
-**No public release has been published yet.** Until the first signed release, build from source as
-described in [build.md](build.md). The release path below is implemented and was tested end to end
-against a local test release signed with a throwaway key (7 Dec 2026); `install.sh` refuses to run
-until the real release key is written into it.
+Manthan Run supports Apple Silicon Macs running macOS 14 or later. The current release is
+0.1.2; every release is listed on the
+[releases page](https://github.com/Manthan-Labs-AI/manthan-run/releases). To build from source
+instead, see [build.md](build.md).
 
 ## Requirements
 
 - A Mac with Apple silicon (M1 or later) and macOS 14 or later. Intel Macs, Linux and Windows are
   not supported.
-- Enough unified memory for the chosen model. See [hardware-and-models.md](hardware-and-models.md).
+- Enough unified memory for the chosen model. See
+  [hardware and models](guides/hardware-and-models.md).
 - Disk space for the model file (1.4 GB to 37 GB, depending on the model and build).
-- No Xcode, Homebrew or Python is needed to run a release binary. `install.sh` needs `minisign`.
+- The release binary embeds the llama.cpp engine. No Xcode, Command Line Tools or Python is needed
+  to run it. `install.sh` needs `minisign` to check the release signature; Homebrew is the usual way
+  to get it. The optional MLX backend downloads its own private Python runtime
+  ([backends](concepts/backends.md)).
 
 ## Install a release with install.sh
 
-`install.sh` (in the root of this repository) installs the latest release, or a chosen one, into
-`~/.local/bin`, or a folder you choose with `--prefix`. It never uses sudo.
+`install.sh` installs a release into `~/.local/bin`, or a folder you choose with `--prefix`. It
+never uses sudo and refuses to run as root.
 
 ```sh
-brew install minisign                     # once: the signature check needs it
-sh install.sh                             # latest release into ~/.local/bin
-sh install.sh --prefix "$HOME/bin"        # another folder you own
-sh install.sh --version 0.1.0             # a specific release
+brew install minisign      # once: the signature check needs it
+curl -fsSL https://github.com/Manthan-Labs-AI/manthan-run/raw/v0.1.2/install.sh -o manthan-install.sh
+sh manthan-install.sh --version 0.1.2      # this release
+sh manthan-install.sh                                        # or: the latest release
+sh manthan-install.sh --prefix "$HOME/bin"                   # another folder you own
+sh manthan-install.sh --help                                 # usage
 ```
 
-It downloads `manthan-release-manifest.json`, its signature `manthan-release-manifest.json.minisig`
-and `manthan-darwin-arm64` from the release page (https only), then:
+You can also pipe it: `curl -fsSL <the URL above> | sh -s -- --version 0.1.2`.
+Downloading it first lets you read it before it runs.
 
-1. verifies the signature with the public key written in the script, and that the signed trusted
-   comment names channel `public` and the manifest's version;
+It downloads `manthan-release-manifest.json`, its signature `manthan-release-manifest.json.minisig`
+and `manthan-darwin-arm64` from the GitHub release (https only), then:
+
+1. verifies the signature with the release public key written in the script (the primary key in the
+   [security policy](../.github/SECURITY.md#release-signing)), and that the signed trusted comment
+   names channel `public` and the manifest's version;
 2. checks the binary's size and SHA-256 against the signed manifest;
 3. checks the binary starts (`--version`), moves it into place with one rename in the same folder,
    keeps the previous binary as `manthan.previous`, and checks the installed binary starts.
@@ -37,29 +47,53 @@ and `manthan-darwin-arm64` from the release page (https only), then:
 Any failed check stops it and nothing is installed. There is no unsigned mode. If the folder is not
 on your `PATH`, the script prints the line to add.
 
+With `MANTHAN_INSTALL_CODE` set in the environment, `install.sh` runs `manthan connect` after the
+install, which connects the Mac to a Manthan workspace (see
+[connected mode](guides/connected-mode.md)).
+
+### Code signing and Gatekeeper
+
+The binary carries an ad hoc macOS code signature. It is not signed with an Apple Developer ID and
+not notarized. Its authenticity comes from the minisign signature above. `install.sh` removes the
+download quarantine attribute from the file it verified. Do not turn off Gatekeeper globally.
+
 ## Install a release by hand
 
-1. Download `manthan-darwin-arm64`, `manthan-release-manifest.json` and
-   `manthan-release-manifest.json.minisig` from the release page.
-2. Verify the manifest and compare the binary with it:
+1. From the same release, download `manthan-darwin-arm64`, `manthan-release-manifest.json`,
+   `manthan-release-manifest.json.minisig`, `SHA256SUMS` and `SHA256SUMS.minisig`.
+2. Verify them with a release public key that you take from the
+   [security policy](../.github/SECURITY.md#release-public-keys), not from the download location:
 
    ```sh
-   minisign -Vm manthan-release-manifest.json -P "<release public key from SECURITY.md>"
-   shasum -a 256 manthan-darwin-arm64        # must equal the sha256 in the manifest
+   MANTHAN_RELEASE_PUBLIC_KEY="<primary key from the security policy>"
+   minisign -Vm manthan-release-manifest.json -P "$MANTHAN_RELEASE_PUBLIC_KEY"
+   minisign -Vm SHA256SUMS -P "$MANTHAN_RELEASE_PUBLIC_KEY"
+   shasum -a 256 -c SHA256SUMS --ignore-missing
    wc -c < manthan-darwin-arm64              # must equal the size in the manifest
    ```
 
-3. `chmod 755 manthan-darwin-arm64`, rename it to `manthan` and put it on your `PATH`.
+   minisign prints the trusted comment. For release `<v>` it is
+   `manthan-run release channel=public version=<v>` for the manifest and `manthan-run v<v>` for
+   `SHA256SUMS`. Check that it names the release you downloaded.
+3. `chmod 755 manthan-darwin-arm64`, rename it to `manthan` and put it on your `PATH` (or run
+   `./manthan-darwin-arm64 install`, which copies it to `~/.local/bin/manthan`). A file downloaded
+   with a web browser is quarantined by macOS, and an ad hoc signed binary is then blocked; after
+   the checks above pass, remove the mark from that one file with
+   `xattr -d com.apple.quarantine manthan-darwin-arm64`, as `install.sh` does.
 
-Each release also carries an archive `manthan-<version>-darwin-arm64.tar.gz` with the binary,
-`LICENSE`, `NOTICE`, `THIRD_PARTY_NOTICES.md`, `LICENSES/` and `docs/legal/`, a `SHA256SUMS` file
-(signed as `SHA256SUMS.minisig`) and a CycloneDX SBOM `sbom.cdx.json`. See [SECURITY.md](../SECURITY.md)
-for checking them.
+Each release also carries:
 
-Without minisign: download `manthan-darwin-arm64`, run `shasum -a 256 manthan-darwin-arm64`, and
-compare it with the SHA-256 on the release page and in the manifest. That checks the download,
-not who made it. After this first install, `manthan update` checks every later release's signature
-itself.
+- `manthan-<version>-darwin-arm64.tar.gz`: the binary with `LICENSE`, `NOTICE`,
+  `THIRD_PARTY_NOTICES.md`, `LICENSES/` and the LGPL pages from `docs/legal/`;
+- `sbom.cdx.json`: a CycloneDX SBOM;
+- the LGPL corresponding-source archives and `LGPL-SOURCE-SHA256SUMS`
+  ([corresponding source](legal/CORRESPONDING-SOURCE.md));
+- a build provenance attestation for the binary and the archive (checked with
+  `gh attestation verify`, see the [security policy](../.github/SECURITY.md#verifying-a-release)).
+
+Without minisign, `shasum -a 256 manthan-darwin-arm64` compared with `SHA256SUMS` or the manifest
+checks the download, not who made it. After a first verified install, `manthan update` checks the
+signature of every later release itself.
 
 ## First run
 
@@ -72,42 +106,33 @@ manthan serve qwen3.5-4b   # serve it on http://127.0.0.1:11500
 manthan ps                 # in another terminal: the running server
 ```
 
-`manthan licenses` prints the third-party notices built into the binary. No sign-in is needed for
-any of these. See [api-compatibility.md](api-compatibility.md) and the client pages in
-[clients/](clients/).
+`manthan licenses` prints the third-party notices built into the binary. None of these needs a
+sign-in. Next: the [quick start](quickstart.md), [API compatibility](reference/api-compatibility.md)
+and the client pages for [Claude Code](guides/clients/claude-code.md) and
+[OpenCode](guides/clients/opencode.md).
 
 ## Local or connected
 
-Typing `manthan` on its own in a terminal, before any choice is saved, asks once:
+`manthan serve` is always local. A bare `manthan` (or the first `manthan run`) in a terminal,
+before any choice is saved, asks once:
 
-- **Run locally**: no account, nothing leaves this Mac, works offline once a model is downloaded.
-- **Connect to Manthan Cloud**: use this Mac with your Manthan workspace. Paste an install code from
-  the console (or a workspace key); it is checked before anything is saved and kept in the macOS
-  Keychain.
-
-Change it at any time; models stay where they are and are never downloaded again:
-
-```sh
-manthan setup                       # ask again
-manthan mode local                  # run locally; the saved connection is kept
-manthan mode connected              # back to the workspace
-manthan connect --code <code>       # connect with a single-use install code
-manthan connect --key-stdin < key   # or a workspace key on stdin (never on the command line)
-manthan disconnect                  # remove the key from this Mac; models and settings stay
-manthan status --check              # mode, where the key is stored, and whether the workspace answers
+```
+  › Run locally               Nothing leaves this Mac. No account needed.
+    Connect to Manthan Cloud  Use this Mac with your Manthan workspace.
 ```
 
-In scripts and CI nothing is asked: `manthan` prints help, and `MANTHAN_INSTALL_CODE` with
-`install.sh` (or `manthan connect`) connects without a question. A connected run never falls back to
-local inference, and local mode never sends anything to Manthan Cloud. There is no telemetry.
+and remembers the answer. In scripts and CI nothing is asked and a bare `manthan` prints help.
+Connecting, switching modes, the Keychain and what a connected Mac shares are described in
+[connected mode](guides/connected-mode.md). A connected run never falls back to local inference,
+and local mode never sends anything to Manthan. There is no telemetry.
 
 ## Update
 
-`manthan update` (only when you run it) downloads the signed release manifest of the latest public
-release and installs the new binary only when:
+`manthan update` runs only when you start it. It downloads the signed release manifest of the
+latest public release from GitHub and installs the new binary only when:
 
-- the signature verifies against a public key embedded in the installed binary, and that key is
-  not revoked;
+- the signature verifies against a public key embedded in the installed binary (the primary and
+  backup release keys), and that key is not revoked;
 - the manifest is for the public channel and for this Mac's architecture;
 - the version, build stamp and date are newer than what is installed (no downgrade, no replay of
   an old release);
@@ -115,10 +140,13 @@ release and installs the new binary only when:
 
 It checks the new binary starts before and after the swap and puts the previous one back
 automatically if it does not. `manthan update --check` reports without downloading the binary, and
-`manthan update --rollback` restores the previous binary on request.
+`manthan update --rollback` restores the previous binary (kept as `<binary>.previous` by
+`install.sh` or the last update). Nothing updates in the background.
 
-This build always updates from the public releases. Linking it to a Manthan account does not change
-where it updates from.
+A connected Mac that cannot reach GitHub falls back to the workspace's mirror of the same signed
+release files; that request carries the workspace key. The files are checked exactly as from
+GitHub, so being connected never changes which releases are accepted. `manthan update --connected`
+is refused by this build.
 
 ## Data folder
 
@@ -175,6 +203,8 @@ command for details, and attach the output of `manthan doctor` (JSON, no secrets
 | `... does not match the catalog build ... Kept as <file>.corrupt` | A file on disk is truncated or changed. It was not loaded and nothing was deleted. | Answer y (or pass `--yes`) to download it again. Delete the `.corrupt` file yourself when you no longer need it. |
 | `needs a download, and this run is offline` | `--offline` (or `MANTHAN_OFFLINE=1`) forbids downloads and the model is not on disk. | Run `manthan pull <id>` while online. |
 | `Port 11500 on 127.0.0.1 is already in use` | Another program, often another `manthan serve`, listens on that port. Nothing was loaded. | `manthan ps` shows a running server; stop it with Ctrl+C in its terminal, or use `--port <n>`. |
-| `The configuration file ... cannot be used` | The connected-mode run found a damaged configuration file; it never switches to local mode on its own. | `manthan configure` writes it again; `manthan serve <model>` runs locally. |
-| `This build has no release signing key` (from `manthan update`) | This binary was built without a release key (a source build or a release candidate). | Build again from source, or install a signed release when one is published. |
+| `The configuration file ... cannot be used` | The connected-mode run found a damaged configuration file; it never switches to local mode on its own. | `manthan connect` writes the connection again; `manthan serve <model>` runs locally. |
+| `This build has no release signing key` (from `manthan update`) | This binary was built without a release key (a source build). | Install the latest signed release with `install.sh` (above). |
+| Exit code 77 from `manthan connect` or a connected `manthan run` | The workspace refused the key or install code. `connect` saves nothing in that case; a connected run stops and never falls back to local mode. | Create a new install code or key in the console and run `manthan connect` again. See [connected mode](guides/connected-mode.md). |
+| Exit code 69 from `manthan connect` | The Manthan API could not be reached. Nothing was saved. | Check the network or VPN and try again. |
 | `Unknown flag` or `Unknown command` | A typo, or a flag of another command. | `manthan help` lists commands and flags. |

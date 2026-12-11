@@ -1,6 +1,6 @@
 # MLX runtime: third-party components
 
-The MLX backend (`manthan serve --backend mlx`, see [../backends.md](../backends.md)) is optional.
+The MLX backend (`manthan serve --backend mlx`, see [../concepts/backends.md](../concepts/backends.md)) is optional.
 Its runtime is not part of the manthan-run binary or of this repository. The first MLX serve
 downloads the components below onto your Mac, each pinned by size and SHA-256
 (`scripts/manthan-mlx-install.ts`), from their own distribution points. Each one is under its

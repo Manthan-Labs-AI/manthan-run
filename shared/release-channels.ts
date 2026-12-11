@@ -6,7 +6,7 @@
  *               uses only the public channel: the signed release manifest of the public GitHub
  *               releases, verified with PUBLIC_RELEASE_PUBKEYS. A connected account does not
  *               change that.
- *   commercial  built by scripts/pack-manthan-node.sh. `manthan update` uses only the commercial
+ *   commercial  built by Manthan's commercial pack (not in the public repository). `manthan update` uses only the commercial
  *               channel: the authenticated Manthan releases endpoint, verified with
  *               COMMERCIAL_RELEASE_PUBKEYS once that list is filled. It never downloads from the
  *               public releases.

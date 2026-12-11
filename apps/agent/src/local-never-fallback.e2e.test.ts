@@ -19,6 +19,12 @@ import {
   type IsolatedHome,
 } from "./testing/local-cli";
 
+/**
+ * `manthan run` in connected mode is macOS only: its preflight refuses any other system before the
+ * API is dialled. The tests that need the connected start to reach the API run on a Mac.
+ */
+const MAC_ONLY = process.platform === "darwin";
+
 /** A catalog model, so the connected command line passes its own checks. Never loaded here. */
 const CATALOG_MODEL = "gemma-4-e4b";
 const LOCAL_SERVE_PORT_ENV = "MANTHAN_SERVE_PORT";
@@ -83,7 +89,7 @@ function refusingApi(): { port: number; hellos: Array<Record<string, unknown>>; 
 }
 
 describe("connected mode never falls back to local", () => {
-  test("API unreachable: exit 69, a clear message, nothing served locally, no engine touched", async () => {
+  test.if(MAC_ONLY)("API unreachable: exit 69, a clear message, nothing served locally, no engine touched", async () => {
     home = isolatedHome();
     writeConnectedConfig(home);
     mock = await startMockLlama({ modelId: CATALOG_MODEL });
@@ -122,7 +128,7 @@ describe("connected mode never falls back to local", () => {
     expect(mock.calls).toHaveLength(0);
   }, 90_000);
 
-  test("credential refused before the first accept: exit 77, no retry loop, nothing served locally", async () => {
+  test.if(MAC_ONLY)("credential refused before the first accept: exit 77, no retry loop, nothing served locally", async () => {
     home = isolatedHome();
     writeConnectedConfig(home);
     const api = refusingApi();

@@ -104,8 +104,9 @@ export function recordMetalBudget(
   mib: number,
   source: MacGpuBudgetSource,
   runner: CommandRunner = defaultRunner,
+  platform: NodeJS.Platform = process.platform,
 ): void {
-  if (process.platform !== "darwin" || !(mib > 0)) return;
+  if (platform !== "darwin" || !(mib > 0)) return;
   const memBytes = parseMemBytes(runner("sysctl", ["-n", "hw.memsize"]));
   const wiredLimitMb = parseWiredLimitMb(runner("sysctl", ["-n", "iogpu.wired_limit_mb"]));
   writeJson(metalBudgetCachePath(), {
@@ -167,7 +168,7 @@ function staticFacts(runner: CommandRunner) {
  * inactive, speculative and purgeable pages), GiB; null off macOS or when unknown. Read only by the
  * local memory policy of `serve` (never part of the reported facts). The total file cache alone
  * missed a model file that was already cached and only moved from inactive to active when the
- * engine mapped it (RC12, Qwen3.6 35B-A3B restart refused). Never throws.
+ * engine mapped it (a release-candidate run, 8 Dec 2026: Qwen3.6 35B-A3B restart refused). Never throws.
  */
 export function readMacFileCacheGb(opts?: { runner?: CommandRunner; platform?: NodeJS.Platform }): number | null {
   if ((opts?.platform ?? process.platform) !== "darwin") return null;

@@ -553,12 +553,12 @@ const ENTRIES: EntryInput[] = [
     license: "Apache-2.0", licenseNote: null,
     categories: ["chat", "tool_calling", "structured_output"], primaryCategory: "chat",
     lifecycle: "recommended", validation: "measured_on_mac",
-    evidence: "Unified 0.1.0 run on a 32 GB M1 Pro, 2026-12-10 (Manthan release campaign record (not published), u010 night): pull picked Q4_K_M; core 23 pass / 0 fail / 3 skip, extended 14 / 0, offline restart, Claude Code (2 turns, prompt cache reused) and OpenCode (2 turns) pass.",
+    evidence: "Recorded run on a 32 GB M1 Pro Mac, 2026-12-10, release-candidate build (unified 0.1.0): pull picked Q4_K_M; core 23 pass / 0 fail / 3 skip, extended 14 / 0, offline restart, Claude Code (2 turns, prompt cache reused) and OpenCode (2 turns) pass.",
     runs: [
       {
         runtime: "llamacpp", kind: "benchmark", quant: "Q4_K_M", modelRevision: "3885219b6810b007914f3a7950a8d1b469d598a5", ctx: 40_960, decodeTokS: 21.0,
         hardware: "M1 Pro, 32 GB", date: "2026-12-10",
-        source: "Manthan release campaign record (not published), u010 night, competitive row MC",
+        source: "Recorded run on a 32 GB M1 Pro Mac, 2026-12-10, release-candidate build: speed comparison against upstream llama.cpp and Ollama (same GGUF)",
         note: "Engine v1.1.0-manthan1, controlled settings (f16 KV, 1 request at a time); median of 7 workloads, 1 repetition; prefill 138-197 tok/s. The same GGUF on unmodified upstream llama.cpp and on Ollama decoded at about 21.4 tok/s (parity within 2%).",
       },
     ],
@@ -755,17 +755,17 @@ const ENTRIES: EntryInput[] = [
   ...hidden("qwen3.5-27b", "Qwen3.5 27B", "Alibaba Qwen", "Apache-2.0", "qwen35", 262_144, "Superseded by Qwen3.8 27B; never run on Mac.", { kvBytesPerToken: kv(16, 4, 256), activeParamsB: 27, hybridLinear: true }),
   ...hidden("qwen3.6-27b", "Qwen3.6 27B", "Alibaba Qwen", "Apache-2.0", "qwen35", 262_144, "Superseded by Qwen3.8 27B; never run on Mac.", { kvBytesPerToken: kv(16, 4, 256), activeParamsB: 27, hybridLinear: true }),
   ...hidden("qwen3-14b", "Qwen3 14B", "Alibaba Qwen", "Apache-2.0", "qwen3", 40_960, "Older generation; Qwen3.5 9B is better and smaller; 40k native context.", { kvBytesPerToken: kv(40, 8, 128), activeParamsB: 14.8 }),
-  ...hidden("llama3.1-8b", "Llama 3.1 8B", "Meta", "Llama 3.1 Community License", "llama", 131_072, "Old generation; weak tool use. Kept for research benchmarks.", { kvBytesPerToken: kv(32, 8, 128), activeParamsB: 8 }, "measured_on_mac", "research/inference-speed/LOG.md (M1 Pro decode benchmarks)", [
+  ...hidden("llama3.1-8b", "Llama 3.1 8B", "Meta", "Llama 3.1 Community License", "llama", 131_072, "Old generation; weak tool use. Kept for research benchmarks.", { kvBytesPerToken: kv(32, 8, 128), activeParamsB: 8 }, "measured_on_mac", "Recorded decode benchmarks on a 32 GB M1 Pro Mac, 2026-10-26", [
     {
       runtime: "llamacpp", kind: "benchmark", quant: "Q4_K_M", modelRevision: null, ctx: 4096,
       hardware: "M1 Pro 14-core GPU, 32 GB (MacBookPro18,3)", decodeTokS: 21.11, date: "2026-10-26",
-      source: "research/inference-speed/LOG.md 2026-10-26 'Experiment 1 short API run' (results/baseline.jsonl)",
+      source: "Recorded run on a 32 GB M1 Pro Mac, 2026-10-26: short API run through the local server",
       note: "llama-server b11146-slotckpt1 (7fe450e), -ngl 99, flash attention, KV q8_0, parallel 1. Local file Llama-3.1-8B-Instruct-Q4_K_M.gguf; weights revision not logged.",
     },
     {
       runtime: "mlx", kind: "published_third_party", quant: "MLX 4-bit", modelRevision: null, ctx: 1024,
       hardware: "M1 Pro 14-core GPU, 16 GB", decodeTokS: 37.1, date: null,
-      source: "research/inference-speed/LOG.md 2026-10-26 (oMLX benchmark j2reckh3)",
+      source: "Published third-party oMLX benchmark (j2reckh3), cited 2026-10-26",
       note: "MLX, published by a third party. Not our run and not a llama.cpp measurement.",
     },
   ]),
@@ -776,7 +776,7 @@ const ENTRIES: EntryInput[] = [
   ...hidden("qwen3-omni-30b-a3b", "Qwen3 Omni 30B-A3B", "Alibaba Qwen", "Apache-2.0", "qwen3vlmoe", 32_768, "Omni audio is a platform-only deferred capability.", { kvBytesPerToken: kv(48, 4, 128), activeParamsB: 3, totalParamsB: 30 }),
   ...hidden("devstral-small-2", "Devstral Small 2 24B", "Mistral AI", "Mistral custom", "mistral3", 393_216, "Dense 24B is slow on Mac versus 3B-active coders; custom license; never run on Mac.", { kvBytesPerToken: kv(40, 8, 128), activeParamsB: 24 }),
   // Inkling 2 Mini (public build only: oss/overrides). Offered in the open-source release; run on
-  // a 32 GB M1 Pro in the 8 Dec 2026 release campaign (RC13, RC14). The only model on the llama-latest
+  // a 32 GB M1 Pro on 8 Dec 2026 (release-candidate builds). The only model on the llama-latest
   // runtime (upstream v1.1.0); every other entry keeps the default pin.
   // Facts read from the pinned GGUF header (2026-12-03): arch inkling2_loop, 24 physical
   // blocks, loop over blocks 6-17 run `inkling2_loop.loop.count` = 3 times (48 cache slots:
@@ -788,18 +788,18 @@ const ENTRIES: EntryInput[] = [
     license: "Apache-2.0", licenseNote: null,
     categories: ["chat", "reasoning", "tool_calling"], primaryCategory: "chat",
     lifecycle: "available", validation: "measured_on_mac",
-    evidence: "Release campaign runs on a 32 GB M1 Pro, 2026-12-08 (RC13, RC14; see runs and Manthan release campaign record (not published), inkling-2-mini/OVERNIGHT-RESULTS.md). Static checks: pinned revision, LFS sha256 and size, GGUF header (inkling2_loop, loop.count 3), architecture and Metal kernels present in llama.cpp v1.1.0 (1715275, llama-latest).",
+    evidence: "Recorded runs on a 32 GB M1 Pro Mac, 2026-12-08, release-candidate builds (see runs). Static checks: pinned revision, LFS sha256 and size, GGUF header (inkling2_loop, loop.count 3), architecture and Metal kernels present in llama.cpp v1.1.0 (1715275, llama-latest).",
     runs: [
       {
         runtime: "llamacpp", kind: "benchmark", quant: "UD-Q4_K_M", modelRevision: "8078d149286eec7193795413b9e0643da6d11fa1", ctx: 32_768,
         hardware: "M1 Pro, 32 GB", date: "2026-12-08",
-        source: "Manthan release campaign record (not published), inkling-2-mini/OVERNIGHT-RESULTS.md RC14 re-test, R1-R2",
+        source: "Recorded run on a 32 GB M1 Pro Mac, 2026-12-08, release-candidate build: product serve re-test",
         note: "Product serve with --ctx 32768 (2 requests at a time, q8_0 KV): core 25 pass / 0 fail / 1 skip, reasoning probe 8 / 8, extended 13 / 0 / 1, tools and code pass on both APIs, prompt reuse 99.5-99.8%, OpenCode two-turn task outcome pass; Claude Code turn 1 not completed within the harness's 260 s limit (prompt processing about 90 tok/s). The default 65,536 x 1 start reached memory pressure level 2 twice.",
       },
       {
         runtime: "llamacpp", kind: "benchmark", quant: "UD-Q4_K_M", modelRevision: "8078d149286eec7193795413b9e0643da6d11fa1", ctx: 8_192, decodeTokS: 15.2,
         hardware: "M1 Pro, 32 GB", date: "2026-12-08",
-        source: "Manthan release campaign record (not published), inkling-2-mini/OVERNIGHT-RESULTS.md section 4 (row MC, RC13 night)",
+        source: "Recorded run on a 32 GB M1 Pro Mac, 2026-12-08, release-candidate build: controlled speed comparison",
         note: "Preliminary: Manthan engine v1.1.0-manthan1 with the controlled settings (f16 KV, 1 request at a time, greedy), median engine-reported decode over 6 short prompts x 2 interleaved rounds.",
       },
     ],
@@ -818,9 +818,9 @@ const ENTRIES: EntryInput[] = [
     llamaRuntime: "llama-latest",
     // Estimates: the looped core re-reads its weights each pass, so active bytes per token
     // exceed one pass; Metal lacks the indexed attention bias and uses the dense mask.
-    // Compute (calibrated, RC14, campaign-results/inkling-2-mini/MEMORY-CALIBRATION-RC14.md): that
+    // Compute (calibrated from a recorded run, 8 Dec 2026): that
     // dense relative-position bias makes the Metal compute buffer grow with ONE slot's context x
-    // n_ubatch (engine logs: 427 MiB + 0.291 MiB per token at n_ubatch 1,024). RC14 2 x 32,768
+    // n_ubatch (engine logs: 427 MiB + 0.291 MiB per token at n_ubatch 1,024). A 2 x 32,768 run
     // measured a 20.06 GiB Metal delta where the generic estimate planned 0.32 GiB of compute;
     // 110,000 bytes per token at the default n_ubatch 512 plus a 0.75 GiB base (0.21 measured +
     // slack) covers it. If Inkling is ever started with another -ub, scale the constant with it.
@@ -831,8 +831,8 @@ const ENTRIES: EntryInput[] = [
 // ------------------------------------------------------------ public build: Gemma 4 KV on Metal
 //
 // Gemma 4 prefers f16 KV on Metal: q8_0 KV costs it 23% decode at a 33-token prompt and 32% at
-// 2.4k tokens in the Metal flash-attention kernel (RC12 decode-gap cells G1/G2, 8 Dec 2026,
-// campaign-results/gemma-4-26b-a4b/OVERNIGHT-RESULTS.md R4; DIAGNOSIS.md). The local serve memory
+// 2.4k tokens in the Metal flash-attention kernel (decode measurements on a 32 GB M1 Pro,
+// 8 Dec 2026). The local serve memory
 // plan budgets f16 (its sliding-window state doubles too) and uses it only when it keeps the q8_0
 // plan's context; the agent starts f16 only for Gemma 4 (`isGemma4Model`, `localPlannedKvType`).
 // New lines that patch the entries above, so the monorepo catalog lines stay intact.
@@ -842,16 +842,15 @@ for (const e of ENTRIES) {
 
 // ------------------------------------------------------------ public build: Mac runs of 8 Dec 2026
 //
-// Release-campaign runs of the public release candidates (RC12, RC13, RC14) on one 32 GB M1 Pro,
-// recorded in the Manthan release campaign record, <model>/OVERNIGHT-RESULTS.md (not published).
-// Facts are copied from those files; null where they did not record a value. Added as new lines
+// Recorded runs of the public release-candidate builds on one 32 GB M1 Pro, 8 Dec 2026.
+// Facts are copied from the run records; null where they did not record a value. Added as new lines
 // that patch the entries above, so this override keeps every line of the monorepo catalog
 // (oss/boundary.test.ts); the commercial catalog (shared/mac-catalog.ts) is unchanged.
 // Inkling 2 Mini is override-only and carries its runs in its own entry.
-// Qwen3.6 35B-A3B (UD-IQ3_XXS, RC12 + RC14) is NOT applied here, pending a release decision: a
+// Qwen3.6 35B-A3B (UD-IQ3_XXS, two recorded runs) is NOT applied here, pending a release decision: a
 // recorded run proves the qwen35moe arch and lifts rule 10, which makes Qwen3.6 the coding default
 // on 24 GB and changes its build on 24-64 GB (32 GB: Q4_K_M to UD-IQ4_XS).
-const CAMPAIGN = "Manthan release campaign record (not published)";
+const CAMPAIGN = "Recorded run on a 32 GB M1 Pro Mac, 2026-12-08, release-candidate build";
 const CAMPAIGN_MAC = "M1 Pro, 32 GB";
 
 function campaignRun(r: Pick<MacRunRecord, "quant" | "modelRevision" | "ctx" | "source" | "note"> & { decodeTokS?: number }): MacRunRecord {
@@ -867,43 +866,43 @@ const CAMPAIGN_RUNS: Record<string, { runs: MacRunRecord[]; evidence: (current: 
     runs: [
       campaignRun({
         quant: "Q4_K_M", modelRevision: "3885219b6810b007914f3a7950a8d1b469d598a5", ctx: 65_536,
-        source: `${CAMPAIGN}, qwen3.5-9b/OVERNIGHT-RESULTS.md sections 2-3 (RC12 serve --offline --yes)`,
+        source: `${CAMPAIGN}: product serve (manthan serve --offline --yes)`,
         note: "Product serve, 2 requests at a time, q8_0 KV: core 23 pass / 0 fail / 3 skip, extended 13 / 0, offline 11 pass, Claude Code and OpenCode two-turn tasks pass, prompt cache and session isolation pass on both APIs. Decode 20.5 tok/s on a short prompt, 16.2-18.4 tok/s at 0.7-3.8k tokens of context.",
       }),
       campaignRun({
         quant: "Q4_K_M", modelRevision: "3885219b6810b007914f3a7950a8d1b469d598a5", ctx: 40_960, decodeTokS: 21.0,
-        source: `${CAMPAIGN}, qwen3.5-9b/OVERNIGHT-RESULTS.md section 5 (row MC)`, note: CAMPAIGN_BENCH_NOTE,
+        source: `${CAMPAIGN}: controlled speed comparison`, note: CAMPAIGN_BENCH_NOTE,
       }),
     ],
-    evidence: () => `Release campaign runs on a 32 GB M1 Pro, 2026-12-08 (RC12; see runs and ${CAMPAIGN}, qwen3.5-9b/OVERNIGHT-RESULTS.md).`,
+    evidence: () => `Recorded runs on a 32 GB M1 Pro Mac, 2026-12-08, release-candidate build (see runs).`,
   },
   "gpt-oss-20b": {
     runs: [
       campaignRun({
         quant: "MXFP4", modelRevision: "41e8a94d15d62070b36cf4553a0250717ecf46b8", ctx: 65_536,
-        source: `${CAMPAIGN}, gpt-oss-20b/OVERNIGHT-RESULTS.md sections 2-3 (RC12 serve --offline --yes)`,
+        source: `${CAMPAIGN}: product serve (manthan serve --offline --yes)`,
         note: "Product serve, reasoning on: every check passes except OpenAI multi-turn, where the model refuses on policy grounds (model behaviour; the Anthropic surface passes); reasoning kept in its own field on both APIs; Claude Code and OpenCode two-turn tasks pass. Decode 43.3 tok/s (OpenAI stream, 142 tokens); recorded samples 40.2-42.4 tok/s.",
       }),
       campaignRun({
         quant: "MXFP4", modelRevision: "41e8a94d15d62070b36cf4553a0250717ecf46b8", ctx: 40_960, decodeTokS: 41.8,
-        source: `${CAMPAIGN}, gpt-oss-20b/OVERNIGHT-RESULTS.md section 4 (row MC)`, note: CAMPAIGN_BENCH_NOTE,
+        source: `${CAMPAIGN}: controlled speed comparison`, note: CAMPAIGN_BENCH_NOTE,
       }),
     ],
-    evidence: () => `Release campaign runs on a 32 GB M1 Pro, 2026-12-08 (RC12; see runs and ${CAMPAIGN}, gpt-oss-20b/OVERNIGHT-RESULTS.md).`,
+    evidence: () => `Recorded runs on a 32 GB M1 Pro Mac, 2026-12-08, release-candidate build (see runs).`,
   },
   "gemma-4-26b-a4b": {
     runs: [
       campaignRun({
         quant: "QAT Q4_0", modelRevision: "d1c082be9cf3c8a514acf63b8761f4b41935842e", ctx: 65_536,
-        source: `${CAMPAIGN}, gemma-4-26b-a4b/OVERNIGHT-RESULTS.md RC12 section, R1-R2 and R6`,
+        source: `${CAMPAIGN}: product serve`,
         note: "Product serve, 2 requests at a time, q8_0 KV: core 21 pass (the 2 thinking-separation fails are a harness expectation), extended 14 / 0, offline 9 / 0, prompt cache and session isolation pass on both APIs, Claude Code and OpenCode two-turn tasks pass. Decode 21.6-24.5 tok/s at 2.4-8k tokens of context.",
       }),
       campaignRun({
         quant: "QAT Q4_0", modelRevision: "d1c082be9cf3c8a514acf63b8761f4b41935842e", ctx: 40_960, decodeTokS: 46.6,
-        source: `${CAMPAIGN}, gemma-4-26b-a4b/OVERNIGHT-RESULTS.md RC12 section, R5 (row MC)`, note: CAMPAIGN_BENCH_NOTE,
+        source: `${CAMPAIGN}: controlled speed comparison`, note: CAMPAIGN_BENCH_NOTE,
       }),
     ],
-    evidence: (current) => `${current}; release campaign runs on a 32 GB M1 Pro, 2026-12-08 (RC12; see runs).`,
+    evidence: (current) => `${current}; recorded runs on a 32 GB M1 Pro Mac, 2026-12-08, release-candidate build (see runs).`,
   },
 };
 

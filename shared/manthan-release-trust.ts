@@ -44,8 +44,8 @@ export const PUBLIC_REVOKED_KEY_IDS: readonly string[] = [];
 export const COMMERCIAL_RELEASE_PUBKEYS: readonly string[] = [];
 
 /**
- * The public repository (Manthan-Labs-AI/manthan-run). Keep oss/host-allowlist.json and
- * oss/export.ts PUBLIC_REPOSITORY in step when it changes. It is the only place a public build's
+ * The public repository (Manthan-Labs-AI/manthan-run). Keep oss/host-allowlist.json and the
+ * export tool's repository URL in step when it changes. It is the only place a public build's
  * `manthan update` learns where releases live:
  *   releases page   <repo>/releases
  *   latest assets   <repo>/releases/latest/download/<asset>

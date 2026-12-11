@@ -160,6 +160,21 @@ export function stallPolicy(env: Env = process.env): StallPolicy {
 }
 
 /**
+ * The aria2c program `downloadFile` uses for non-Hugging Face hosts when it is on PATH, else null
+ * (curl). Under `NODE_ENV=test` only, `MANTHAN_TEST_DOWNLOADER=curl` hides aria2c, so the download
+ * tests run the curl path whether or not the machine has aria2c (GitHub's Ubuntu runner image
+ * does; the test PATH on a Mac does not).
+ * Test seam: not compiled into the release binary (apps/agent/src/test-seams.ts), so the
+ * condition below must stay spelled out here.
+ */
+export function aria2Program(env: Env = process.env): string | null {
+  if (process.env.MANTHAN_BUILD_KIND !== "release") {
+    if (env.NODE_ENV === "test" && (env.MANTHAN_TEST_DOWNLOADER || "").trim() === "curl") return null;
+  }
+  return Bun.which("aria2c");
+}
+
+/**
  * Judges one connection at a time from (time, bytes on disk) samples. A connection is stalled when
  * its average over the last full window is under the floor, or under `bestFraction` of the best
  * window average seen in this download (the best carries over to the next connection).

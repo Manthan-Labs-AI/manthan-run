@@ -1,13 +1,12 @@
 # API compatibility
 
-In local mode (`manthan serve`, or `manthan run` with no account configured) the runtime serves
+In local mode (`manthan serve`, or `manthan run` when the saved mode is local) the runtime serves
 one loaded model over HTTP on this machine. This page lists the routes, what each accepts, and
 where the local server differs from the OpenAI and Anthropic APIs of the same shape.
 
-**State: release candidate.** The routes below are covered by automated tests that run the real
-command-line tool against a stand-in engine. On 7 Dec 2026 the Anthropic Messages route (Claude
-Code) and the Chat Completions route (OpenCode) were also validated end to end with Qwen3.5 4B
-(see "Clients").
+The routes below are covered by automated tests that run the real command-line tool against a
+stand-in engine. Both coding-client routes also have recorded end-to-end runs with real models on
+release-candidate builds before 0.1.2, most recently Qwen3.5 9B on 10 Dec 2026 (see "Clients").
 
 ## Where it listens
 
@@ -97,38 +96,38 @@ Settings are printed when the server starts.
 
 | Client | Route | Tested setup |
 |---|---|---|
-| Claude Code | `POST /v1/messages` | [clients/claude-code.md](clients/claude-code.md) |
-| OpenCode (`@ai-sdk/openai-compatible`) | `POST /v1/chat/completions` | [clients/opencode.md](clients/opencode.md) |
+| Claude Code | `POST /v1/messages` | [Claude Code guide](../guides/clients/claude-code.md) |
+| OpenCode (`@ai-sdk/openai-compatible`) | `POST /v1/chat/completions` | [OpenCode guide](../guides/clients/opencode.md) |
 
-Both were validated on 7 Dec 2026 with Qwen3.5 4B: file creation, command execution, and
-verification of the resulting program. Small models are weaker at tool use; see the client pages.
+Both have recorded two-turn coding runs (file creation, command execution, verification of the
+resulting program) with several models on release-candidate builds; the client pages list each
+run. Small models are weaker at tool use; see the client pages.
 
 Any other OpenAI-compatible client: base URL `http://127.0.0.1:11500/v1`, any non-empty API key.
 It is expected to work but has not been tested.
 
 `scripts/validate-local.sh` loads a real model and calls every local route (see
-[build.md](build.md)).
+[build from source](../build.md#check-it-with-a-real-model)).
 
-## Known differences from Manthan connected mode
+## What the local server does not add
 
-Local mode runs the same engine control, prompt caching and tool-call parsing as Manthan's
-connected mode. It does not include the reliability layer that the connected service runs for
-coding agents. With small models you will more often see malformed or repeated tool calls, a model
-that describes an action instead of calling the tool, and loops that the connected service would
-interrupt. There is no
-server-side conversation compaction: when the context fills, the request fails with a
-context-length error and your client compacts. Web search and other server tools are not
-available. Claude Code's permission classifier requests are answered by the local model.
+The local server passes requests to the engine and returns what the model produced. It adds no
+agent reliability layer of its own. With small models you will more often see malformed or repeated
+tool calls, a model that describes an action instead of calling the tool, and loops; nothing on the
+server interrupts them. There is no server-side conversation compaction: when the context fills,
+the request fails with a context-length error and your client compacts. Web search and other server
+tools are not available. Claude Code's permission classifier requests are answered by the local
+model.
 
-Also different locally:
+In detail:
 
-- Reasoning effort is used as the client sends it. The per-client defaults the connected service
-  applies when a client sends none are not applied.
-- `response_format` is passed to the engine as received, without the connected service's validation.
+- Reasoning effort is used as the client sends it; no per-client default is applied when a client
+  sends none.
+- `response_format` is passed to the engine as received, without further validation (on MLX it is
+  not enforced at all, see [backends](../concepts/backends.md)).
 - `tool_choice` is passed through as received, including in Claude Code's plan mode.
 - A file write whose arguments were cut off by the output limit reaches the client as a tool call
-  with incomplete input, which the client rejects. The connected service reports such a turn as
-  stopped by the output limit instead.
+  with incomplete input, which the client rejects.
 - A client that stays connected but stops reading its stream is not detected; only a disconnect
   cancels the job.
 
@@ -142,6 +141,8 @@ cannot call the completion routes today. Call the server from a program instead.
 ## Not part of the local server
 
 - Accounts, API keys issued by a service, usage metering.
-- Any request to a Manthan service. Local mode makes none. The only outbound traffic is a model
-  download from the model host (`manthan pull`, or the first `manthan serve` of a model), and
-  `--offline` turns that off too.
+- Any request to a Manthan service. Local mode makes none. Its only outbound traffic is the model
+  download from Hugging Face (`manthan pull`, or the first `manthan serve` of a model) and, with
+  `--backend mlx`, the one-time MLX runtime download ([backends](../concepts/backends.md)).
+  `--offline` turns off both. The full list is in
+  [architecture](../concepts/architecture.md#network-destinations).

@@ -5,43 +5,78 @@ body:
   - type: markdown
     attributes:
       value: |
-        Do not paste credentials, API keys or private prompts. Redact home-directory paths.
-        For a security problem, follow SECURITY.md instead of opening an issue.
+        Do not paste credentials, API keys, install codes or private prompts. Redact home-directory paths.
+        For a security problem, follow the security policy (.github/SECURITY.md) instead of opening an issue.
+        Questions and setup help are welcome in Discussions.
   - type: input
     id: version
     attributes:
-      label: Version or commit
-      description: Output of `manthan --version`, or the commit you built from.
-    validations:
-      required: true
-  - type: input
-    id: machine
-    attributes:
-      label: Mac model, chip and memory
-      placeholder: "MacBook Pro, M1 Pro, 32 GB"
+      label: manthan --version
+      description: The full output of `manthan --version`, or the commit you built from.
+      placeholder: "manthan <version> (<sha>) built <time> <commit> channel=public"
     validations:
       required: true
   - type: input
     id: macos
     attributes:
       label: macOS version
+      placeholder: "macOS 15.2"
     validations:
       required: true
   - type: input
-    id: model
+    id: chip
     attributes:
-      label: Model and context size
-      description: The model id you ran and the context size, if the bug involves a model.
+      label: Mac model and chip
+      placeholder: "MacBook Pro, M1 Pro"
+    validations:
+      required: true
+  - type: input
+    id: ram
+    attributes:
+      label: Memory (RAM)
+      placeholder: "32 GB"
+    validations:
+      required: true
+  - type: dropdown
+    id: backend
+    attributes:
+      label: Backend
+      options:
+        - llama.cpp (default)
+        - MLX (--backend mlx, experimental)
+        - Not applicable
+    validations:
+      required: true
+  - type: dropdown
+    id: client
+    attributes:
+      label: Client
+      description: What sent the requests.
+      options:
+        - Claude Code
+        - OpenCode
+        - curl or my own program
+        - None (the problem is in a manthan command)
+        - Other (say which below)
+    validations:
+      required: true
   - type: dropdown
     id: mode
     attributes:
       label: Mode
       options:
         - Local (manthan serve)
-        - Connected (manthan configure)
+        - Connected (manthan connect / manthan run)
+        - Cloud launcher (manthan launch)
+        - Install or update (install.sh / manthan update)
         - Building from source
     validations:
       required: true
+  - type: input
+    id: model
+    attributes:
+      label: Model and context size
+      description: The model id you ran (and `--quant` build if you chose one) and the context size, if the bug involves a model.
   - type: textarea
     id: steps
     attributes:

@@ -48,7 +48,7 @@ function sha256(s: string | Buffer): string {
   return createHash("sha256").update(s).digest("hex");
 }
 
-/** An export-shaped folder: a few files and EXPORT-MANIFEST.json written the way oss/export.ts writes it. */
+/** An export-shaped folder: a few files and .github/EXPORT-MANIFEST.json written the way oss/export.ts writes it. */
 function makeExport(name: string): string {
   const dir = join(work, name);
   const files: Record<string, { body: string; exec?: boolean }> = {
@@ -66,7 +66,8 @@ function makeExport(name: string): string {
     .map(([path, f]) => ({ path, bytes: Buffer.byteLength(f.body), mode: f.exec ? "755" : "644", sha256: sha256(f.body) }))
     .sort((a, b) => (a.path < b.path ? -1 : 1));
   const treeSha256 = sha256(list.map((f) => `${f.mode} ${f.sha256} ${f.path}\n`).join(""));
-  writeFileSync(join(dir, "EXPORT-MANIFEST.json"), `${JSON.stringify({ schema: 1, fileCount: list.length, treeSha256, files: list }, null, 2)}\n`);
+  mkdirSync(join(dir, ".github"), { recursive: true });
+  writeFileSync(join(dir, ".github/EXPORT-MANIFEST.json"), `${JSON.stringify({ schema: 1, fileCount: list.length, treeSha256, files: list }, null, 2)}\n`);
   return dir;
 }
 

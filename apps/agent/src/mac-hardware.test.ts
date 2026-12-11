@@ -121,7 +121,7 @@ describe("detectMacHardware", () => {
 
   test("recorded Metal budget is used for the same Mac; wired limit overrides it", () => {
     const f = fakeRunner();
-    recordMetalBudget(25559, "list_devices", f.run);
+    recordMetalBudget(25559, "list_devices", f.run, "darwin");
     const facts = detectMacHardware({ platform: "darwin", runner: f.run, force: true })!;
     expect(facts.gpuBudgetMib).toBe(25559);
     expect(facts.gpuBudgetSource).toBe("list_devices");

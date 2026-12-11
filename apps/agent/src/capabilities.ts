@@ -283,7 +283,7 @@ export function isInkling2Model(modelInput: string | null | undefined): boolean 
  * Gemma 4 GGUF on Mac llama.cpp (arch gemma4): the catalog ids (`gemma-4-26b-a4b`, `gemma-4-31b`,
  * ...), their preset aliases (`gemma4-26b-a4b`) and the GGUF file names (`gemma-4-26B_q4_0-it.gguf`).
  * Gates f16 KV on Metal from the local serve memory plan (`localPlannedKvType`, runtime.ts): q8_0
- * KV costs Gemma 4 23-32% decode in the Metal flash-attention kernel (RC12 decode-gap cells,
+ * KV costs Gemma 4 23-32% decode in the Metal flash-attention kernel (decode measurements,
  * 8 Dec 2026). The MTP drafter file (`mtp-gemma-4-...`) does not match.
  */
 export function isGemma4Model(modelInput: string | null | undefined): boolean {
@@ -405,7 +405,7 @@ export function isGlm53FlashSelfhostModel(modelInput: string): boolean {
  * gpt-oss 20B on llama.cpp in local mode (`serve`): the catalog marks it a reasoning model
  * (supportsReasoning) and Harmony always thinks, but the engine was started with
  * `--reasoning off`, so a client that asked for reasoning (reasoning_effort, Anthropic thinking)
- * never got reasoning_content or a thinking block (RC8 core, 7 Dec 2026). With this gate the
+ * never got reasoning_content or a thinking block (release-candidate check, 7 Dec 2026). With this gate the
  * engine starts with reasoning on, the client's effort reaches the template as Harmony's
  * `reasoning_effort` (low, medium, high), and the reasoning comes back on its own channel.
  * Matches the preset id or the GGUF file name. Connected mode and every other model unchanged.

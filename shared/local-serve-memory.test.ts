@@ -40,7 +40,7 @@ const INKLING_FALLBACK = {
   memory: {
     kvBytesPerToken: kvBytesPerTokenQ8(8, 8, 128),
     fixedStateGb: Math.round(((40 * 2 * 8 * 128 * 1.0625 * (1024 + 2048)) / 1e9) * 1000) / 1000,
-    // RC14 calibration (campaign-results/inkling-2-mini/MEMORY-CALIBRATION-RC14.md).
+    // Calibrated from a recorded 32 GB M1 Pro run, 8 Dec 2026.
     computeBaseGib: 0.75,
     computeBytesPerSlotCtxToken: 110_000,
   },

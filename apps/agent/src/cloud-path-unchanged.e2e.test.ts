@@ -57,7 +57,9 @@ afterEach(async () => {
 });
 
 describe("connected path over the transport seam", () => {
-  test("hello key set, job frames on the socket, reconnect after an accepted socket drops", async () => {
+  // `manthan run` in connected mode is macOS only (its preflight refuses other systems before the
+  // API is dialled), so the real connected start runs on a Mac.
+  test.if(process.platform === "darwin")("hello key set, job frames on the socket, reconnect after an accepted socket drops", async () => {
     home = isolatedHome();
     writeConnectedConfig(home);
     const hellos: Array<Record<string, unknown>> = [];
