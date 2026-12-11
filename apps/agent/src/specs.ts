@@ -1,3 +1,4 @@
+import { testMachineMemory } from "./test-memory-seam";
 import { freemem, totalmem } from "node:os";
 import { spawnSync } from "node:child_process";
 import {
@@ -30,6 +31,8 @@ function macAvailableBytes(): number | null {
 
 /** Snapshot of this laptop for capacity-aware tensor-split. */
 export function getMachineSpecs(): MachineSpecs {
+  const fake = testMachineMemory();
+  if (fake) return { ramTotalGb: fake.ramGb, ramFreeGb: Math.min(fake.freeGb ?? fake.ramGb, fake.ramGb) };
   const ramTotalGb = bytesToGb(totalmem());
   const macAvail = process.platform === "darwin" ? macAvailableBytes() : null;
   const ramFreeGb = bytesToGb(macAvail ?? freemem());

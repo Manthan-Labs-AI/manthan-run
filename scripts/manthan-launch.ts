@@ -3,12 +3,8 @@
  * the Manthan workspace this computer is connected to (launcher spec, 10 Dec 2026).
  *
  *   manthan launch                                     menu: Claude Code or OpenCode
- *   manthan launch claude   [--model ID] [--yes] [--local] [--debug] [-- <args for claude>]
- *   manthan launch opencode [--model ID] [--yes] [--local] [--config] [--debug] [-- <args for opencode>]
- *
- * Local mode (--local, or automatic in local mode with no saved account key): the client uses the model that
- * `manthan serve` / `manthan run --local` is serving on this Mac, like `ollama launch` uses the running Ollama.
- * It never starts a server or a model: with none running it says how to start one.
+ *   manthan launch claude   [--model ID] [--yes] [--debug] [-- <args for claude>]
+ *   manthan launch opencode [--model ID] [--yes] [--config] [--debug] [-- <args for opencode>]
  *
  * Rules (each has a test in manthan-launch.test.ts):
  * - Authentication is the member API key `manthan connect` saved (Keychain or the 0600 file). No new
@@ -26,7 +22,7 @@
  * - A missing client is reported with the official install command for this OS. Nothing is installed.
  */
 import { spawn, spawnSync } from "node:child_process";
-import { readFileSync, statSync } from "node:fs";
+import { statSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 
@@ -43,8 +39,6 @@ export type LaunchArgs = {
   client?: LaunchClient;
   model?: string;
   yes: boolean;
-  /** --local: the model `manthan serve` is serving on this Mac, not Manthan Cloud. */
-  local: boolean;
   config: boolean;
   debug: boolean;
   passthrough: string[];
@@ -57,11 +51,11 @@ export class LaunchError extends Error {
   }
 }
 
-export const LAUNCH_USAGE = "Use: manthan launch [claude|opencode] [--model <id>] [--yes] [--local] [--config] [--debug] [-- <client args>]";
+export const LAUNCH_USAGE = "Use: manthan launch [claude|opencode] [--model <id>] [--yes] [--config] [--debug] [-- <client args>]";
 
 /** Arguments after `manthan launch`. Everything after `--` goes to the client unchanged. */
 export function parseLaunchArgs(argv: string[]): LaunchArgs {
-  const out: LaunchArgs = { yes: false, local: false, config: false, debug: false, passthrough: [] };
+  const out: LaunchArgs = { yes: false, config: false, debug: false, passthrough: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]!;
     if (a === "--") {
@@ -85,10 +79,6 @@ export function parseLaunchArgs(argv: string[]): LaunchArgs {
     }
     if (a === "--config") {
       out.config = true;
-      continue;
-    }
-    if (a === "--local") {
-      out.local = true;
       continue;
     }
     if (a === "--debug") {
@@ -124,9 +114,8 @@ export function parseLaunchArgs(argv: string[]): LaunchArgs {
  *   payg  hosted, charged per use
  *   own   runs on the organization's own machines (customer-owned or Manthan-managed GPU)
  *   byok  the organization's own provider key
- *   local the model `manthan serve` is serving on this Mac
  */
-export type ModelAccess = "plan" | "payg" | "own" | "byok" | "local";
+export type ModelAccess = "plan" | "payg" | "own" | "byok";
 
 export type LaunchModel = {
   id: string;
@@ -143,7 +132,6 @@ export const ACCESS_LABEL: Record<ModelAccess, string> = {
   payg: "pay-as-you-go (charged per use)",
   own: "your organization's machines",
   byok: "your organization's provider key",
-  local: "on this Mac",
 };
 
 const positiveInt = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.floor(v) : null);
@@ -159,9 +147,7 @@ export function classifyModels(body: unknown): LaunchModel[] {
     if (!id || seen.has(id.toLowerCase())) continue;
     seen.add(id.toLowerCase());
     const hosted = r.execution_mode === "managed_inference" || r.manthan_destination === "hosted";
-    const access: ModelAccess = r.owned_by === "local"
-      ? "local"
-      : r.owned_by === "manthan-hybrid"
+    const access: ModelAccess = r.owned_by === "manthan-hybrid"
       ? "byok"
       : hosted
         ? (typeof r.manthan_usage_weight === "number" ? "plan" : "payg")
@@ -172,7 +158,7 @@ export function classifyModels(body: unknown): LaunchModel[] {
       access,
       available: r.available !== false,
       isDefault: r.default === true,
-      contextTokens: positiveInt(r.context_length) ?? positiveInt(r.context_window) ?? positiveInt(r.max_input_tokens),
+      contextTokens: positiveInt(r.context_length),
       maxOutputTokens: positiveInt(r.max_tokens),
       inputModalities: modalities,
     });
@@ -191,12 +177,12 @@ export function defaultModel(models: LaunchModel[]): LaunchModel | null {
   const ready = models.filter((m) => m.available);
   const plan = ready.filter((m) => m.access === "plan");
   if (plan.length) return plan.find((m) => m.isDefault) ?? plan[0]!;
-  return ready.find((m) => m.access === "own") ?? ready.find((m) => m.access === "byok") ?? ready.find((m) => m.access === "local") ?? null;
+  return ready.find((m) => m.access === "own") ?? ready.find((m) => m.access === "byok") ?? null;
 }
 
 /** The order the menu shows: the default first, then plan, own, provider key, pay-as-you-go. */
 export function menuOrder(models: LaunchModel[]): LaunchModel[] {
-  const rank: Record<ModelAccess, number> = { plan: 0, own: 1, byok: 2, local: 3, payg: 4 };
+  const rank: Record<ModelAccess, number> = { plan: 0, own: 1, byok: 2, payg: 3 };
   const def = defaultModel(models);
   return [...models].sort((a, b) => {
     if (a === def) return -1;
@@ -400,99 +386,6 @@ export function redactEnv(env: Record<string, string>, apiKey: string): Record<s
 }
 
 // ---------------------------------------------------------------------------------------------
-// Local mode: the model `manthan serve` is serving on this Mac
-// ---------------------------------------------------------------------------------------------
-
-export type LocalServerState = { pid: number; port: number; host: string; model: string; ctx: number | null };
-
-/** How to find the local server; the CLI passes the real state file and helpers (tests pass fakes). */
-export type LocalDeps = {
-  statePath: string;
-  keyPath: string;
-  readState: (path: string) => LocalServerState | null;
-  baseUrl: (host: string, port: number) => string;
-  pidAlive?: (pid: number) => boolean;
-  readKey?: (path: string) => string | null;
-};
-
-export const NO_LOCAL_SERVER = "No local model is running on this Mac. Start one in another terminal with `manthan serve <model>` (`manthan models` lists them), then run the same `manthan launch` command again. `manthan launch` never starts a model itself.";
-
-const defaultPidAlive = (pid: number): boolean => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (err) {
-    return (err as NodeJS.ErrnoException).code === "EPERM";
-  }
-};
-
-const defaultReadKey = (path: string): string | null => {
-  try {
-    const k = readFileSync(path, "utf8").trim();
-    return k || null;
-  } catch {
-    return null;
-  }
-};
-
-/**
- * The running local server: its address and the token clients send. The token is the key file's content
- * when one exists (`manthan serve --allow-remote` requires it), otherwise "local", the value the serve banner
- * tells clients to use. null state, or a recorded process that is gone: not running.
- */
-export function findLocalServer(d: LocalDeps): { baseUrl: string; token: string; state: LocalServerState } {
-  const state = d.readState(d.statePath);
-  if (!state || !(d.pidAlive ?? defaultPidAlive)(state.pid)) throw new LaunchError(NO_LOCAL_SERVER);
-  const token = (d.readKey ?? defaultReadKey)(d.keyPath) ?? "local";
-  return { baseUrl: d.baseUrl(state.host, state.port), token, state };
-}
-
-/** GET /v1/models on the local server (loopback only). */
-export async function fetchLocalModels(opts: { baseUrl: string; token: string; fetchImpl?: typeof fetch }): Promise<LaunchModel[]> {
-  let res: Response;
-  try {
-    res = await (opts.fetchImpl ?? fetch)(`${opts.baseUrl}/v1/models`, {
-      headers: { authorization: `Bearer ${opts.token}`, accept: "application/json" },
-      redirect: "error",
-      signal: AbortSignal.timeout(5_000),
-    });
-  } catch {
-    throw new LaunchError(NO_LOCAL_SERVER);
-  }
-  if (res.status === 401 || res.status === 403) {
-    throw new LaunchError("The local server refused the local key. Restart `manthan serve`, then try again.");
-  }
-  if (!res.ok) throw new LaunchError(`The local server answered ${res.status}. Restart \`manthan serve\`, then try again.`);
-  return classifyModels(await res.json().catch(() => null)).map((m) => ({ ...m, access: "local" as const }));
-}
-
-/**
- * Claude Code on the local server: the same lines the `manthan serve` banner prints, set only in the child's
- * environment. The model id is the local one, as the server lists it.
- */
-export function claudeLocalEnv(opts: { baseUrl: string; token: string; model: LaunchModel }): Record<string, string> {
-  const id = opts.model.id;
-  const env: Record<string, string> = {
-    ANTHROPIC_BASE_URL: opts.baseUrl,
-    ANTHROPIC_AUTH_TOKEN: opts.token,
-    ANTHROPIC_API_KEY: "",
-    CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST: "1",
-    CLAUDE_CODE_USE_BEDROCK: "",
-    CLAUDE_CODE_USE_VERTEX: "",
-    CLAUDE_CODE_USE_FOUNDRY: "",
-    CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS: "1",
-    ANTHROPIC_MODEL: id,
-    ANTHROPIC_DEFAULT_OPUS_MODEL: id,
-    ANTHROPIC_DEFAULT_SONNET_MODEL: id,
-    ANTHROPIC_DEFAULT_HAIKU_MODEL: id,
-    ANTHROPIC_SMALL_FAST_MODEL: id,
-    CLAUDE_CODE_SUBAGENT_MODEL: id,
-  };
-  if (opts.model.contextTokens) env.CLAUDE_CODE_MAX_CONTEXT_TOKENS = String(opts.model.contextTokens);
-  return env;
-}
-
-// ---------------------------------------------------------------------------------------------
 // Finding and starting the client
 // ---------------------------------------------------------------------------------------------
 
@@ -630,12 +523,9 @@ export type LaunchIO = {
 };
 
 export type LaunchContext = {
-  /** Manthan Cloud (unused with --local). */
   apiBase: string;
   apiKey: string;
   enterpriseId?: string;
-  /** The local server (--local). */
-  local?: LocalDeps;
   fetchImpl?: typeof fetch;
   resolve?: (client: LaunchClient) => string | null;
   run?: (exe: string, args: string[], env: Record<string, string>) => Promise<number>;
@@ -677,33 +567,6 @@ export async function pickModel(args: LaunchArgs, models: LaunchModel[], io: Lau
   throw new LaunchError(`Every model your key can use is pay-as-you-go (charged per use). Choose one with --model <id> --yes. Available:\n${models.map((m) => `  ${m.id}`).join("\n")}`);
 }
 
-/** `manthan launch ... --local`: the running local server; never starts one. */
-async function launchLocal(args: LaunchArgs, client: LaunchClient, exe: string | null, ctx: LaunchContext, io: LaunchIO): Promise<number> {
-  if (!ctx.local) throw new LaunchError(NO_LOCAL_SERVER);
-  const server = findLocalServer(ctx.local);
-  const models = await fetchLocalModels({ baseUrl: server.baseUrl, token: server.token, fetchImpl: ctx.fetchImpl });
-  if (models.length === 0) throw new LaunchError(NO_LOCAL_SERVER);
-  // Never a substitute: --model must be a model the local server lists; otherwise the one it serves.
-  const model = args.model ? findModel(models, args.model) : models[0]!;
-  const tokenShown = server.token === "local" ? "local" : REDACTED;
-  if (client === "opencode" && args.config) {
-    io.log(JSON.stringify(openCodeConfig({ apiBase: server.baseUrl, models, start: model }), null, 2));
-    io.log(`\nThis configuration reads the local token from ${OPENCODE_KEY_ENV} (${tokenShown}). Nothing was written.`);
-    return 0;
-  }
-  const major = client === "opencode" ? (ctx.openCodeMajor ?? readOpenCodeMajor)(exe!) : null;
-  const env = client === "claude"
-    ? claudeLocalEnv({ baseUrl: server.baseUrl, token: server.token, model })
-    : openCodeEnv({ apiBase: server.baseUrl, apiKey: server.token, models, start: model, major });
-  const childArgs = client === "opencode" ? openCodeArgs(args.passthrough, major, model) : args.passthrough;
-  if (args.debug) {
-    io.log(`[manthan] ${CLIENT_LABEL[client]}: ${exe}${major ? ` (OpenCode ${major})` : ""} ${childArgs.join(" ")}`.trimEnd());
-    for (const [k, v] of Object.entries(server.token === "local" ? env : redactEnv(env, server.token))) io.log(`[manthan]   ${k}=${v}`);
-  }
-  io.log(`[manthan] Starting ${CLIENT_LABEL[client]} with ${model.id} (on this Mac, ${server.baseUrl}) in ${process.cwd()}`);
-  return (ctx.run ?? runClient)(exe!, childArgs, env);
-}
-
 /** `manthan launch ...` after the key is known. Resolves with the client's exit code (0 for --config). */
 export async function launch(args: LaunchArgs, ctx: LaunchContext, io: LaunchIO): Promise<number> {
   let client = args.client;
@@ -716,7 +579,6 @@ export async function launch(args: LaunchArgs, ctx: LaunchContext, io: LaunchIO)
   const exe = args.config ? null : (ctx.resolve ?? ((c) => resolveClient(c)))(client);
   if (!args.config && !exe) throw new LaunchError(installGuidance(client, ctx.platform ?? process.platform), 127);
 
-  if (args.local) return launchLocal(args, client, exe, ctx, io);
   const models = await fetchLaunchModels({ apiBase: ctx.apiBase, apiKey: ctx.apiKey, enterpriseId: ctx.enterpriseId, fetchImpl: ctx.fetchImpl });
   const model = await pickModel(args, models, io);
 

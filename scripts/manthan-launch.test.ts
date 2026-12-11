@@ -79,7 +79,7 @@ const byId = (ms: LaunchModel[], id: string) => ms.find((m) => m.id === id)!;
 describe("arguments", () => {
   test("client, model, yes, config, debug and client args after --", () => {
     expect(parseLaunchArgs(["claude", "--model", "glm-5.3-flash", "--yes", "--debug", "--", "--resume", "-p"])).toEqual({
-      client: "claude", model: "glm-5.3-flash", yes: true, local: false, config: false, debug: true, passthrough: ["--resume", "-p"],
+      client: "claude", model: "glm-5.3-flash", yes: true, config: false, debug: true, passthrough: ["--resume", "-p"],
     });
     expect(parseLaunchArgs(["opencode", "--config"]).config).toBe(true);
     expect(parseLaunchArgs([]).client).toBeUndefined();
@@ -368,82 +368,5 @@ describe("starting a real child process", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  });
-});
-
-describe("local mode (the model `manthan serve` is serving on this Mac)", () => {
-  const state = { pid: 4242, port: 11500, host: "127.0.0.1", model: "qwen3-coder-30b", ctx: 32768 };
-  const localBody = { object: "list", data: [{ id: "qwen3-coder-30b", object: "model", owned_by: "local", context_window: 32768 }] };
-  const deps = (over: Partial<import("./manthan-launch").LocalDeps> = {}): import("./manthan-launch").LocalDeps => ({
-    statePath: "/state/local-server.json",
-    keyPath: "/state/local-api-key",
-    readState: () => state,
-    baseUrl: (h, p) => `http://${h}:${p}`,
-    pidAlive: () => true,
-    readKey: () => null,
-    ...over,
-  });
-  test("--local parses", () => {
-    expect(parseLaunchArgs(["claude", "--local"]).local).toBe(true);
-  });
-  test("no server, or a recorded server that has exited: how to start one, and nothing is started", async () => {
-    const { findLocalServer, NO_LOCAL_SERVER } = await import("./manthan-launch");
-    expect(() => findLocalServer(deps({ readState: () => null }))).toThrow(NO_LOCAL_SERVER);
-    expect(() => findLocalServer(deps({ pidAlive: () => false }))).toThrow(/manthan serve <model>/);
-    let ran = false;
-    let fetched = false;
-    await expect(launch(parseLaunchArgs(["claude", "--local"]), {
-      apiBase: "", apiKey: "", local: deps({ readState: () => null }),
-      resolve: () => "/bin/claude",
-      fetchImpl: (async () => ((fetched = true), new Response("{}"))) as unknown as typeof fetch,
-      run: async () => ((ran = true), 0),
-    }, io())).rejects.toThrow(/never starts a model/);
-    expect(ran).toBe(false);
-    expect(fetched).toBe(false);
-  });
-  test("token: the key file when it exists (--allow-remote), else \"local\" as the serve banner says", async () => {
-    const { findLocalServer } = await import("./manthan-launch");
-    expect(findLocalServer(deps()).token).toBe("local");
-    expect(findLocalServer(deps({ readKey: () => KEY })).token).toBe(KEY);
-    expect(findLocalServer(deps()).baseUrl).toBe("http://127.0.0.1:11500");
-  });
-  test("Claude Code: the local server, the served model in every slot, no account key, no argv key", async () => {
-    const seen: { url?: string; headers?: Record<string, string> } = {};
-    const runs: Array<{ args: string[]; env: Record<string, string> }> = [];
-    const out = io();
-    const code = await launch(parseLaunchArgs(["claude", "--local", "--debug"]), {
-      apiBase: "", apiKey: "", local: deps({ readKey: () => KEY }),
-      resolve: () => "/bin/claude", fetchImpl: fakeFetch(localBody, seen),
-      run: async (_e, args, env) => (runs.push({ args, env }), 3),
-    }, out);
-    expect(code).toBe(3);
-    expect(seen.url).toBe("http://127.0.0.1:11500/v1/models");
-    expect(seen.headers!.authorization).toBe(`Bearer ${KEY}`);
-    const env = runs[0]!.env;
-    expect(env.ANTHROPIC_BASE_URL).toBe("http://127.0.0.1:11500");
-    expect(env.ANTHROPIC_AUTH_TOKEN).toBe(KEY);
-    expect(env.ANTHROPIC_MODEL).toBe("qwen3-coder-30b");
-    expect(env.ANTHROPIC_DEFAULT_HAIKU_MODEL).toBe("qwen3-coder-30b");
-    expect(env.CLAUDE_CODE_MAX_CONTEXT_TOKENS).toBe("32768");
-    expect(env.CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST).toBe("1");
-    expect(env.CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY).toBeUndefined();
-    expect(runs[0]!.args.join(" ")).not.toContain(KEY);
-    expect(out.lines.join("\n")).not.toContain(KEY);
-    expect(out.lines.join("\n")).toContain("on this Mac");
-  });
-  test("OpenCode: the local server's models with their window; an unknown --model is refused, never substituted", async () => {
-    const runs: Array<{ env: Record<string, string>; args: string[] }> = [];
-    await launch(parseLaunchArgs(["opencode", "--local"]), {
-      apiBase: "", apiKey: "", local: deps(), resolve: () => "/bin/opencode", openCodeMajor: () => 1,
-      fetchImpl: fakeFetch(localBody), run: async (_e, args, env) => (runs.push({ env, args }), 0),
-    }, io());
-    const cfg = JSON.parse(runs[0]!.env.OPENCODE_CONFIG_CONTENT!);
-    expect(cfg.provider.manthan.options.baseURL).toBe("http://127.0.0.1:11500/v1");
-    expect(cfg.provider.manthan.models["qwen3-coder-30b"].limit).toEqual({ context: 32768, output: 8192 });
-    expect(runs[0]!.env.MANTHAN_API_KEY).toBe("local");
-    expect(runs[0]!.args).toEqual(["--model", "manthan/qwen3-coder-30b"]);
-    await expect(launch(parseLaunchArgs(["opencode", "--local", "--model", "gpt-9"]), {
-      apiBase: "", apiKey: "", local: deps(), resolve: () => "/bin/opencode", fetchImpl: fakeFetch(localBody), run: async () => 0,
-    }, io())).rejects.toThrow(/not one of the models/);
   });
 });

@@ -98,6 +98,9 @@ describe("connected path over the transport seam", () => {
     };
     const servePort = await freePort();
     child = spawnCli(["run", "gemma-4-e4b", "--yes", "--ctx", "8192"], home, {
+      // A fixed 32 GB Mac (test seam): these tests are about connected mode, not memory; on a smaller runner
+      // (GitHub's 8 GB Macs) the memory preflight would refuse the model before the connected path runs.
+      MANTHAN_TEST_MEMORY: "32:24:21.33",
       PORT: String(server.port),
       MOCK_INFERENCE: "1",
       HEARTBEAT_MS: "200",

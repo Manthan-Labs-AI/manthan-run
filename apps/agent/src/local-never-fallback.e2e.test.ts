@@ -90,6 +90,9 @@ describe("connected mode never falls back to local", () => {
     const deadApiPort = await freePort();
     const servePort = await freePort();
     child = spawnCli(["run", CATALOG_MODEL, "--yes", "--ctx", "8192"], home, {
+      // A fixed 32 GB Mac (test seam): these tests are about connected mode, not memory; on a smaller runner
+      // (GitHub's 8 GB Macs) the memory preflight would refuse the model before the connected path runs.
+      MANTHAN_TEST_MEMORY: "32:24:21.33",
       PORT: String(deadApiPort),
       [LOCAL_SERVE_PORT_ENV]: String(servePort),
       // Present in the environment, and ignored: the seam is local mode only.
@@ -125,6 +128,9 @@ describe("connected mode never falls back to local", () => {
     const api = refusingApi();
     const servePort = await freePort();
     child = spawnCli(["run", CATALOG_MODEL, "--yes", "--ctx", "8192"], home, {
+      // A fixed 32 GB Mac (test seam): these tests are about connected mode, not memory; on a smaller runner
+      // (GitHub's 8 GB Macs) the memory preflight would refuse the model before the connected path runs.
+      MANTHAN_TEST_MEMORY: "32:24:21.33",
       PORT: String(api.port),
       MOCK_INFERENCE: "1",
       [LOCAL_SERVE_PORT_ENV]: String(servePort),

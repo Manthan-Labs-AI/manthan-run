@@ -7,6 +7,7 @@
  * spawns llama-server: the Metal budget comes from the `--list-devices` call the
  * sidecar placement already makes, or a llama log line, cached on disk.
  */
+import { testMachineMemory } from "./test-memory-seam";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
@@ -216,6 +217,20 @@ export function detectMacHardware(opts?: {
     if (pressure) facts.pressure = pressure;
     if (swapUsedMib != null) facts.swapUsedMib = swapUsedMib;
     if (availBytes != null) facts.availableGb = bytesToGib(availBytes);
+    // Test seam (NODE_ENV=test only, compiled out of the release binary): the same machine as MANTHAN_TEST_MEMORY.
+    const fake = testMachineMemory();
+    if (fake) {
+      facts.memBytes = Math.round(fake.ramGb * 1024 ** 3);
+      if (fake.freeGb != null) facts.availableGb = fake.freeGb;
+      else delete facts.availableGb;
+      if (fake.wiredGb != null) {
+        facts.gpuBudgetMib = Math.round(fake.wiredGb * 1024);
+        facts.gpuBudgetSource = "list_devices";
+      } else {
+        delete facts.gpuBudgetMib;
+        delete facts.gpuBudgetSource;
+      }
+    }
     liveCache = { at: now, facts };
     return facts;
   } catch {

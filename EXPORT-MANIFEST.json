@@ -4,10 +4,10 @@
     "name": "manthan-runtime-export",
     "version": "1.0.0"
   },
-  "version": "0.1.1",
-  "fileCount": 424,
-  "bytes": 4805300,
-  "treeSha256": "5cd549e14ba4be081bd02f49443e69bb55a64a3b4a6794ee3a8faa8e353397b0",
+  "version": "0.1.2",
+  "fileCount": 425,
+  "bytes": 4795621,
+  "treeSha256": "a153018ebfe6b19fad81293f9ecd3d3513976badb67a6b3e8587c27cd6b9ffd8",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/bug_report.yml",
@@ -467,9 +467,9 @@
     },
     {
       "path": "apps/agent/src/cloud-path-unchanged.e2e.test.ts",
-      "bytes": 6146,
+      "bytes": 6404,
       "mode": "644",
-      "sha256": "61b56be670b283ba60a2ab1e0557810ea1d2a3fe5c47b552e4d7193b10579718"
+      "sha256": "df3df43aee6cd497b9c06f7246a40eb18724ecd2fb6f1ef6d664436e26fd8140"
     },
     {
       "path": "apps/agent/src/connect/defaults.ts",
@@ -791,9 +791,9 @@
     },
     {
       "path": "apps/agent/src/local-never-fallback.e2e.test.ts",
-      "bytes": 8264,
+      "bytes": 8780,
       "mode": "644",
-      "sha256": "62997398dc965c79c76c58cf86234dcbf5305095dde138998d73a805b7636d5e"
+      "sha256": "015d2b0eebbc899c64f8220c1c82babb6a7236cea6f15005da5c59c512b2c3ad"
     },
     {
       "path": "apps/agent/src/local-no-sudo.e2e.test.ts",
@@ -887,9 +887,9 @@
     },
     {
       "path": "apps/agent/src/mac-hardware.ts",
-      "bytes": 17258,
+      "bytes": 17890,
       "mode": "644",
-      "sha256": "e11f67687cd2303ba016b216dd09a8f0cb27712620f0470023aeab38a1433d00"
+      "sha256": "57f9d6b0b71e35585856f7e6774a52f87393c6c7d9eea561916d05c0620b23fc"
     },
     {
       "path": "apps/agent/src/mac-preflight.ts",
@@ -1169,15 +1169,21 @@
     },
     {
       "path": "apps/agent/src/specs.ts",
-      "bytes": 1696,
+      "bytes": 1895,
       "mode": "644",
-      "sha256": "5178f3aa8f46869dbbd7d397b7ccc29f7ddff0c10dd6df373cea4bce06443793"
+      "sha256": "78cce7c7b7166f2a0348e0dcfd4bcd59ce98558d3264d0fad90d15e44b43ec93"
     },
     {
       "path": "apps/agent/src/state-dir-routing.test.ts",
       "bytes": 5917,
       "mode": "644",
       "sha256": "cb00897649eed4c5a5b033d526513a6704d79a8f3285040682c60d1fe12b4116"
+    },
+    {
+      "path": "apps/agent/src/test-memory-seam.ts",
+      "bytes": 1534,
+      "mode": "644",
+      "sha256": "e13a031b18c1820d10774d364ce44e52accd9b05b9196730c993903f55fab8e8"
     },
     {
       "path": "apps/agent/src/test-seams.ts",
@@ -1465,7 +1471,7 @@
       "path": "package.json",
       "bytes": 914,
       "mode": "644",
-      "sha256": "86dfad9fe1eba47436ca6927a27e3e909cb2e7063177d53a07244bd446023195"
+      "sha256": "180a43625d4a291e1c962568e24581c99c9018165a7a24dc968d5f3aa660f7d0"
     },
     {
       "path": "patches/llama.cpp/b11146-required-tool-grammar.patch",
@@ -1495,7 +1501,7 @@
       "path": "sbom.cdx.json",
       "bytes": 4592,
       "mode": "644",
-      "sha256": "c1c77b76089b1c6f6bc3121393f3c7a7ef782fef1e6d1a5260868306769245ab"
+      "sha256": "071d24547d8b1950be9033d6f1bb0f2d1a1d4daeda058933f51601bb4fa4b8b9"
     },
     {
       "path": "scripts/build-llama-runtime.ts",
@@ -1601,15 +1607,15 @@
     },
     {
       "path": "scripts/manthan-launch.test.ts",
-      "bytes": 25372,
+      "bytes": 20772,
       "mode": "644",
-      "sha256": "13360ecaef87f04dbea3e6619fc5d3557d9be6533e7e8588324885204a0e87ec"
+      "sha256": "4994c23880ddfed615d04d62434e61fe6144bddbd6d26091765ed64d6304e175"
     },
     {
       "path": "scripts/manthan-launch.ts",
-      "bytes": 36186,
+      "bytes": 29286,
       "mode": "644",
-      "sha256": "e92aadf6102a337a3c08a989982c9dde7e61e3634bfd9add316f7b33f677cefb"
+      "sha256": "05ffa485b0cd1ae639e6ae9f4b73153f5d192fc0443d9df966fca23f30d6badb"
     },
     {
       "path": "scripts/manthan-local-models.ts",
@@ -1679,9 +1685,9 @@
     },
     {
       "path": "scripts/manthan-node.ts",
-      "bytes": 135526,
+      "bytes": 134208,
       "mode": "644",
-      "sha256": "1a09282205fb49501392a347b16faccbac37d18e172dbb015e4b4af0d8514f77"
+      "sha256": "f205c0fbd4b3203d8edb462811ba337620ad1b83cf5e0ed874177ffa9d8f6736"
     },
     {
       "path": "scripts/manthan-notices-bundle.ts",
