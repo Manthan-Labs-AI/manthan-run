@@ -1,0 +1,29 @@
+# Dependency update pull requests opened here cannot be merged: the repository is generated from the
+# Manthan source repository and every publication replaces the tree. Updates are made there
+# (CONTRIBUTING.md). This closes any open Dependabot pull request with a note, after each publication.
+# It reads no pull request content, checks out nothing and holds only pull-request write access.
+name: dependabot-close
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  close:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Close open Dependabot pull requests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          for n in $(gh pr list --state open --author "app/dependabot" --json number --jq '.[].number'); do
+            gh pr close "$n" --comment "Thank you, Dependabot. This repository is generated from the Manthan source repository, so pull requests are not merged here; dependency updates are made at the source and ship with the next release. Dependabot alerts stay on."
+          done

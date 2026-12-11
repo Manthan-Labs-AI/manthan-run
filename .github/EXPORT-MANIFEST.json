@@ -5,9 +5,9 @@
     "version": "1.0.0"
   },
   "version": "0.1.3",
-  "fileCount": 426,
-  "bytes": 4814393,
-  "treeSha256": "11f182b22ae3a9a9b3f4b9c5769cb20396aed522e9ae5dc181d7e1a4714207ba",
+  "fileCount": 427,
+  "bytes": 4814302,
+  "treeSha256": "0490a5b1b75a28881094033b2de5c765f26f67ad7dbc3ab71d5220e1ef86da7f",
   "files": [
     {
       "path": ".github/CODE_OF_CONDUCT.md",
@@ -68,6 +68,12 @@
       "bytes": 969,
       "mode": "644",
       "sha256": "e41e3af30c1c5a4d01eb3cc4b023566d4ebc82b1851b46e305c4cfdcb6bf84e8"
+    },
+    {
+      "path": ".github/workflows/dependabot-close.yml",
+      "bytes": 1190,
+      "mode": "644",
+      "sha256": "8a9d29170ec302bb0351183eef7f840aa2ed08c69f92ef609ee0888f9e801ebc"
     },
     {
       "path": ".github/workflows/release-verify.yml",
@@ -371,9 +377,9 @@
     },
     {
       "path": "README.md",
-      "bytes": 8078,
+      "bytes": 6781,
       "mode": "644",
-      "sha256": "92547ec7c02eb5d929024f8049ade6edc9c20c8418f53c02c1a06c720325abce"
+      "sha256": "f1dd1e3cd68e0bf7ed2eb9af5e87c122ef7b55926bf77b42ffab4e8e502fb15a"
     },
     {
       "path": "THIRD_PARTY_NOTICES.md",
@@ -1253,15 +1259,15 @@
     },
     {
       "path": "docs/assets/banner-dark.svg",
-      "bytes": 6409,
+      "bytes": 6417,
       "mode": "644",
-      "sha256": "3382678e17f8c9d434112407f977f5e66c5dd6287e08aeff66c96ae140217395"
+      "sha256": "9ca65f297c1e90d66ebbf356f238cffdf9b2ae586136536e2bcef54d7a4ffa4a"
     },
     {
       "path": "docs/assets/banner-light.svg",
-      "bytes": 6409,
+      "bytes": 6417,
       "mode": "644",
-      "sha256": "5f4099ba222f5ef6486f5731f1dc3253b88b62000be614c9a70a99885bd322f7"
+      "sha256": "22a5e9d35f923f2c35e61ceecc413c3f3352787a449b80677c8873089b1b1bf3"
     },
     {
       "path": "docs/benchmarks/METHODOLOGY.md",

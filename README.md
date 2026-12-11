@@ -2,7 +2,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/banner-light.svg">
-    <img alt="Manthan Run" src="docs/assets/banner-light.svg" width="640">
+    <img alt="Manthan Run" src="docs/assets/banner-light.svg" width="420">
   </picture>
 </p>
 
@@ -12,24 +12,26 @@
 
 <p align="center">
   <a href="https://github.com/Manthan-Labs-AI/manthan-run/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Manthan-Labs-AI/manthan-run"></a>
+  <a href="https://github.com/Manthan-Labs-AI/manthan-run/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Manthan-Labs-AI/manthan-run/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue"></a>
   <img alt="Platform: macOS 14+ | Apple Silicon" src="https://img.shields.io/badge/platform-macOS%2014%2B%20%7C%20Apple%20Silicon-lightgrey">
 </p>
 
-Run open-weight AI models on Apple Silicon. Serve them through OpenAI- and Anthropic-compatible
-APIs on `127.0.0.1`, use them with Claude Code and OpenCode, or connect your Mac to a Manthan
-workspace.
+Run open-weight models on Apple Silicon. Power Claude Code, OpenCode and your own applications with
+local inference and familiar APIs.
+
+- **No account.** Local inference needs no sign-up, no key and no cloud subscription.
+- **Open source.** Apache-2.0, built in the open, with signed releases you can verify.
+- **No telemetry.** Nothing is reported, and local inference keeps your prompts on your Mac.
 
 [Download](https://github.com/Manthan-Labs-AI/manthan-run/releases/latest) ·
 [Documentation](docs/README.md) · [Website](https://manthanlabs.io)
 
-## Get started
+## Quick start
 
-Requires macOS 14 or later on Apple Silicon (M1 or later). Available memory and disk space decide
-which models you can run. Linux, Windows and Intel Macs are not supported.
+macOS 14 or later on Apple Silicon. Your Mac's memory decides which models fit.
 
-Install the signed release. The installer needs `minisign` to verify the download (available
-through Homebrew):
+### 1. Install
 
 ```sh
 brew install minisign
@@ -37,23 +39,18 @@ curl -fsSL https://github.com/Manthan-Labs-AI/manthan-run/raw/v0.1.3/install.sh 
 sh manthan-install.sh --version 0.1.3
 ```
 
-Read the script first if you prefer. It verifies the signed release manifest, then the size and
-SHA-256 of the binary, checks that the binary starts, and only then moves it into
-`~/.local/bin`. It never uses sudo. If `manthan` is not found afterwards, add the `PATH` line it
-prints. Details, manual verification and troubleshooting: [installation guide](docs/install.md).
+The installer verifies the signed release before it installs anything. See the
+[installation guide](docs/install.md) for manual verification and troubleshooting.
 
-Find a model that fits your Mac, then start a local server:
+### 2. Serve
 
 ```sh
 manthan models
 manthan serve qwen3.5-4b
 ```
 
-`serve` downloads the pinned model if needed (about 2.7 GB for this one), asks you to accept its
-licence, checks its SHA-256 and starts on `http://127.0.0.1:11500`. Pick another model from
-`manthan models` if this one does not fit.
-
-In another terminal:
+`manthan models` lists the models that fit your Mac. `serve` downloads the pinned model once, asks
+you to accept its licence and starts an API on `http://127.0.0.1:11500`:
 
 ```sh
 curl http://127.0.0.1:11500/v1/chat/completions \
@@ -61,108 +58,83 @@ curl http://127.0.0.1:11500/v1/chat/completions \
   -d '{"model":"qwen3.5-4b","messages":[{"role":"user","content":"Explain a hash table in one paragraph."}]}'
 ```
 
-That is your local inference endpoint. No account or cloud subscription is needed. Step by step:
-[quick start](docs/quickstart.md).
+### 3. Connect
 
-## Built for developers
-
-- **Your hardware, your models.** Memory-aware model selection, pinned GGUF downloads and SHA-256
-  checks for every catalog model.
-- **Use your existing tools.** OpenAI Chat Completions and Anthropic Messages routes, with
-  streaming and tool calls. See [API compatibility](docs/reference/api-compatibility.md) for what
-  is supported and where it differs.
-- **Stay local.** No account, no telemetry. A downloaded model serves with no network at all
-  (`manthan serve <model> --offline`). Local inference never sends prompts to Manthan.
-- **A runtime, not another model manager.** The release binary embeds a pinned, patched
-  [llama.cpp](https://github.com/ggml-org/llama.cpp) engine with Metal and keeps the prompt cache
-  warm between requests. An experimental MLX backend is available for Qwen3.5 9B.
-- **One binary, two modes.** Work locally, or connect the Mac to a Manthan workspace.
-- **Updates you can verify.** Minisign-signed releases, updates only when you ask, and rollback to
-  the previous binary.
-
-## Use your coding tools
-
-### Local models
-
-Start `manthan serve` and use the client setup it prints in the terminal.
+Point your tools at the local server. `manthan serve` prints the exact settings.
 
 | Client | Setup |
 | --- | --- |
-| Claude Code | [Anthropic Messages setup](docs/guides/clients/claude-code.md) |
-| OpenCode | [OpenAI-compatible provider setup](docs/guides/clients/opencode.md) |
-| Your own program | [API reference](docs/reference/api-compatibility.md) |
+| Claude Code | [Claude Code guide](docs/guides/clients/claude-code.md) (Anthropic Messages API) |
+| OpenCode | [OpenCode guide](docs/guides/clients/opencode.md) (OpenAI-compatible API) |
+| Your own application | [API reference](docs/reference/api-compatibility.md) |
 
-Qwen3.5 4B and 9B have recorded two-turn Claude Code and OpenCode runs on release-candidate builds
-before 0.1.2; other models have partial records. Model quality, tool use and context capacity vary.
-The client pages list exactly what was run, and the [hardware and model guide](docs/guides/hardware-and-models.md)
-shows the evidence level of each model.
+Step by step: [quick start](docs/quickstart.md).
 
-### Manthan workspaces
+## Local inference
 
-If you use a Manthan workspace, `manthan launch` starts Claude Code or OpenCode on your
-workspace's models:
+Everything in the quick start runs on your Mac, with no Manthan account.
+
+- **Models that fit.** Memory-aware recommendations, pinned downloads and SHA-256 checks for every
+  catalog model. See the [hardware and model guide](docs/guides/hardware-and-models.md).
+- **Familiar APIs.** OpenAI Chat Completions and Anthropic Messages, with streaming and tool calls.
+- **A real runtime.** A pinned llama.cpp engine with Metal is built into the binary and keeps the
+  prompt cache warm between requests. An experimental MLX backend is available for Qwen3.5 9B.
+- **Offline.** A downloaded model serves with no network at all: `manthan serve qwen3.5-4b --offline`.
+
+Local inference never sends prompts to Manthan. The only network use is model downloads from
+Hugging Face, the optional MLX runtime download, and update checks when you run `manthan update`.
+Every destination is listed in the [architecture](docs/concepts/architecture.md#network-destinations).
+
+Qwen3.5 4B and 9B have recorded Claude Code and OpenCode runs on release-candidate builds before
+0.1.2. Results vary by model; the client guides list exactly what was run.
+
+## Manthan Cloud (optional)
+
+Separately from local inference, you can connect your Mac to a Manthan workspace and use its hosted
+models from your coding tools:
 
 ```sh
 manthan connect
 manthan launch claude      # or: manthan launch opencode
 ```
 
-In this release the launcher uses Manthan Cloud, not the local server. Hosted models can be
-charged per use; a pay-as-you-go model is never picked without your explicit choice. See the
-[launcher guide](docs/guides/launch.md) and [connected mode](docs/guides/connected-mode.md). The
-local API and the manual client setup work without a workspace.
+`manthan launch` uses Manthan Cloud, not the local server. Hosted models can be charged per use, and a
+pay-as-you-go model is used only when you choose it. See the [launcher guide](docs/guides/launch.md)
+and [connected mode](docs/guides/connected-mode.md).
 
-## Local by choice
-
-After a model is downloaded you can serve it with no network access:
-
-```sh
-manthan serve qwen3.5-4b --offline
-```
-
-Network use, completely:
-
-- model downloads come from Hugging Face (`manthan pull`, or the first `manthan serve` of a model);
-- `manthan update` checks this repository's GitHub releases, only when you run it;
-- the optional MLX backend downloads its own Python runtime and wheels the first time (GitHub and
-  the Python package host), then the model files from Hugging Face;
-- connected mode and `manthan launch` talk to Manthan Cloud; on a connected Mac, `manthan update`
-  can fetch the same signed release files from the workspace mirror when GitHub cannot be reached.
-
-Nothing else is contacted, and nothing is reported anywhere. The full table is in
-[architecture](docs/concepts/architecture.md#network-destinations).
-
-## Manage your runtime
+## Commands
 
 | Command | Purpose |
 | --- | --- |
-| `manthan models` | Models that fit this Mac, with licences |
-| `manthan pull qwen3.5-4b` | Download a model |
-| `manthan ps` | Show the running local server |
-| `manthan doctor` | Support report (JSON) |
-| `manthan backend` | Backend status per model (llama.cpp, MLX) |
-| `manthan update --check` | Check for a newer release |
-| `manthan update` | Install a verified newer release |
-| `manthan update --rollback` | Restore the previous binary |
+| `manthan models` | Models that fit this Mac |
+| `manthan serve <model>` | Start the local API |
+| `manthan pull <model>` | Download a model |
+| `manthan ps` | Show the running server |
+| `manthan doctor` | Support report |
+| `manthan update` | Install a verified newer release (`--check` to look, `--rollback` to undo) |
 
 Every command and flag: [CLI reference](docs/reference/cli.md).
 
-## Under the hood
+## Security
+
+Releases are signed with minisign and carry build provenance; `manthan update` installs only a release
+it has verified and can roll back to the previous binary. The release keys, manual verification and
+how to report a vulnerability are in the [security policy](.github/SECURITY.md).
+
+## Learn more
 
 - [Architecture and code map](docs/concepts/architecture.md)
 - [Inference backends](docs/concepts/backends.md)
 - [Build from source](docs/build.md)
-- [Benchmark methodology](docs/benchmarks/METHODOLOGY.md)
-
-Performance comparisons are published only with reproducible workloads, hardware, model builds and
-raw results under that methodology. None are published yet.
+- [Benchmark methodology](docs/benchmarks/METHODOLOGY.md): performance comparisons are published only
+  with reproducible workloads and raw results. None are published yet.
 
 ## Contribute
 
 Have a model request, a compatibility problem or an improvement?
-[Open an issue](https://github.com/Manthan-Labs-AI/manthan-run/issues). Read
-[CONTRIBUTING.md](CONTRIBUTING.md) before you send a pull request (DCO sign-off, tests, scanners).
-Report vulnerabilities privately, as described in the [security policy](.github/SECURITY.md).
+[Open an issue](https://github.com/Manthan-Labs-AI/manthan-run/issues), start a
+[discussion](https://github.com/Manthan-Labs-AI/manthan-run/discussions), or read
+[CONTRIBUTING.md](CONTRIBUTING.md) before you send a pull request.
 
 ## Licence
 
