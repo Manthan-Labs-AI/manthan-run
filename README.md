@@ -33,8 +33,10 @@ macOS 14 or later on Apple Silicon. Your Mac's memory decides which models fit.
 
 ### 1. Install
 
-The installer uses `minisign` to check the release signature. The first command installs it with
-Homebrew; skip it if minisign is already installed, or install minisign another way.
+This repository's installer uses `minisign` to check the release signature. The first command
+installs it with Homebrew; skip it if minisign is already installed, or install minisign another way.
+Homebrew is needed only for this. The installer from your Manthan console (Run on your Mac) needs
+nothing extra.
 
 ```sh
 brew install minisign
