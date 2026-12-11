@@ -6,8 +6,8 @@
   },
   "version": "0.1.3",
   "fileCount": 427,
-  "bytes": 4814302,
-  "treeSha256": "0490a5b1b75a28881094033b2de5c765f26f67ad7dbc3ab71d5220e1ef86da7f",
+  "bytes": 4814592,
+  "treeSha256": "68dfdef6bdc76bd9702b43c66f9c2355754abb1675af539671872269425eb73f",
   "files": [
     {
       "path": ".github/CODE_OF_CONDUCT.md",
@@ -377,9 +377,9 @@
     },
     {
       "path": "README.md",
-      "bytes": 6781,
+      "bytes": 7071,
       "mode": "644",
-      "sha256": "f1dd1e3cd68e0bf7ed2eb9af5e87c122ef7b55926bf77b42ffab4e8e502fb15a"
+      "sha256": "d4667746533de4cb4fa3874228eda11166d40c4254369cca30254648ec8d8d1e"
     },
     {
       "path": "THIRD_PARTY_NOTICES.md",

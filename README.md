@@ -22,7 +22,7 @@ local inference and familiar APIs.
 
 - **No account.** Local inference needs no sign-up, no key and no cloud subscription.
 - **Open source.** Apache-2.0, built in the open, with signed releases you can verify.
-- **No telemetry.** Nothing is reported, and local inference keeps your prompts on your Mac.
+- **No telemetry in local inference.** Local inference reports nothing and keeps your prompts on your Mac.
 
 [Download](https://github.com/Manthan-Labs-AI/manthan-run/releases/latest) ·
 [Documentation](docs/README.md) · [Website](https://manthanlabs.io)
@@ -32,6 +32,9 @@ local inference and familiar APIs.
 macOS 14 or later on Apple Silicon. Your Mac's memory decides which models fit.
 
 ### 1. Install
+
+The installer uses `minisign` to check the release signature. The first command installs it with
+Homebrew; skip it if minisign is already installed, or install minisign another way.
 
 ```sh
 brew install minisign
@@ -50,7 +53,8 @@ manthan serve qwen3.5-4b
 ```
 
 `manthan models` lists the models that fit your Mac. `serve` downloads the pinned model once, asks
-you to accept its licence and starts an API on `http://127.0.0.1:11500`:
+you to accept its licence and starts an API on `http://127.0.0.1:11500`. The server keeps running in
+that terminal, so send the first request from a second terminal:
 
 ```sh
 curl http://127.0.0.1:11500/v1/chat/completions \
