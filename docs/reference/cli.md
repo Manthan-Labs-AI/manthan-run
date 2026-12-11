@@ -3,7 +3,7 @@
 This page lists every command and flag the `manthan` binary of this repository accepts, as parsed
 by `parseCli` in `scripts/manthan-node.ts` (and `parseLaunchArgs` in `scripts/manthan-launch.ts`
 for `manthan launch`). `manthan help` prints the short form. It was written by hand from the
-0.1.2 source.
+0.1.3 source.
 
 ```
 manthan <command> [model] [flags]

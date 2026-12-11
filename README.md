@@ -33,8 +33,8 @@ through Homebrew):
 
 ```sh
 brew install minisign
-curl -fsSL https://github.com/Manthan-Labs-AI/manthan-run/raw/v0.1.2/install.sh -o manthan-install.sh
-sh manthan-install.sh --version 0.1.2
+curl -fsSL https://github.com/Manthan-Labs-AI/manthan-run/raw/v0.1.3/install.sh -o manthan-install.sh
+sh manthan-install.sh --version 0.1.3
 ```
 
 Read the script first if you prefer. It verifies the signed release manifest, then the size and
