@@ -4,10 +4,10 @@
     "name": "manthan-runtime-export",
     "version": "1.0.0"
   },
-  "version": "0.1.0",
+  "version": "0.1.1",
   "fileCount": 424,
-  "bytes": 4792482,
-  "treeSha256": "a5fd161ab93ad94cdd3ec25fccf7860c47ca5e5cdc2c931a24d2bcf2a1dfc458",
+  "bytes": 4805300,
+  "treeSha256": "5cd549e14ba4be081bd02f49443e69bb55a64a3b4a6794ee3a8faa8e353397b0",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/bug_report.yml",
@@ -1465,7 +1465,7 @@
       "path": "package.json",
       "bytes": 914,
       "mode": "644",
-      "sha256": "820eda42598c616a59a579285f92bec82a06c99e22849bafedb9ba3634d819cd"
+      "sha256": "86dfad9fe1eba47436ca6927a27e3e909cb2e7063177d53a07244bd446023195"
     },
     {
       "path": "patches/llama.cpp/b11146-required-tool-grammar.patch",
@@ -1495,7 +1495,7 @@
       "path": "sbom.cdx.json",
       "bytes": 4592,
       "mode": "644",
-      "sha256": "f47a660d29983317e7adcf2d4cd1bd7be6b9506ee805253baec5aca208b419ce"
+      "sha256": "c1c77b76089b1c6f6bc3121393f3c7a7ef782fef1e6d1a5260868306769245ab"
     },
     {
       "path": "scripts/build-llama-runtime.ts",
@@ -1601,15 +1601,15 @@
     },
     {
       "path": "scripts/manthan-launch.test.ts",
-      "bytes": 20772,
+      "bytes": 25372,
       "mode": "644",
-      "sha256": "4994c23880ddfed615d04d62434e61fe6144bddbd6d26091765ed64d6304e175"
+      "sha256": "13360ecaef87f04dbea3e6619fc5d3557d9be6533e7e8588324885204a0e87ec"
     },
     {
       "path": "scripts/manthan-launch.ts",
-      "bytes": 29286,
+      "bytes": 36186,
       "mode": "644",
-      "sha256": "05ffa485b0cd1ae639e6ae9f4b73153f5d192fc0443d9df966fca23f30d6badb"
+      "sha256": "e92aadf6102a337a3c08a989982c9dde7e61e3634bfd9add316f7b33f677cefb"
     },
     {
       "path": "scripts/manthan-local-models.ts",
@@ -1679,9 +1679,9 @@
     },
     {
       "path": "scripts/manthan-node.ts",
-      "bytes": 134208,
+      "bytes": 135526,
       "mode": "644",
-      "sha256": "f205c0fbd4b3203d8edb462811ba337620ad1b83cf5e0ed874177ffa9d8f6736"
+      "sha256": "1a09282205fb49501392a347b16faccbac37d18e172dbb015e4b4af0d8514f77"
     },
     {
       "path": "scripts/manthan-notices-bundle.ts",

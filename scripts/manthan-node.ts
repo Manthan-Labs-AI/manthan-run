@@ -126,7 +126,9 @@ import {
 import type { MacCatalogEntry, MacGgufBuild } from "../shared/mac-catalog-types";
 import { productText } from "../shared/product-text";
 import { cmdMigrate } from "./manthan-migrate";
-import { launch, LaunchError, parseLaunchArgs, type LaunchArgs, type LaunchIO } from "./manthan-launch";
+import { findLocalServer, launch, LaunchError, parseLaunchArgs, type LaunchArgs, type LaunchIO, type LocalDeps } from "./manthan-launch";
+import { localBaseUrl, readLocalServerState } from "../apps/agent/src/local-server";
+import { localApiKeyPath, localServerStatePath } from "../apps/agent/src/run-mode";
 import { describeStateDir } from "../shared/state-dir";
 import {
   BACKEND_CHOICE_ERROR,
@@ -1034,7 +1036,8 @@ Commands:
   manthan launch [claude|opencode] [--model <id>]
                           Start Claude Code or OpenCode in this folder on your Manthan models, with the
                           key \`manthan connect\` saved (set only for that run; no config file is written).
-                          --yes accepts a pay-as-you-go model; opencode --config prints the config
+                          --yes accepts a pay-as-you-go model; opencode --config prints the config;
+                          --local uses the model \`manthan serve\` is running on this Mac instead
   manthan disconnect      Remove the saved key from this Mac; models and settings stay
   manthan mode local|connected
                           Switch the saved mode without reconnecting
@@ -3193,24 +3196,15 @@ async function cmdLaunch(flags: ParsedCli): Promise<void> {
     return fail(err);
   }
   const interactive = interactiveTerminal(process.env, false);
-  let cfg = configState() === "valid" ? loadConfig() : null;
-  if (!cfg) {
-    if (!interactive) {
-      return fail(new LaunchError("No Manthan connection is saved on this computer. Run `manthan connect --code <install code>` first, then `manthan launch` again."));
+  const localDeps: LocalDeps = { statePath: localServerStatePath(), keyPath: localApiKeyPath(), readState: readLocalServerState, baseUrl: localBaseUrl };
+  const localRunning = (): boolean => {
+    try {
+      findLocalServer(localDeps);
+      return true;
+    } catch {
+      return false;
     }
-    // Connecting for the launcher must not change how `manthan run` behaves: a saved local choice stays.
-    const priorMode = savedModeOf(CONFIG_PATH);
-    await connectAccount({ ...flags, yes: false }, {});
-    if (priorMode === "local") saveModeChoice("local");
-    cfg = loadConfig();
-    if (!cfg) return fail(new LaunchError("The connection was not saved. Run `manthan connect` and try again."));
-  }
-  let apiBase: string;
-  try {
-    apiBase = trustedApiOrigin(cfg.apiHost);
-  } catch (err) {
-    return fail(err);
-  }
+  };
   const io: LaunchIO = {
     interactive,
     log: (line) => console.log(line),
@@ -3234,6 +3228,38 @@ async function cmdLaunch(flags: ParsedCli): Promise<void> {
       }
     },
   };
+  // Local mode with no saved account key: launch against the model served on this Mac. With a saved key,
+  // Manthan Cloud stays the default (--local chooses the Mac).
+  if (!args.local && configState() !== "valid" && savedModeOf(CONFIG_PATH) === "local") {
+    args = { ...args, local: true };
+    console.log("[manthan] Local mode: using the model served on this Mac (`manthan connect` adds Manthan Cloud).");
+  }
+  if (args.local) {
+    try {
+      process.exit(await launch(args, { apiBase: "", apiKey: "", local: localDeps }, io));
+    } catch (err) {
+      return fail(err);
+    }
+  }
+  if (localRunning()) console.log("[manthan] A local model is also running on this Mac: add --local to use it instead.");
+  let cfg = configState() === "valid" ? loadConfig() : null;
+  if (!cfg) {
+    if (!interactive) {
+      return fail(new LaunchError("No Manthan connection is saved on this computer. Run `manthan connect --code <install code>` first, then `manthan launch` again."));
+    }
+    // Connecting for the launcher must not change how `manthan run` behaves: a saved local choice stays.
+    const priorMode = savedModeOf(CONFIG_PATH);
+    await connectAccount({ ...flags, yes: false }, {});
+    if (priorMode === "local") saveModeChoice("local");
+    cfg = loadConfig();
+    if (!cfg) return fail(new LaunchError("The connection was not saved. Run `manthan connect` and try again."));
+  }
+  let apiBase: string;
+  try {
+    apiBase = trustedApiOrigin(cfg.apiHost);
+  } catch (err) {
+    return fail(err);
+  }
   try {
     const code = await launch(args, { apiBase, apiKey: cfg.apiKey, enterpriseId: cfg.enterpriseId || undefined }, io);
     process.exit(code);
