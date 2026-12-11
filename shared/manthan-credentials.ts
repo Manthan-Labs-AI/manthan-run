@@ -1,9 +1,9 @@
 /**
  * Where the Manthan Cloud API key lives (unified runtime, U3).
  *
- * macOS: the login Keychain, through `/usr/bin/security`. The secret is written on stdin (the tool
- * asks for it twice), never as a command-line argument, so it never appears in the process list or
- * in shell history. Elsewhere, or when the Keychain cannot be used, the key stays in the 0600
+ * macOS: the login Keychain, through `/usr/bin/security` in interactive command mode (`security -i`):
+ * the whole command, secret included, is written on stdin, never as a command-line argument, so the
+ * secret never appears in the process list or in shell history, and no password prompt appears. Elsewhere, or when the Keychain cannot be used, the key stays in the 0600
  * configuration file as before, and `manthan status` says so.
  *
  * One item per state folder: the account name carries a hash of the state folder, so two installs
@@ -15,6 +15,12 @@ import { existsSync } from "node:fs";
 
 export const KEYCHAIN_SERVICE = "Manthan Cloud API key";
 const SECURITY = "/usr/bin/security";
+/**
+ * What a key may contain to travel inside a quoted `security -i` command: issued keys are base64url, so this
+ * set excludes only what could break the quoting (quotes, backslashes, whitespace). Anything else stays in
+ * the 0600 file.
+ */
+const KEYCHAIN_SAFE_KEY = /^[A-Za-z0-9._~+/=:@-]+$/;
 
 export type SecurityRunner = (args: string[], stdin?: string) => { status: number | null; stdout: string };
 
@@ -55,10 +61,16 @@ export function keychainStore(stateDir: string, run: SecurityRunner = realRunner
     kind: "keychain",
     save(key) {
       const k = key.trim();
-      if (!k || /[\r\n]/.test(k)) return false;
-      // -U updates an existing item; -w last with no value makes the tool read the secret from stdin.
-      const r = run(["add-generic-password", "-s", KEYCHAIN_SERVICE, "-a", account, "-U", "-w"], `${k}\n${k}\n`);
-      return r.status === 0 && this.read() === k;
+      if (!KEYCHAIN_SAFE_KEY.test(k)) return false;
+      // Not `add-generic-password ... -w` with the secret on stdin: with no value after -w the tool reads the
+      // secret through readpassphrase, which uses the controlling terminal when there is one and ignores
+      // stdin, so a person at a terminal was asked for a password (11 Dec 2026). Interactive command mode
+      // reads the command itself from stdin: no prompt, and the key is still never an argument. -U updates.
+      const r = run(["-i"], `add-generic-password -U -s "${KEYCHAIN_SERVICE}" -a "${account}" -w "${k}"\n`);
+      if (r.status === 0 && this.read() === k) return true;
+      // Leave no item behind that does not hold this key (an earlier prompt may have stored typed text).
+      run(["delete-generic-password", "-s", KEYCHAIN_SERVICE, "-a", account]);
+      return false;
     },
     read() {
       const r = run(["find-generic-password", "-s", KEYCHAIN_SERVICE, "-a", account, "-w"]);

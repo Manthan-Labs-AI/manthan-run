@@ -11,6 +11,16 @@ those tags below.
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-11
+
+### Fixed
+
+- Saving the Manthan Cloud key to the macOS Keychain no longer asks for a password in the terminal
+  ("password data for new item") during `manthan connect`, an install-code install or a connected
+  `manthan run`. The key was never exposed: when the Keychain save failed it stayed in the 0600
+  settings file. Now it is saved to the Keychain without a prompt, and a failed save leaves no
+  Keychain item behind.
+
 ## [0.1.3] - 2026-12-11
 
 ### Fixed

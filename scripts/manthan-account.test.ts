@@ -33,19 +33,22 @@ function tmpConfig(): string {
   return join(d, "manthan.json");
 }
 
-/** A fake `security` tool: one in-memory keychain; records every call (args and stdin). */
-function fakeSecurity() {
+/**
+ * A fake `security` tool: one in-memory keychain; records every call (args and stdin). Saves arrive as
+ * `security -i` with one `add-generic-password` command on stdin (the real tool's interactive mode).
+ */
+function fakeSecurity(opts: { storeAs?: (key: string) => string } = {}) {
   const items = new Map<string, string>();
   const calls: { args: string[]; stdin?: string }[] = [];
   const run: SecurityRunner = (args, stdin) => {
     calls.push({ args, stdin });
-    const acct = args[args.indexOf("-a") + 1]!;
-    if (args[0] === "add-generic-password") {
-      const [a, b] = (stdin ?? "").split("\n");
-      if (!a || a !== b) return { status: 1, stdout: "" };
-      items.set(acct, a);
+    if (args[0] === "-i") {
+      const m = /^add-generic-password -U -s "([^"]+)" -a "([^"]+)" -w "([^"]+)"\n$/.exec(stdin ?? "");
+      if (!m || m[1] !== KEYCHAIN_SERVICE) return { status: 0, stdout: "" }; // interactive mode reports errors in its output, not its status
+      items.set(m[2]!, opts.storeAs ? opts.storeAs(m[3]!) : m[3]!);
       return { status: 0, stdout: "" };
     }
+    const acct = args[args.indexOf("-a") + 1]!;
     if (args[0] === "find-generic-password") return items.has(acct) ? { status: 0, stdout: `${items.get(acct)}\n` } : { status: 44, stdout: "" };
     if (args[0] === "delete-generic-password") return items.delete(acct) ? { status: 0, stdout: "" } : { status: 44, stdout: "" };
     return { status: 1, stdout: "" };
@@ -56,20 +59,38 @@ const KC = (run: SecurityRunner) => ({ env: { MANTHAN_TEST_KEYCHAIN: "1", NODE_E
 
 
 describe("credential store (Keychain through /usr/bin/security)", () => {
-  test("the key goes on stdin twice, never as an argument; read, update and remove work", () => {
+  test("the key travels only on stdin of `security -i` (no password prompt at a terminal); read, update and remove work", () => {
     const f = fakeSecurity();
     const kc = keychainStore("/x/manthan.json", f.run);
-    expect(kc.save("sk-secret-1")).toBe(true);
-    expect(kc.read()).toBe("sk-secret-1");
-    for (const c of f.calls) expect(c.args.join(" ")).not.toContain("sk-secret-1");
-    expect(f.calls[0]!.stdin).toBe("sk-secret-1\nsk-secret-1\n");
-    expect(f.calls[0]!.args).toEqual(["add-generic-password", "-s", KEYCHAIN_SERVICE, "-a", keychainAccount("/x/manthan.json"), "-U", "-w"]);
+    const key = "fake_test-key.0001";
+    expect(kc.save(key)).toBe(true);
+    expect(kc.read()).toBe(key);
+    for (const c of f.calls) expect(c.args.join(" ")).not.toContain(key);
+    expect(f.calls[0]!.args).toEqual(["-i"]);
+    expect(f.calls[0]!.stdin).toBe(`add-generic-password -U -s "${KEYCHAIN_SERVICE}" -a "${keychainAccount("/x/manthan.json")}" -w "${key}"\n`);
+    // Never the old form: `add-generic-password ... -w` reading the secret, which prompts on a terminal.
+    expect(f.calls.some((c) => c.args[0] === "add-generic-password")).toBe(false);
     expect(kc.save("sk-secret-2")).toBe(true);
     expect(kc.read()).toBe("sk-secret-2");
     expect(kc.remove()).toBe(true);
     expect(kc.read()).toBeNull();
     expect(kc.remove()).toBe(true); // 44: already gone
-    expect(kc.save("bad\nkey")).toBe(false);
+  });
+
+  test("a key that could break the command quoting never reaches the tool; it stays in the file", () => {
+    for (const bad of ["", "bad\nkey", 'quo"te', "back\\slash", "has space", "tab\tkey", "dollar$(x)"]) {
+      const f = fakeSecurity();
+      expect({ bad, saved: keychainStore("/x/manthan.json", f.run).save(bad) }).toEqual({ bad, saved: false });
+      expect(f.calls).toEqual([]);
+    }
+  });
+
+  test("a save that does not read back the key removes the item (no typed text left behind) and reports failure", () => {
+    const f = fakeSecurity({ storeAs: () => "typed-at-a-prompt" });
+    const kc = keychainStore("/x/manthan.json", f.run);
+    expect(kc.save("sk-secret-3")).toBe(false);
+    expect(f.items.size).toBe(0);
+    expect(f.calls.map((c) => c.args[0])).toEqual(["-i", "find-generic-password", "delete-generic-password"]);
   });
 
   test("one item per settings file; usable only on macOS, not in tests or with MANTHAN_NO_KEYCHAIN", () => {
