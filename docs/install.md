@@ -1,7 +1,7 @@
 # Install and update
 
 Manthan Run supports Apple Silicon Macs running macOS 14 or later. The current release is
-0.1.3; every release is listed on the
+0.1.4; every release is listed on the
 [releases page](https://github.com/Manthan-Labs-AI/manthan-run/releases). To build from source
 instead, see [build.md](build.md).
 
@@ -24,14 +24,14 @@ never uses sudo and refuses to run as root.
 
 ```sh
 brew install minisign      # once: the signature check needs it
-curl -fsSL https://github.com/Manthan-Labs-AI/manthan-run/raw/v0.1.3/install.sh -o manthan-install.sh
-sh manthan-install.sh --version 0.1.3      # this release
+curl -fsSL https://github.com/Manthan-Labs-AI/manthan-run/raw/v0.1.4/install.sh -o manthan-install.sh
+sh manthan-install.sh --version 0.1.4      # this release
 sh manthan-install.sh                                        # or: the latest release
 sh manthan-install.sh --prefix "$HOME/bin"                   # another folder you own
 sh manthan-install.sh --help                                 # usage
 ```
 
-You can also pipe it: `curl -fsSL <the URL above> | sh -s -- --version 0.1.3`.
+You can also pipe it: `curl -fsSL <the URL above> | sh -s -- --version 0.1.4`.
 Downloading it first lets you read it before it runs.
 
 It downloads `manthan-release-manifest.json`, its signature `manthan-release-manifest.json.minisig`
