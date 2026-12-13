@@ -39,7 +39,11 @@ export type ModelArtifact = {
   quant: string;
 };
 
-export type ModelLicense = { license: string | null; scope: LicenseScope; source: string };
+/**
+ * termsUrl: the developer's licence text, for a model released under its own licence and acceptable use
+ * policy that customers must follow (Hosted Inference Terms, "Model terms"). The console model page links it.
+ */
+export type ModelLicense = { license: string | null; scope: LicenseScope; source: string; termsUrl?: string };
 
 const gpu = (modelId: string, runtime: "vllm" | "sglang", repo: string, quant: string, revision: string | null = null): ModelArtifact => ({ modelId, runtime, repo, revision, quant });
 // MLX packs download `main` today; Mac catalog GGUF rows carry the pinned revision (shared/mac-catalog.ts) (`resolve/main/...`, `MAC_MLX_BY_ID` REV = "main").
@@ -230,7 +234,23 @@ const MODEL_LICENSES: Record<string, ModelLicense> = {
   "kimi-k3.1-pro": {
     license: "Kimi K3.1-Pro License",
     scope: "manthan_licensee",
+    termsUrl: "https://huggingface.co/moonshotai/Kimi-K3.1-Pro/blob/main/LICENSE",
     source: "huggingface.co/moonshotai/Kimi-K3.1-Pro card (revision 80aff651, license: other, license_name kimi-k3.1-pro) and LICENSE https://huggingface.co/moonshotai/Kimi-K3.1-Pro/blob/main/LICENSE (MIT-style grant incl. sell and deploy; Model as a Service needs a Moonshot AI agreement above USD 20M aggregate revenue in 12 months; name display above 100M MAU or USD 20M monthly revenue), read 2026-12-07",
+  },
+  // Amazon Ergo 1.0 (hosted id ergo-1.0): Amazon-FMR/Ergo
+  // (revision 6c3135eb, not gated): license other, license_name amazon-ergo-open-weight-license.
+  // The Amazon Ergo Open-Weights License is an MIT-style grant (use, run, deploy, copy, modify,
+  // distribute, sublicense, sell) with the licence text kept, plus: (3) a Model as a Service business
+  // whose aggregate gross revenue with affiliates exceeds USD 20 million in any 12 consecutive months
+  // needs a separate written agreement with Amazon before offering the model; and an acceptable-use
+  // exhibit (no use by individuals under 18, disclose risks to end users, human oversight for
+  // consequential decisions, EU AI Act prohibited and high-risk uses excluded), which Manthan's hosted
+  // terms must cover. Hosted only (never self-hosted here), so it has no MODEL_ARTIFACTS row.
+  "ergo-1.0": {
+    license: "Amazon Ergo Open-Weights License",
+    scope: "manthan_licensee",
+    termsUrl: "https://huggingface.co/Amazon-FMR/Ergo/blob/main/LICENSE.md",
+    source: "huggingface.co/Amazon-FMR/Ergo card (revision 6c3135eb42c8ef2ae46eb693e1a503f57432ff26, license: other, license_name amazon-ergo-open-weight-license, not gated) and LICENSE.md https://huggingface.co/Amazon-FMR/Ergo/blob/6c3135eb42c8ef2ae46eb693e1a503f57432ff26/LICENSE.md (MIT-style grant incl. sublicense, sell and deploy; Model as a Service needs a written Amazon agreement above USD 20M aggregate gross revenue in 12 months; acceptable-use exhibit incl. no users under 18 and end-user risk disclosure), read 2026-12-12",
   },
   "qwen2.5-3b": { license: "qwen-research", scope: "unsafe", source: `${RESEARCH} section 2 finding 6 (non-commercial)` },
   "iquest-coder-v1-14b-thinking": { license: null, scope: "unsafe", source: `${RESEARCH} section 2 finding 6 (GGUF repos declare no license)` },
