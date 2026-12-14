@@ -4,10 +4,10 @@
     "name": "manthan-runtime-export",
     "version": "1.0.0"
   },
-  "version": "0.1.6",
+  "version": "0.1.7",
   "fileCount": 427,
   "bytes": 4826553,
-  "treeSha256": "5193437e155c7748596b59be2198b69eedb32945b3cd73fc817f4d7c55e66147",
+  "treeSha256": "5f00db5f106d27de6db02acf87cc5e77b68085f5d9a08790e7f9e38c086b4df8",
   "files": [
     {
       "path": ".github/CODE_OF_CONDUCT.md",
@@ -109,7 +109,7 @@
       "path": "CHANGELOG.md",
       "bytes": 8847,
       "mode": "644",
-      "sha256": "7b03cf42c3a4a462857da498f549b9a5b2368561862fce8cf229c92634cdb568"
+      "sha256": "b0274b4599fbb4d9e1c97b898e4052f0c160fd3e9be4ba27816008666f79cd8b"
     },
     {
       "path": "CONTRIBUTING.md",
@@ -1519,7 +1519,7 @@
       "path": "package.json",
       "bytes": 914,
       "mode": "644",
-      "sha256": "4a3264a91790ebe3cc9e06d3cff65778d71aa98ff1e66299fc05d7c69f761264"
+      "sha256": "51145972c45600c9d9e07bab107c591b29e1389525d776d64a94091a01932c52"
     },
     {
       "path": "patches/llama.cpp/b11146-required-tool-grammar.patch",
@@ -1543,7 +1543,7 @@
       "path": "sbom.cdx.json",
       "bytes": 4592,
       "mode": "644",
-      "sha256": "daba32c38e5b44ba4a060e5f54437b7dc4ac17e5c7ab9ee4aac48a33be6234a2"
+      "sha256": "0ce3549e6079a042265a00ce9b21bf3edda73fcb9fda3899b74aa63b89425bea"
     },
     {
       "path": "scripts/build-llama-runtime.ts",
