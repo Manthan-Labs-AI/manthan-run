@@ -19,7 +19,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFile
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
 import { createServer } from "node:net";
-import { pinManthanDebugDir } from "../apps/agent/src/debug-dump";
+import { manthanDebugSharedNote, pinManthanDebugDir } from "../apps/agent/src/debug-dump";
 import { DEFAULT_API_HOST, legacyApiHostReplacement } from "../apps/agent/src/connect/defaults";
 import { apiHostAliases, loadConnectedCli, modelCuration } from "../apps/agent/src/extension-ports";
 import { createInterface } from "node:readline/promises";
@@ -2472,6 +2472,8 @@ async function serveLocalMlx(
   });
   const debugDir = pinManthanDebugDir(process.env, process.cwd());
   if (debugDir) console.log(`[manthan] debug folder ${debugDir}`);
+  const debugSharedNote = debugDir ? manthanDebugSharedNote(process.env) : null;
+  if (debugSharedNote) console.log(debugSharedNote);
   console.log(localRunLine(entry.id, "MLX"));
   await startAgent();
 }
@@ -2742,6 +2744,8 @@ async function cmdRunLocal(flags: ParsedCli): Promise<void> {
   applyLocalSlotCacheEnv(pulled.build, modelsDir);
   const debugDir = pinManthanDebugDir(process.env, process.cwd());
   if (debugDir) console.log(`[manthan] debug folder ${debugDir}`);
+  const debugSharedNote = debugDir ? manthanDebugSharedNote(process.env) : null;
+  if (debugSharedNote) console.log(debugSharedNote);
   console.log(localRunLine(pulled.entry.id, pulled.build.quant));
   await startAgent();
 }
@@ -3067,6 +3071,8 @@ async function cmdRunConnected(flags: ParsedCli): Promise<void> {
   const researchLlama = applyResearchMode(flags, picked.runtime);
   const debugDir = pinManthanDebugDir(process.env, process.cwd());
   if (debugDir) console.log(`[manthan] debug folder ${debugDir}`);
+  const debugSharedNote = debugDir ? manthanDebugSharedNote(process.env) : null;
+  if (debugSharedNote) console.log(debugSharedNote);
   console.log(
     `[manthan] model=${model}  runtime=${picked.runtime}  ctx=${spawn.ctx.toLocaleString()}  max_output=${spawn.maxOutput.toLocaleString()}  sharing=${flags.noShare ? "private" : "enterprise"}` +
       (flags.research ? `  research=1` : "") +

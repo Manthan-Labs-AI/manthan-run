@@ -40,6 +40,8 @@ export type AgentJob = {
    */
   session_source?: "header" | "body" | "derived" | "missing";
   assigned_at?: number;
+  /** Audit P2: false = a colleague's request on this owner's shared machine; --debug records metadata only. */
+  requester_is_machine_owner?: boolean;
   preferred_slot_id?: number;
   restore_base_prefix?: boolean;
   session_affinity_hit?: boolean;

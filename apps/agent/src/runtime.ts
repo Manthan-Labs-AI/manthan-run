@@ -135,6 +135,8 @@ import {
 import { engineOwnsGroup, killEngineNow, trackEngine } from "./engine-process";
 import {
   keepLlamaEnabled,
+  listLlamaServerProcs,
+  parseLlamaArgs,
   tryAttachFullRuntime,
   tryAttachHelperGgml,
   tryAttachLeaderRuntime,
@@ -1729,7 +1731,39 @@ export function chatTemplateFingerprintKey(modelPathOrId: string): string {
   return "jinja-embedded";
 }
 
+/**
+ * KV cache types actually passed to the running llama-server (set at spawn from the Metal plan). The prompt-cache
+ * fingerprint must use these: the planner can choose a type other than the env/default one (f16 for Gemma 4 26B,
+ * a q4_0 step-down elsewhere), and a cache file saved under one KV type must never be restored into another.
+ */
+let spawnedKvTypes: { cacheTypeK: string; cacheTypeV: string } | null = null;
+
+/**
+ * Records the KV types from the argv of the llama-server this agent serves with (`--cache-type-k/v`; absent flags are
+ * recorded as "", llama-server's own default). Called for every spawn attempt and when an existing server is adopted
+ * (MANTHAN_KEEP_LLAMA), so the last call always describes the server in use. Exported for tests.
+ */
+export function recordSpawnedKvTypes(argv: readonly string[]): void {
+  const k = argv.includes("--cache-type-k") ? argv[argv.indexOf("--cache-type-k") + 1] || "" : "";
+  const v = argv.includes("--cache-type-v") ? argv[argv.indexOf("--cache-type-v") + 1] || "" : "";
+  spawnedKvTypes = { cacheTypeK: k, cacheTypeV: v };
+}
+
+/** Records the KV types of an adopted llama-server (found by its --port) from its process arguments. */
+function recordAttachedKvTypes(port: number | undefined): void {
+  const row = port ? listLlamaServerProcs().find((p) => parseLlamaArgs(p.args).port === port) : undefined;
+  // Unknown process arguments: forget the old record rather than keep a stale one.
+  if (row) recordSpawnedKvTypes(row.args.split(/\s+/));
+  else resetSpawnedKvTypes();
+}
+
+/** Clears the record (tests; also used when an adopted server's arguments cannot be read). */
+export function resetSpawnedKvTypes(): void {
+  spawnedKvTypes = null;
+}
+
 export function llamaKvTypeFingerprint(): { cacheTypeK: string; cacheTypeV: string } {
+  if (spawnedKvTypes) return { ...spawnedKvTypes };
   const a = llamaPerfExtraArgs();
   return {
     cacheTypeK: a.includes("--cache-type-k")
@@ -6319,6 +6353,7 @@ export async function ensureLeaderRuntime(
       console.log(
         `leader ready with ${attached.modelId} at ${attached.llamaUrl} (rpc=${rpcPeers}) [kept]`,
       );
+      recordAttachedKvTypes(attached.port);
       return attached;
     }
   }
@@ -6374,7 +6409,11 @@ export async function ensureLeaderRuntime(
         // Layer split across local + RPC devices (required for sensible shards).
         "-sm",
         "layer",
-        ...llamaPerfExtraArgs({ rpc: true }),
+        ...(() => {
+          const kvArgs = llamaPerfExtraArgs({ rpc: true });
+          recordSpawnedKvTypes(kvArgs);
+          return kvArgs;
+        })(),
         ...llamaSwaArgs(modelId),
         ...llamaChatExtraArgs(modelPath),
         ...llamaSlotCacheArgs(),
@@ -6607,6 +6646,7 @@ export async function ensureLlamaCppFullRuntime(
       } else {
         console.log(keptLine);
       }
+      recordAttachedKvTypes(attached.port);
       setUxStage("engine", "done", "already running");
       setUxStage("connect", "active", "reaching API");
       return { ...attached, runtimeKind: attached.runtimeKind || "llamacpp" };
@@ -6642,10 +6682,14 @@ export async function ensureLlamaCppFullRuntime(
       })(),
       "--parallel",
       String(parallelSlots),
-      ...llamaPerfExtraArgs({
-        cacheTypeK: metalPlan?.cacheTypeK,
-        cacheTypeV: metalPlan?.cacheTypeV,
-      }),
+      ...(() => {
+        const kvArgs = llamaPerfExtraArgs({
+          cacheTypeK: metalPlan?.cacheTypeK,
+          cacheTypeV: metalPlan?.cacheTypeV,
+        });
+        recordSpawnedKvTypes(kvArgs);
+        return kvArgs;
+      })(),
       ...llamaSwaArgs(modelId),
       ...llamaChatExtraArgs(modelPath),
       ...llamaSlotCacheArgs(),

@@ -54,6 +54,14 @@ export type ModelNativeLimits = {
 
 /** FA-on Mac recipes that may step down Q8 → Q4. */
 const KV_Q8_Q4: KvCacheTypeId[] = ["q8_0", "q4_0"];
+/**
+ * Gemma 4 26B-A4B only: f16 KV first, falling back to q8_0 then q4_0 when the Metal budget needs it. Measured on an
+ * M1 Pro 32 GB (Gemma 4 26B-A4B QAT Q4_0, llama-bench, 12-14 Dec 2026, research/overnight-2026-12-12): decode with
+ * f16 vs q8_0 KV is 47.4 vs 38.4 tok/s at depth 0 (+23%), 41.9 vs 27.5 at 4K (+52%), 36.0 vs 20.5 at 16K (+76%);
+ * prefill unchanged; v0.1.3 shipping settings with f16 KV: 45.3 vs 34.7 tok/s on 7 coding workloads. Gemma's
+ * sliding-window KV is small, so f16 costs about 0.5 GB more at 64K.
+ */
+const KV_F16_Q8_Q4: KvCacheTypeId[] = ["f16", "q8_0", "q4_0"];
 
 const LIMITS: Record<string, ModelNativeLimits> = {
   "qwen3.5-4b": {
@@ -528,7 +536,7 @@ const LIMITS: Record<string, ModelNativeLimits> = {
     slidingWindow: 1024,
     swaFull: false,
     kvPer8kGb: 0.055,
-    kvCacheTypes: KV_Q8_Q4,
+    kvCacheTypes: KV_F16_Q8_Q4,
   },
   "gemma-4-26b": {
     nativeContext: 262_144,
@@ -538,7 +546,7 @@ const LIMITS: Record<string, ModelNativeLimits> = {
     slidingWindow: 1024,
     swaFull: false,
     kvPer8kGb: 0.055,
-    kvCacheTypes: KV_Q8_Q4,
+    kvCacheTypes: KV_F16_Q8_Q4,
   },
   "gemma4-26b-a4b": {
     nativeContext: 262_144,
@@ -548,7 +556,7 @@ const LIMITS: Record<string, ModelNativeLimits> = {
     slidingWindow: 1024,
     swaFull: false,
     kvPer8kGb: 0.055,
-    kvCacheTypes: KV_Q8_Q4,
+    kvCacheTypes: KV_F16_Q8_Q4,
   },
   "gemma-4": {
     nativeContext: 262_144,
@@ -558,7 +566,7 @@ const LIMITS: Record<string, ModelNativeLimits> = {
     slidingWindow: 1024,
     swaFull: false,
     kvPer8kGb: 0.055,
-    kvCacheTypes: KV_Q8_Q4,
+    kvCacheTypes: KV_F16_Q8_Q4,
   },
   "qwen1.5b": {
     nativeContext: 32_768,

@@ -175,6 +175,9 @@ import {
 } from "../../../shared/base-prefix";
 import {
   bindManthanDebugJob,
+  manthanDebugRequested,
+  releaseManthanDebugJob,
+  restrictManthanDebugJob,
   captureSlotCacheInventory,
   ensureManthanDebugDir,
   manthanDebugEnabled,
@@ -390,6 +393,8 @@ type ServerMessage =
         session_id?: string;
         helperMachineId?: string;
         assigned_at?: number;
+        /** Audit P2: false = a colleague's request on this shared machine. */
+        requester_is_machine_owner?: boolean;
         preferred_slot_id?: number;
         /** Restore shared Cline base-prefix KV (new session / affinity miss). */
         restore_base_prefix?: boolean;
@@ -5047,6 +5052,8 @@ async function handleJob(job: {
   /** Local mode: where session_id came from (local-wire); a header-less session is never aux. */
   session_source?: "header" | "body" | "derived" | "missing";
   assigned_at?: number;
+  /** Audit P2: false = a colleague's request on this owner's shared machine; --debug records metadata only. */
+  requester_is_machine_owner?: boolean;
   preferred_slot_id?: number;
   restore_base_prefix?: boolean;
   session_affinity_hit?: boolean;
@@ -5313,6 +5320,10 @@ async function handleJob(job: {
     slotIds?: number[];
   } = {};
   const jobStartedAt = Date.now();
+  // Audit P2 (14 Dec 2026): a colleague's request on this owner's shared machine is never archived by --debug.
+  // While it runs every debug write pauses (manthanDebugEnabled() is false); only a metadata line is kept.
+  const debugRestricted = manthanDebugRequested() && job.requester_is_machine_owner === false;
+  if (debugRestricted) restrictManthanDebugJob(job.id);
   try {
     if (manthanDebugEnabled()) {
       bindManthanDebugJob(job.id);
@@ -6472,6 +6483,7 @@ async function handleJob(job: {
     }
   } finally {
     unbindManthanDebugJob(job.id);
+    if (debugRestricted) releaseManthanDebugJob(job.id);
     if (useSglangGpuLane) {
       await releaseSglangGpuLane(job.id, {
         llamaUrl,

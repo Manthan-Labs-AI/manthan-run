@@ -4,10 +4,10 @@
     "name": "manthan-runtime-export",
     "version": "1.0.0"
   },
-  "version": "0.1.5",
+  "version": "0.1.6",
   "fileCount": 427,
-  "bytes": 4819439,
-  "treeSha256": "a133c1403e6a2c1fe0bad598e34024c33fbc145e81923e42a23d729b51532a74",
+  "bytes": 4826553,
+  "treeSha256": "5193437e155c7748596b59be2198b69eedb32945b3cd73fc817f4d7c55e66147",
   "files": [
     {
       "path": ".github/CODE_OF_CONDUCT.md",
@@ -107,9 +107,9 @@
     },
     {
       "path": "CHANGELOG.md",
-      "bytes": 8743,
+      "bytes": 8847,
       "mode": "644",
-      "sha256": "b35af20b73121aa69e00bd95739b0c6ecc34570bcb972089ef069466589e03a5"
+      "sha256": "7b03cf42c3a4a462857da498f549b9a5b2368561862fce8cf229c92634cdb568"
     },
     {
       "path": "CONTRIBUTING.md",
@@ -485,9 +485,9 @@
     },
     {
       "path": "apps/agent/src/debug-dump.ts",
-      "bytes": 17376,
+      "bytes": 19695,
       "mode": "644",
-      "sha256": "5b0f539e0d9e0d26b99e3154b64a85f8bcb1a3b450a4a5e1ae1e1a560f6bf351"
+      "sha256": "8cd53e6a8d6bbb7309b4b3c60599fc5ee57984424c5a384790820f15b205e12a"
     },
     {
       "path": "apps/agent/src/dev-toolchain.ts",
@@ -605,9 +605,9 @@
     },
     {
       "path": "apps/agent/src/index.ts",
-      "bytes": 258065,
+      "bytes": 258848,
       "mode": "644",
-      "sha256": "87cb5ff99c39376ff4bbe6f956fd062d55e8d604365863758e3a35ffe3d7510c"
+      "sha256": "9084399588ef4448d33d10abf2a7aba061cc7318ab91d28443457378fbb8e498"
     },
     {
       "path": "apps/agent/src/inference-lane.test.ts",
@@ -1031,9 +1031,9 @@
     },
     {
       "path": "apps/agent/src/runtime.ts",
-      "bytes": 253629,
+      "bytes": 255747,
       "mode": "644",
-      "sha256": "9c85fd2f53fdb6cd55dbd3e7991a469d31951ca30089056fa58fe8f6d0f7d1e2"
+      "sha256": "d85a47214b7851d2609066c0929ce7aa5a7bac57d10788059c39bc0e7f7133d0"
     },
     {
       "path": "apps/agent/src/runtimes/engine-args.ts",
@@ -1519,7 +1519,7 @@
       "path": "package.json",
       "bytes": 914,
       "mode": "644",
-      "sha256": "d776a71eab2559628fa2ebeea7af3415387ebcb4da07ce89f661a6ef5fac7a95"
+      "sha256": "4a3264a91790ebe3cc9e06d3cff65778d71aa98ff1e66299fc05d7c69f761264"
     },
     {
       "path": "patches/llama.cpp/b11146-required-tool-grammar.patch",
@@ -1543,7 +1543,7 @@
       "path": "sbom.cdx.json",
       "bytes": 4592,
       "mode": "644",
-      "sha256": "729027dcbfc6a366029bdfa571ff54aec33d01aeac4612c054ee4bf0c63ccb92"
+      "sha256": "daba32c38e5b44ba4a060e5f54437b7dc4ac17e5c7ab9ee4aac48a33be6234a2"
     },
     {
       "path": "scripts/build-llama-runtime.ts",
@@ -1715,9 +1715,9 @@
     },
     {
       "path": "scripts/manthan-node.ts",
-      "bytes": 134259,
+      "bytes": 134685,
       "mode": "644",
-      "sha256": "6278b2676ead00b80afbcba85407549b91541ef3036efa5771b3820fbcc9581a"
+      "sha256": "db271bacab0ea45d4b9db104854ca405ffed6d0d2546b086c1ae5c1c73169b26"
     },
     {
       "path": "scripts/manthan-notices-bundle.ts",
@@ -1829,9 +1829,9 @@
     },
     {
       "path": "shared/agent-job.ts",
-      "bytes": 4013,
+      "bytes": 4165,
       "mode": "644",
-      "sha256": "09140c76c1b6e4c26752942f7a61fabf5153b291981175af6bfec1a088dc007e"
+      "sha256": "e61566b7087747f36553d88adba99712f2e2a5e0ec871a30c727dff715fe559e"
     },
     {
       "path": "shared/anthropic-messages-local.test.ts",
@@ -2057,9 +2057,9 @@
     },
     {
       "path": "shared/mac-model-fit.test.ts",
-      "bytes": 7946,
+      "bytes": 8241,
       "mode": "644",
-      "sha256": "e5d48c15c7fefd210c56ef0899840892cf95d265c47e25ea09d69362e7ae507d"
+      "sha256": "8ba25bf315f08671897cb4d18ee25a0e0afd754e1d4a94d1efb29c232da7ae2b"
     },
     {
       "path": "shared/mac-model-fit.ts",
@@ -2129,9 +2129,9 @@
     },
     {
       "path": "shared/metal-memory-plan.ts",
-      "bytes": 13606,
+      "bytes": 13909,
       "mode": "644",
-      "sha256": "0c91a080c7bffed563fb47e375b1f8d77c1befae77f9f95ba6f84510dc960108"
+      "sha256": "37b531b3b9c4f066263e337fb0263db3cc3f86447d5b52383dedddaaba91b59a"
     },
     {
       "path": "shared/metal-offload-verify.test.ts",
@@ -2213,9 +2213,9 @@
     },
     {
       "path": "shared/model-limits.ts",
-      "bytes": 42273,
+      "bytes": 42887,
       "mode": "644",
-      "sha256": "ba0d9645c6851647b37ce3eb1fbb93c6a7d3f777281bf0a4eac40e975e735d4b"
+      "sha256": "27951f9111b88bdb4a10a12b7b4a5ddf02bd55f8d0909af3482e2d97a2425ba7"
     },
     {
       "path": "shared/model-modalities.ts",

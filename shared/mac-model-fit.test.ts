@@ -76,7 +76,10 @@ describe("catalog builds without an explicit memory plan use the pinned file siz
   // Hash of localViewForModel + recommendSpawnLimits for every catalog id (entry and preset ids)
   // whose recipe row states its own weight, at ten memory sizes, recorded before the file-size
   // fallback existed (7 Dec 2026). Those ids must stay byte-identical.
-  const EXPLICIT_PLANS_SHA256 = "449d54b4e64d013b2cd630e93d5b3f7dfe85ca412cb97049a319a0aafd737394";
+// 14 Dec 2026: changed only by the Gemma 4 26B f16-first KV policy (gemma-4, gemma-4-26b, gemma-4-26b-a4b,
+// gemma4-26b-a4b at 32 GB and above: cacheTypeK/V and the rationale text; context and slots unchanged; every other
+// id identical, verified by a per-id diff against the previous tree).
+  const EXPLICIT_PLANS_SHA256 = "802f8bd8368c7f8a6bf6ee5e092b4859f9dbdc0af4b044c8917da6b493a8cdc2";
   const EXPLICIT_IDS = [
     "bonsai-2", "bonsai-2-27b", "cascade-2", "deepseek-coder-v2-lite",
     "deepseek-coder-v2-lite-instruct", "devstral-small-2", "devstral-small-2-24b",

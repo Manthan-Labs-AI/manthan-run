@@ -19,17 +19,67 @@ function mkdirSync(dir: string, _opts: { recursive: true }): void {
   fsMkdirSync(dir, { recursive: true, mode: 0o700 });
 }
 function writeFileSync(file: string, body: string): void {
+  if (restrictedDebugJobs.size > 0) return; // audit P2: a colleague's job is running
   fsWriteFileSync(file, body, { mode: 0o600 });
 }
 function appendFileSync(file: string, body: string): void {
+  if (restrictedDebugJobs.size > 0) return; // audit P2: a colleague's job is running
   fsAppendFileSync(file, body, { mode: 0o600 });
 }
 
-/** Off unless MANTHAN_DEBUG=1. Never on in the shared .env. */
-export function manthanDebugEnabled(
+/** The owner asked for --debug (MANTHAN_DEBUG=1). Never on in the shared .env. */
+export function manthanDebugRequested(
   env: NodeJS.ProcessEnv = process.env,
 ): boolean {
   return /^(1|true|yes|on)$/i.test((env.MANTHAN_DEBUG || "").trim());
+}
+
+/**
+ * Audit P2 (14 Dec 2026): jobs from a colleague on this owner's shared machine (the API sends
+ * requester_is_machine_owner: false). While any is running, nothing is archived: manthanDebugEnabled() is false and
+ * every write in this module is skipped, so a concurrent own job also pauses (the safe direction).
+ */
+const restrictedDebugJobs = new Set<string>();
+
+export function restrictManthanDebugJob(jobId: string, env: NodeJS.ProcessEnv = process.env, cwd: string = process.cwd()): void {
+  // The folder is resolved before the restriction starts (manthanDebugDir answers null while one is active).
+  const root = manthanDebugDir(env, cwd);
+  restrictedDebugJobs.add(safeJobId(jobId));
+  // Metadata only: the job id and the time, never its prompt, tools or output.
+  try {
+    if (!root) return;
+    fsMkdirSync(root, { recursive: true, mode: 0o700 });
+    fsAppendFileSync(
+      path.join(root, "not-recorded-jobs.log"),
+      `${new Date().toISOString()} ${safeJobId(jobId)} a colleague's request on this shared machine: not recorded\n`,
+      { mode: 0o600 },
+    );
+  } catch {
+    // best effort
+  }
+}
+
+export function releaseManthanDebugJob(jobId: string): void {
+  restrictedDebugJobs.delete(safeJobId(jobId));
+}
+
+/** Tests only. */
+export function resetManthanDebugRestrictionsForTests(): void {
+  restrictedDebugJobs.clear();
+}
+
+/** One line for the start banner when --debug runs on a machine shared with the workspace (audit P2). */
+export function manthanDebugSharedNote(env: NodeJS.ProcessEnv = process.env): string | null {
+  if (!manthanDebugRequested(env)) return null;
+  if (!/^(1|true|yes|on)$/i.test((env.MANTHAN_ENTERPRISE_SHARED || "").trim())) return null;
+  return "[manthan] this machine is shared with your workspace: --debug records only your own requests; colleagues' requests are listed by id in not-recorded-jobs.log, never saved";
+}
+
+/** Off unless MANTHAN_DEBUG=1, and paused while a colleague's job runs (audit P2). */
+export function manthanDebugEnabled(
+  env: NodeJS.ProcessEnv = process.env,
+): boolean {
+  return manthanDebugRequested(env) && restrictedDebugJobs.size === 0;
 }
 
 /**

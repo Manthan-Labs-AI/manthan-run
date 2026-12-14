@@ -21,8 +21,12 @@ export type KvCachePair = {
   label: string;
 };
 
-/** Quality order: try highest fidelity first. */
+/**
+ * Quality order: try highest fidelity first. f16 is offered only to recipes whose `kvCacheTypes` list it
+ * (metalKvCandidatesForModel filters by the recipe); every other model keeps q8_0 as its first rung.
+ */
 export const METAL_KV_CANDIDATES: readonly KvCachePair[] = [
+  { k: "f16", v: "f16", label: "f16" },
   { k: "q8_0", v: "q8_0", label: "q8_0" },
   { k: "q4_0", v: "q4_0", label: "q4_0" },
 ] as const;
@@ -117,7 +121,7 @@ export function metalKvCandidatesForModel(modelId: string): readonly KvCachePair
   );
   const out = METAL_KV_CANDIDATES.filter((c) => allowed.has(c.k) && allowed.has(c.v));
   // Always keep at least q8_0 so planning cannot return an empty ladder.
-  return out.length > 0 ? out : METAL_KV_CANDIDATES.slice(0, 1);
+  return out.length > 0 ? out : METAL_KV_CANDIDATES.filter((c) => c.k === "q8_0");
 }
 
 export function metalBudgetFits(opts: {
@@ -260,8 +264,9 @@ export function planMetalMemory(opts: {
       chosen = cand;
       budget = b;
       fullMetal = true;
+      // f16 is above q8_0, never a step down from it.
       steppedDownFromQ8 =
-        !envLocked && cand.label !== "q8_0" && i > 0;
+        !envLocked && cand.label !== "q8_0" && cand.label !== "f16" && i > 0;
       break;
     }
     // Keep the last (lowest) candidate's budget for the failure path.
