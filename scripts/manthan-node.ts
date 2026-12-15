@@ -35,10 +35,13 @@ import { DownloadInterrupted, installDownloadInterruptHandlers, interruptedMessa
 import {
   detectMacHardware,
   readMacFileCacheGb,
+  readMacCountedCacheGb,
+  buildFiles,
   installThisMacGpuBudgetProvider,
   readMeasuredDecode,
   scanDownloadedBuilds,
 } from "../apps/agent/src/mac-hardware";
+import { filesResidentBytes } from "../apps/agent/src/file-residency";
 import { setMetalGpuBudgetProvider } from "../shared/metal-memory-plan";
 import { customerVisibleMacCatalog, getMacCatalogEntry, MAC_CATALOG } from "../shared/mac-catalog";
 import { macPracticalCtxCap, wiredFraction } from "../shared/mac-memory-model";
@@ -106,6 +109,8 @@ import {
   localLoadAvailableGb,
   localRefusalIsOccupied,
   localRestartAvailableGb,
+  localResidentModelCreditGb,
+  localAvailableWithResidentGb,
   localStartFileCacheBaselineGb,
   localWiredCapGb,
   localDefaultWiredCapGb,
@@ -2576,6 +2581,18 @@ async function cmdRunLocal(flags: ParsedCli): Promise<void> {
   // The file cache beside each reading (none under the memory test seam): reading the model file
   // for the download or the sha256 re-verify must not make it fail its own check before the load.
   const readFileCache = () => (testMemoryReadings(process.env) ? null : readMacFileCacheGb());
+  // The model file's own cached pages the reading left out (an engine mapped them earlier, so they
+  // stay active): the load reuses them without allocating (shared/local-serve-memory.ts
+  // localResidentModelCreditGb). None under the memory test seam or before the file is on disk.
+  const readResidentCredit = (build: MacGgufBuild): number => {
+    if (testMemoryReadings(process.env) || process.platform !== "darwin") return 0;
+    const residentBytes = filesResidentBytes(buildFiles(build).map((f) => join(modelsDir, f)));
+    return localResidentModelCreditGb({
+      residentGb: residentBytes != null ? residentBytes / 1024 ** 3 : null,
+      countedCacheGb: readMacCountedCacheGb(),
+      weightsBytes: build.sizeBytes,
+    });
+  };
   // The backend (public build on a Mac; the account build's local serve is unchanged). llama.cpp
   // continues below exactly as before; MLX runs its own download, memory check and start.
   if (distributionForBuild() === "public" && process.platform === "darwin") {
@@ -2614,7 +2631,7 @@ async function cmdRunLocal(flags: ParsedCli): Promise<void> {
     () => {
       const facts = readMemoryFacts();
       const fileCacheGb = readFileCache();
-      const availableGb = localRestartAvailableGb({
+      const restartAvailableGb = localRestartAvailableGb({
         previous: previousStart,
         file: planned.build.file,
         now: Date.now(),
@@ -2622,16 +2639,22 @@ async function cmdRunLocal(flags: ParsedCli): Promise<void> {
         fileCacheGb,
         weightsBytes: planned.build.sizeBytes,
       });
-      return { facts: { ...facts, availableGb }, rawAvailableGb: facts.availableGb, fileCacheGb };
+      const availableGb = localAvailableWithResidentGb({
+        rawAvailableGb: facts.availableGb,
+        creditedAvailableGb: restartAvailableGb,
+        residentCreditGb: readResidentCredit(planned.build),
+      });
+      return { facts: { ...facts, availableGb }, rawAvailableGb: facts.availableGb, restartAvailableGb, fileCacheGb };
     },
     (r) => r.facts,
   );
   const downloadFacts = startReading.facts;
-  // A credited start keeps the previous start's file-cache baseline for the before-load check too.
+  // A credited start keeps the previous start's file-cache baseline for the before-load check too
+  // (the restart credit only: the resident-page credit is measured again before the load).
   const downloadFileCacheGb = localStartFileCacheBaselineGb({
     previous: previousStart,
     rawAvailableGb: startReading.rawAvailableGb,
-    creditedAvailableGb: downloadFacts.availableGb,
+    creditedAvailableGb: startReading.restartAvailableGb,
     fileCacheGb: startReading.fileCacheGb,
   });
   memoryPolicy(planned.entry, planned.build, downloadFacts, "before-download");
@@ -2681,12 +2704,17 @@ async function cmdRunLocal(flags: ParsedCli): Promise<void> {
       const nowFacts = readMemoryFacts();
       return {
         ...nowFacts,
-        availableGb: localLoadAvailableGb({
-          beforeAvailableGb: downloadFacts.availableGb,
-          afterAvailableGb: nowFacts.availableGb,
-          beforeFileCacheGb: downloadFileCacheGb,
-          afterFileCacheGb: readFileCache(),
-          weightsBytes: pulled.build.sizeBytes,
+        availableGb: localAvailableWithResidentGb({
+          rawAvailableGb: nowFacts.availableGb,
+          creditedAvailableGb: localLoadAvailableGb({
+            // The re-verify credit is bounded by the earlier reading without the resident-page credit.
+            beforeAvailableGb: startReading.restartAvailableGb,
+            afterAvailableGb: nowFacts.availableGb,
+            beforeFileCacheGb: downloadFileCacheGb,
+            afterFileCacheGb: readFileCache(),
+            weightsBytes: pulled.build.sizeBytes,
+          }),
+          residentCreditGb: readResidentCredit(pulled.build),
         }),
       };
     },
@@ -2699,7 +2727,8 @@ async function cmdRunLocal(flags: ParsedCli): Promise<void> {
     writeLastLocalStart({
       file: pulled.build.file,
       at: Date.now(),
-      availableGb: downloadFacts.availableGb ?? null,
+      // Without the resident-page credit: the next start measures its own.
+      availableGb: startReading.restartAvailableGb ?? null,
       fileCacheGb: downloadFileCacheGb,
     });
   }

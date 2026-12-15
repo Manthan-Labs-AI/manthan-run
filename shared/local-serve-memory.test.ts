@@ -21,6 +21,8 @@ import {
   localRefusalIsOccupied,
   localDefaultWiredCapGb,
   localRestartAvailableGb,
+  localResidentModelCreditGb,
+  localAvailableWithResidentGb,
   localStartFileCacheBaselineGb,
   LOCAL_RESTART_CREDIT_WINDOW_MS,
   planLocalServeMemory,
@@ -816,5 +818,97 @@ describe("start line discloses context precision and warns when coding clients w
     expect(contextPrecisionWords("q8_0")).toBe("8-bit");
     expect(contextPrecisionWords("f16")).toBe("16-bit");
     expect(CODING_CLIENT_MIN_CTX).toBe(32_768);
+  });
+});
+
+describe("the model file's own cached pages (15 Dec 2026, Gemma 4 26B-A4B refused on a 32 GB M1 Pro)", () => {
+  const GIB = 1024 ** 3;
+  const gemma = getMacCatalogEntry("gemma-4-26b-a4b")!;
+  const q4 = gemma.builds.find((b) => b.quant === "QAT Q4_0")!;
+  // The refusal: "Free now: 17.0 GB" (15.83 GiB) right after raw llama-server runs of the same GGUF;
+  // vm_stat free pages 6,944-7,561 MiB around it, so inactive + speculative + purgeable was at most
+  // 15.83 - 6.78 = 9.05 GiB. The whole file resident is an assumption (the engine had just run it).
+  const raw = 17.0e9 / GIB;
+  const counted = raw - 6944 / 1024;
+  const resident = q4.sizeBytes / GIB;
+  const fit = (availableGb: number, slots: number | null = null) =>
+    localMemoryFit({
+      ramGb: 32,
+      wiredCapGb: 21.33,
+      availableGb,
+      weightsBytes: q4.sizeBytes,
+      arch: gemma.memory!,
+      nativeCtx: gemma.nativeContext,
+      ctx: 40_960,
+      ctxTyped: true,
+      slots,
+      cacheRamMib: 0,
+    });
+
+  test("credit = resident pages of the file not possibly among the counted ones, at most the file, never on unknowns", () => {
+    expect(localResidentModelCreditGb({ residentGb: 13.45, countedCacheGb: 9.05, weightsBytes: q4.sizeBytes })).toBeCloseTo(4.4, 2);
+    // All resident pages could be counted already: no credit (no double count).
+    expect(localResidentModelCreditGb({ residentGb: 5, countedCacheGb: 9.05, weightsBytes: q4.sizeBytes })).toBe(0);
+    // Never more than the file, whatever the probe says.
+    expect(localResidentModelCreditGb({ residentGb: 99, countedCacheGb: 0, weightsBytes: 2 * GIB })).toBeCloseTo(2, 5);
+    // Not cached (or not on disk yet), or an unknown reading: none.
+    expect(localResidentModelCreditGb({ residentGb: 0, countedCacheGb: 0, weightsBytes: q4.sizeBytes })).toBe(0);
+    expect(localResidentModelCreditGb({ residentGb: null, countedCacheGb: 0, weightsBytes: q4.sizeBytes })).toBe(0);
+    expect(localResidentModelCreditGb({ residentGb: 13, countedCacheGb: null, weightsBytes: q4.sizeBytes })).toBe(0);
+    expect(localResidentModelCreditGb({ residentGb: Number.NaN, countedCacheGb: 1, weightsBytes: q4.sizeBytes })).toBe(0);
+  });
+
+  test("the larger of the restart credit and the resident credit, never their sum; unknown stays unknown", () => {
+    expect(localAvailableWithResidentGb({ rawAvailableGb: 15.83, creditedAvailableGb: 15.83, residentCreditGb: 4.4 })).toBeCloseTo(20.23, 5);
+    expect(localAvailableWithResidentGb({ rawAvailableGb: 12, creditedAvailableGb: 17, residentCreditGb: 4 })).toBe(17);
+    expect(localAvailableWithResidentGb({ rawAvailableGb: 12, creditedAvailableGb: 14, residentCreditGb: 4 })).toBe(16);
+    expect(localAvailableWithResidentGb({ rawAvailableGb: 12, creditedAvailableGb: null, residentCreditGb: 0 })).toBe(12);
+    expect(localAvailableWithResidentGb({ rawAvailableGb: null, creditedAvailableGb: null, residentCreditGb: 5 })).toBeNull();
+  });
+
+  test("admits the measured case: one request at 40,960 tokens with the file cached", () => {
+    // Before the fix: refused as occupied (the overnight message), 1 slot or 2.
+    expect(fit(raw).verdict).toBe("close_apps");
+    expect(fit(raw, 2).verdict).toBe("close_apps");
+    const credit = localResidentModelCreditGb({ residentGb: resident, countedCacheGb: counted, weightsBytes: q4.sizeBytes });
+    expect(credit).toBeGreaterThan(4);
+    const available = localAvailableWithResidentGb({ rawAvailableGb: raw, creditedAvailableGb: raw, residentCreditGb: credit })!;
+    const now = fit(available);
+    expect(now.verdict).toBe("fits_now");
+    expect(localMemoryDecision(now, false)).toBe("start");
+    // The live margin for macOS is still kept in full.
+    expect(now.liveMarginGb).toBeCloseTo(3.2, 5);
+    expect(now.freeBudgetGb!).toBeCloseTo(available - 3.2, 1);
+  });
+
+  test("refuses a real shortage: same reading with the file not cached, or apps holding the memory", () => {
+    const none = localResidentModelCreditGb({ residentGb: 0, countedCacheGb: counted, weightsBytes: q4.sizeBytes });
+    expect(fit(localAvailableWithResidentGb({ rawAvailableGb: raw, creditedAvailableGb: raw, residentCreditGb: none })!).verdict).toBe("close_apps");
+    // The file cached, but every cached page could be among the counted ones (lots of inactive memory): no credit.
+    const counted2 = localResidentModelCreditGb({ residentGb: resident, countedCacheGb: 14, weightsBytes: q4.sizeBytes });
+    expect(counted2).toBe(0);
+    // Little free memory and only part of the file cached: the credit (2 GiB) leaves too little.
+    const low = 9;
+    const part = localResidentModelCreditGb({ residentGb: 4, countedCacheGb: 2, weightsBytes: q4.sizeBytes });
+    expect(part).toBeCloseTo(2, 5);
+    const f = fit(localAvailableWithResidentGb({ rawAvailableGb: low, creditedAvailableGb: low, residentCreditGb: part })!);
+    expect(f.verdict).toBe("close_apps");
+    expect(localMemoryDecision(f, false)).toBe("refuse");
+  });
+
+  test("a physical refusal never changes: the credit only touches the free-memory reading", () => {
+    const big = gemma.builds.reduce((a, b) => (b.sizeBytes > a.sizeBytes ? b : a));
+    const f = localMemoryFit({
+      ramGb: 16,
+      wiredCapGb: 10.67,
+      availableGb: localAvailableWithResidentGb({ rawAvailableGb: 6, creditedAvailableGb: 6, residentCreditGb: 50 }),
+      weightsBytes: big.sizeBytes,
+      arch: gemma.memory!,
+      nativeCtx: gemma.nativeContext,
+      minCtx: 8192,
+    });
+    expect(f.verdict).toBe("too_large");
+    expect(localMemoryDecision(f, false)).toBe("refuse");
+    expect(localMemoryDecision(f, true)).toBe("refuse");
   });
 });

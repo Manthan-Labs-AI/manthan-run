@@ -30,6 +30,7 @@ import {
   parsePressureLevel,
   parseSwapUsedMib,
   parseVmStatAvailableBytes,
+  parseVmStatCountedCacheBytes,
   parseVmStatUnavailableFileCacheBytes,
   parseWiredLimitMb,
   type MacActiveWeights,
@@ -175,6 +176,20 @@ export function readMacFileCacheGb(opts?: { runner?: CommandRunner; platform?: N
   try {
     const bytes = parseVmStatUnavailableFileCacheBytes((opts?.runner ?? defaultRunner)("vm_stat", []));
     return bytes != null ? bytesToGib(bytes) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * vm_stat inactive + speculative + purgeable pages now, GiB, unrounded; null off macOS or when
+ * unknown. Read only by the local memory policy of `serve` (`localResidentModelCreditGb`). Never throws.
+ */
+export function readMacCountedCacheGb(opts?: { runner?: CommandRunner; platform?: NodeJS.Platform }): number | null {
+  if ((opts?.platform ?? process.platform) !== "darwin") return null;
+  try {
+    const bytes = parseVmStatCountedCacheBytes((opts?.runner ?? defaultRunner)("vm_stat", []));
+    return bytes != null ? bytes / 1024 ** 3 : null;
   } catch {
     return null;
   }

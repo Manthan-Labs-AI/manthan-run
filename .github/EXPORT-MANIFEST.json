@@ -4,10 +4,10 @@
     "name": "manthan-runtime-export",
     "version": "1.0.0"
   },
-  "version": "0.1.7",
-  "fileCount": 427,
-  "bytes": 4826553,
-  "treeSha256": "17f0a8e0227e49451caf7b53cfe2a8d06f82914ae979f190a56b0579d32ee5d6",
+  "version": "0.1.8",
+  "fileCount": 429,
+  "bytes": 4850681,
+  "treeSha256": "b71ed6f7cf1e4050a8bab6fe6fc92966b1409c8571ad20f9e5affa4bceac3f7f",
   "files": [
     {
       "path": ".github/CODE_OF_CONDUCT.md",
@@ -107,9 +107,9 @@
     },
     {
       "path": "CHANGELOG.md",
-      "bytes": 8847,
+      "bytes": 8951,
       "mode": "644",
-      "sha256": "b0274b4599fbb4d9e1c97b898e4052f0c160fd3e9be4ba27816008666f79cd8b"
+      "sha256": "6537ae69def426b48ec692964ef3242a1bace34c1efa3b4f243ca7fbd98d82a1"
     },
     {
       "path": "CONTRIBUTING.md",
@@ -556,6 +556,18 @@
       "sha256": "564f4866c7a069fc8e422b62feb811fdd846f0926c31149090f267a11377e69f"
     },
     {
+      "path": "apps/agent/src/file-residency.test.ts",
+      "bytes": 1793,
+      "mode": "644",
+      "sha256": "8a50b83f6f595afa910d1e7470a9841301c8274436ee106699073650e6c88137"
+    },
+    {
+      "path": "apps/agent/src/file-residency.ts",
+      "bytes": 3615,
+      "mode": "644",
+      "sha256": "8fe0f89d37fdc94d86768566d2f7c1345bc50e7bd343d7a43442fbda9bf1e8f3"
+    },
+    {
       "path": "apps/agent/src/flashinfer-precompiled.test.ts",
       "bytes": 10706,
       "mode": "644",
@@ -881,9 +893,9 @@
     },
     {
       "path": "apps/agent/src/mac-hardware.ts",
-      "bytes": 17961,
+      "bytes": 18584,
       "mode": "644",
-      "sha256": "f674e7a123880f97705b05806dac820198eb99507923cea06b0dbc3aec100a7e"
+      "sha256": "0e345a8a8103b9cdcdeefb80476ef69cb3b07b988817d7a347fdcc79c4c6b27d"
     },
     {
       "path": "apps/agent/src/mac-preflight.ts",
@@ -1519,7 +1531,7 @@
       "path": "package.json",
       "bytes": 914,
       "mode": "644",
-      "sha256": "51145972c45600c9d9e07bab107c591b29e1389525d776d64a94091a01932c52"
+      "sha256": "c7626e58640a71e54cddb3ac27c28d6b954f2ccb5778d5dcba167004641f95d3"
     },
     {
       "path": "patches/llama.cpp/b11146-required-tool-grammar.patch",
@@ -1543,7 +1555,7 @@
       "path": "sbom.cdx.json",
       "bytes": 4592,
       "mode": "644",
-      "sha256": "0ce3549e6079a042265a00ce9b21bf3edda73fcb9fda3899b74aa63b89425bea"
+      "sha256": "ca53162a6fab1e97b67b3d90cf62971a2faf52635626a10bba082076593fe0db"
     },
     {
       "path": "scripts/build-llama-runtime.ts",
@@ -1637,15 +1649,15 @@
     },
     {
       "path": "scripts/manthan-launch.test.ts",
-      "bytes": 20772,
+      "bytes": 23509,
       "mode": "644",
-      "sha256": "4994c23880ddfed615d04d62434e61fe6144bddbd6d26091765ed64d6304e175"
+      "sha256": "c3a5d09702835f7e88e1e7a88b2a54e28d3ea8f33de35e1ab071618c4d91982e"
     },
     {
       "path": "scripts/manthan-launch.ts",
-      "bytes": 29286,
+      "bytes": 33180,
       "mode": "644",
-      "sha256": "05ffa485b0cd1ae639e6ae9f4b73153f5d192fc0443d9df966fca23f30d6badb"
+      "sha256": "7b2443e3d11fea8eb1fe595d13f56a40ce81dfdd640c40f4d88839c2a005c206"
     },
     {
       "path": "scripts/manthan-local-models.ts",
@@ -1715,9 +1727,9 @@
     },
     {
       "path": "scripts/manthan-node.ts",
-      "bytes": 134685,
+      "bytes": 136332,
       "mode": "644",
-      "sha256": "db271bacab0ea45d4b9db104854ca405ffed6d0d2546b086c1ae5c1c73169b26"
+      "sha256": "271bef20b4273757c5a90790fd74e8aabe68e8fec242d0b2921e594b6047d742"
     },
     {
       "path": "scripts/manthan-notices-bundle.ts",
@@ -1991,15 +2003,15 @@
     },
     {
       "path": "shared/local-serve-memory.test.ts",
-      "bytes": 48383,
+      "bytes": 54074,
       "mode": "644",
-      "sha256": "77dc8d35fbbf31f6747db0bff92c737a8bcd8215da18d26bf05010b6bf0325d6"
+      "sha256": "fedea275d61d616fcb0438c115202a67194381abe3d682030dff5e6782fd52cb"
     },
     {
       "path": "shared/local-serve-memory.ts",
-      "bytes": 45906,
+      "bytes": 48580,
       "mode": "644",
-      "sha256": "6bd0a7e803783759d78ac2627ba6f3120e71d0ac1f0c317f17eb8cdc5347d312"
+      "sha256": "22cc5ec46ddedc357a20f5e416adb11c00722a5a2f5aa2a4406765df6373fdda"
     },
     {
       "path": "shared/mac-catalog-types.ts",
@@ -2027,15 +2039,15 @@
     },
     {
       "path": "shared/mac-hardware.test.ts",
-      "bytes": 6552,
+      "bytes": 6964,
       "mode": "644",
-      "sha256": "fbbef544e473bb806f7aa4552d6c6c3890bff45531bf7438c45b959c4d93d4ad"
+      "sha256": "1254d29edfd32275c59c9106251c6c768de08d2bfdad2161c82e0c40e0382447"
     },
     {
       "path": "shared/mac-hardware.ts",
-      "bytes": 14495,
+      "bytes": 15433,
       "mode": "644",
-      "sha256": "9dd3de50c84ce0d92a6e29d328fdd24872aa30b65965e286826d3ea4fd6e3003"
+      "sha256": "576826b5d208ee9f7f52a0a9a191ccbea1dcd7cddedbe23e9ec23d2f2eace32f"
     },
     {
       "path": "shared/mac-memory-model.ts",

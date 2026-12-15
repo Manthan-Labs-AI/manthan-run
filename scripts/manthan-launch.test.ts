@@ -7,6 +7,9 @@ import {
   ACCESS_LABEL,
   claudeEnv,
   classifyModels,
+  parseClientVersion,
+  pickOpenCodeInstall,
+  resolveClientCandidates,
   cmdShimArgsProblem,
   defaultModel,
   findModel,
@@ -368,5 +371,47 @@ describe("starting a real child process", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("several OpenCode installs (15 Dec 2026 bug: 1.19.6 first on PATH, 2.4.3 already migrated the database)", () => {
+  const files = (list: string[]) => (p: string) => list.includes(p);
+  test("all installs are found, PATH order first, without duplicates", () => {
+    const c = resolveClientCandidates("opencode", {
+      platform: "darwin",
+      env: { PATH: "/h/.opencode/bin:/opt/homebrew/bin:/opt/homebrew/bin" },
+      home: "/h",
+      isFile: files(["/h/.opencode/bin/opencode", "/opt/homebrew/bin/opencode"]),
+    });
+    expect(c).toEqual(["/h/.opencode/bin/opencode", "/opt/homebrew/bin/opencode"]);
+  });
+  test("versions are read from either output form", () => {
+    expect(parseClientVersion("opencode v2.4.3\n")).toEqual([2, 4, 3]);
+    expect(parseClientVersion("1.19.6")).toEqual([1, 19, 6]);
+    expect(parseClientVersion("unknown")).toBeNull();
+  });
+  test("the newest install is used and the note names the older PATH-first one", () => {
+    const v: Record<string, string> = { "/h/.opencode/bin/opencode": "1.19.6", "/opt/homebrew/bin/opencode": "opencode v2.4.3" };
+    const r = pickOpenCodeInstall(["/h/.opencode/bin/opencode", "/opt/homebrew/bin/opencode"], (e) => v[e] ?? null);
+    expect(r?.exe).toBe("/opt/homebrew/bin/opencode");
+    expect(r?.note).toContain("OpenCode 2.4.3 at /opt/homebrew/bin/opencode");
+    expect(r?.note).toContain("1.19.6 at /h/.opencode/bin/opencode");
+  });
+  test("one install, or no readable version: the PATH-first install, no note (unchanged behaviour)", () => {
+    expect(pickOpenCodeInstall(["/a/opencode"], () => "2.4.3")).toEqual({ exe: "/a/opencode", note: null });
+    expect(pickOpenCodeInstall(["/a/opencode", "/b/opencode"], () => null)).toEqual({ exe: "/a/opencode", note: null });
+    expect(pickOpenCodeInstall([], () => null)).toBeNull();
+  });
+});
+
+describe("model menu: no duplicate @hosted rows", () => {
+  const hosted = (id: string) => ({ id, execution_mode: "managed_inference", manthan_usage_weight: 1 });
+  test("a hosted model listed again as <id>@hosted appears once when no own machine serves it", () => {
+    const m = classifyModels({ data: [hosted("deepseek-v4.1-flash"), hosted("deepseek-v4.1-flash@hosted"), { id: "qwen3.5-2b@byoc", owned_by: "org" }] });
+    expect(m.map((x) => x.id)).toEqual(["deepseek-v4.1-flash", "qwen3.5-2b@byoc"]);
+  });
+  test("<id>@hosted stays when the organization's own machine serves the same id", () => {
+    const m = classifyModels({ data: [{ id: "qwen3.5-2b", owned_by: "org" }, { id: "qwen3.5-2b@byoc", owned_by: "org" }, hosted("qwen3.5-2b@hosted")] });
+    expect(m.map((x) => x.id)).toContain("qwen3.5-2b@hosted");
   });
 });

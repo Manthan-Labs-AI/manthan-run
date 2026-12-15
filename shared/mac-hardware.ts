@@ -205,6 +205,24 @@ export function parseVmStatUnavailableFileCacheBytes(stdout: string | null | und
 }
 
 /**
+ * vm_stat inactive + speculative + purgeable pages, in bytes: the part of `parseVmStatAvailableBytes`
+ * that is not free pages. A model file's cached pages can only be counted as available through
+ * these, so the local memory policy subtracts them from the file's resident pages before it credits
+ * any (`localResidentModelCreditGb`). null when the reading is missing.
+ */
+export function parseVmStatCountedCacheBytes(stdout: string | null | undefined): number | null {
+  const text = String(stdout || "");
+  if (!/Pages inactive/i.test(text)) return null;
+  const pageSizeMatch = text.match(/page size of (\d+) bytes/i);
+  const pageSize = pageSizeMatch ? Number(pageSizeMatch[1]) : 16384;
+  const num = (label: string) => {
+    const m = text.match(new RegExp(`${label}:\\s+(\\d+)`, "i"));
+    return m ? Number(m[1]) : 0;
+  };
+  return (num("Pages inactive") + num("Pages speculative") + num("Pages purgeable")) * pageSize;
+}
+
+/**
  * `llama-server --list-devices` -> first Metal device budget in MiB.
  * Line: `  MTL0: Apple M1 Pro (25559 MiB, 25558 MiB free)`.
  */

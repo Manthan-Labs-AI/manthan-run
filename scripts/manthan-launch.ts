@@ -163,7 +163,12 @@ export function classifyModels(body: unknown): LaunchModel[] {
       inputModalities: modalities,
     });
   }
-  return out;
+  // The API also lists every hosted model as `<id>@hosted` when the organization has machines of its own, so a
+  // configuration can pin hosted while its machine serves the same id. In this menu that is a duplicate unless one of
+  // the organization's own machines (or its provider key) really serves `<id>`: keep `<id>@hosted` only then.
+  const base = (x: string) => x.replace(/@(byoc|managed|hosted)$/i, "").toLowerCase();
+  const servedOtherwise = new Set(out.filter((m) => m.access === "own" || m.access === "byok").map((m) => base(m.id)));
+  return out.filter((m) => !/@hosted$/i.test(m.id) || servedOtherwise.has(base(m.id)));
 }
 
 export const hasPlan = (models: LaunchModel[]): boolean => models.some((m) => m.access === "plan");
@@ -414,6 +419,15 @@ function knownLocations(client: LaunchClient, platform: NodeJS.Platform, home: s
  * official installers' own folders. null when it is not installed.
  */
 export function resolveClient(client: LaunchClient, deps: ResolveDeps = {}): string | null {
+  return resolveClientCandidates(client, deps)[0] ?? null;
+}
+
+/**
+ * Every distinct install of the client: PATH order first, then the known locations. resolveClient returns the first.
+ * (15 Dec 2026: a Mac had OpenCode 1.19.6 in ~/.opencode/bin ahead of Homebrew's 2.4.3 on PATH; 2.4.3 had already
+ * migrated the shared database, so the PATH-first 1.x failed with "Database is not empty and has no session table".)
+ */
+export function resolveClientCandidates(client: LaunchClient, deps: ResolveDeps = {}): string[] {
   const platform = deps.platform ?? process.platform;
   const env = deps.env ?? process.env;
   const isFile = deps.isFile ?? defaultIsFile;
@@ -426,9 +440,54 @@ export function resolveClient(client: LaunchClient, deps: ResolveDeps = {}): str
         .map((ext) => `${client}${ext}`)
     : [client];
   const join2 = (d: string, n: string) => (platform === "win32" ? `${d.replace(/[\\/]+$/, "")}\\${n}` : join(d, n));
-  for (const d of dirs) for (const n of names) if (isFile(join2(d, n))) return join2(d, n);
-  for (const p of knownLocations(client, platform, home)) if (isFile(p)) return p;
-  return null;
+  const out: string[] = [];
+  for (const d of dirs) for (const n of names) { const p = join2(d, n); if (isFile(p) && !out.includes(p)) out.push(p); }
+  for (const p of knownLocations(client, platform, home)) if (isFile(p) && !out.includes(p)) out.push(p);
+  return out;
+}
+
+/** "opencode v2.4.3" / "1.19.6" -> [2, 4, 3]; null when unreadable. */
+export function parseClientVersion(versionOutput: string): [number, number, number] | null {
+  const m = versionOutput.trim().split(/\s+/).pop()?.replace(/^v/, "").match(/^(\d+)\.(\d+)\.(\d+)/);
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+}
+
+const cmpVersion = (a: [number, number, number], b: [number, number, number]) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+
+/**
+ * Picks among several OpenCode installs: the newest readable version (OpenCode 2 migrates the shared database, which
+ * OpenCode 1 then cannot open). One install, or no readable version: the first on PATH, as before. The note tells
+ * the person which one runs and why.
+ */
+export function pickOpenCodeInstall(
+  candidates: string[],
+  readVersion: (exe: string) => string | null,
+): { exe: string; note: string | null } | null {
+  if (!candidates.length) return null;
+  if (candidates.length === 1) return { exe: candidates[0]!, note: null };
+  const versions = candidates.map((exe) => ({ exe, raw: readVersion(exe), v: null as [number, number, number] | null }));
+  for (const c of versions) c.v = c.raw ? parseClientVersion(c.raw) : null;
+  const known = versions.filter((c) => c.v);
+  if (!known.length) return { exe: candidates[0]!, note: null };
+  const newest = known.reduce((a, b) => (cmpVersion(b.v!, a.v!) > 0 ? b : a));
+  const first = versions[0]!;
+  const fmt = (v: [number, number, number] | null) => (v ? v.join(".") : "unknown version");
+  const others = versions.filter((c) => c.exe !== newest.exe).map((c) => `${fmt(c.v)} at ${c.exe}`).join("; ");
+  const note =
+    `Several OpenCode installs found. Using the newest, OpenCode ${fmt(newest.v)} at ${newest.exe}` +
+    (first.exe !== newest.exe ? ` (an older one comes first on your PATH: ${fmt(first.v)} at ${first.exe})` : "") +
+    `. Others: ${others}. To avoid surprises when you run opencode yourself, remove the older install or run \`opencode upgrade\` with it.`;
+  return { exe: newest.exe, note };
+}
+
+export function readClientVersion(exe: string): string | null {
+  try {
+    const plan = spawnPlan(exe, ["--version"]);
+    const r = spawnSync(plan.command, plan.args, { encoding: "utf8", timeout: 5_000, windowsVerbatimArguments: plan.windowsVerbatimArguments });
+    return r.status === 0 ? String(r.stdout || "") : null;
+  } catch {
+    return null;
+  }
 }
 
 /** The official install command for this OS, shown when the client is missing. */
@@ -576,7 +635,14 @@ export async function launch(args: LaunchArgs, ctx: LaunchContext, io: LaunchIO)
     if (idx === null) throw new LaunchError("Cancelled. Nothing was started.", 1);
     client = LAUNCH_CLIENTS[idx]!;
   }
-  const exe = args.config ? null : (ctx.resolve ?? ((c) => resolveClient(c)))(client);
+  let exe = args.config ? null : (ctx.resolve ?? ((c) => resolveClient(c)))(client);
+  if (!args.config && client === "opencode" && !ctx.resolve) {
+    const picked = pickOpenCodeInstall(resolveClientCandidates("opencode"), readClientVersion);
+    if (picked) {
+      exe = picked.exe;
+      if (picked.note) io.log(`[manthan] ${picked.note}`);
+    }
+  }
   if (!args.config && !exe) throw new LaunchError(installGuidance(client, ctx.platform ?? process.platform), 127);
 
   const models = await fetchLaunchModels({ apiBase: ctx.apiBase, apiKey: ctx.apiKey, enterpriseId: ctx.enterpriseId, fetchImpl: ctx.fetchImpl });

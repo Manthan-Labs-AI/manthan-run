@@ -11,6 +11,7 @@ import {
   parseVmStatAvailableBytes,
   parseVmStatFileBackedBytes,
   parseVmStatUnavailableFileCacheBytes,
+  parseVmStatCountedCacheBytes,
   parseWiredLimitMb,
   sanitizeMacHardwareFacts,
 } from "./mac-hardware";
@@ -69,6 +70,12 @@ describe("macOS probe parsers", () => {
     expect(parseVmStatUnavailableFileCacheBytes(fb(381022))).toBe(0);
     expect(parseVmStatUnavailableFileCacheBytes(VM_STAT)).toBeNull();
     expect(parseVmStatUnavailableFileCacheBytes("")).toBeNull();
+  });
+
+  test("vm_stat counted non-free pages = inactive + speculative + purgeable (the resident-credit subtrahend)", () => {
+    expect(parseVmStatCountedCacheBytes(VM_STAT)).toBe((494537 + 1256 + 1725) * 16384);
+    expect(parseVmStatCountedCacheBytes(VM_STAT)! + 5298 * 16384).toBe(parseVmStatAvailableBytes(VM_STAT)!);
+    expect(parseVmStatCountedCacheBytes("")).toBeNull();
   });
 
   test("swap, pressure, wired limit, memsize", () => {

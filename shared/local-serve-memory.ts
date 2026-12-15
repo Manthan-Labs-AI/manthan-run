@@ -650,6 +650,50 @@ export function localLoadAvailableGb(opts: {
   return after + Math.min(growth, drop, Math.max(0, opts.weightsBytes) / GIB);
 }
 
+/**
+ * The model file's own cached pages that the free-memory reading did not count, GiB: a lower bound.
+ *
+ * The reading (`parseVmStatAvailableBytes`) counts free, inactive, speculative and purgeable pages.
+ * Pages of the model file that an engine mapped earlier (Metal maps the GGUF for its weights) stay
+ * active after it exits, so they are not counted, yet the next load of the same file reuses them
+ * without allocating anything (15 Dec 2026, Gemma 4 26B-A4B on a 32 GB M1 Pro: 17.0 GB read as free
+ * right after a raw llama-server run of the same file, refused, while the same configuration ran).
+ * `residentGb` is measured per page (mincore on the model file). Some of those pages may be among the
+ * counted ones (inactive, speculative, purgeable); vm_stat does not say which, so all counted
+ * non-free pages are assumed to be the model's: credit = resident - counted, at least 0, at most the
+ * file. It can never add memory that is not there: every credited page is a cached page of the file
+ * the engine maps, which the reading left out. Unknown readings give no credit.
+ */
+export function localResidentModelCreditGb(opts: {
+  residentGb: number | null | undefined;
+  /** Inactive + speculative + purgeable pages, GiB (the counted part of the reading that is not free). */
+  countedCacheGb: number | null | undefined;
+  weightsBytes: number;
+}): number {
+  if (opts.residentGb == null || opts.countedCacheGb == null) return 0;
+  if (!Number.isFinite(opts.residentGb) || !Number.isFinite(opts.countedCacheGb)) return 0;
+  const resident = Math.min(Math.max(0, opts.residentGb), Math.max(0, opts.weightsBytes) / GIB);
+  return Math.max(0, resident - Math.max(0, opts.countedCacheGb));
+}
+
+/**
+ * A reading with the model's uncounted cached pages added (`localResidentModelCreditGb`), GiB. Both
+ * this credit and the restart / re-verify credits estimate the same pages, so the larger of the two
+ * readings is taken, never their sum. An unknown reading stays unknown.
+ */
+export function localAvailableWithResidentGb(opts: {
+  /** The raw reading, before any credit. */
+  rawAvailableGb: number | null | undefined;
+  /** The reading after the restart or re-verify credit (equal to raw when none applied). */
+  creditedAvailableGb: number | null | undefined;
+  residentCreditGb: number;
+}): number | null {
+  const raw = opts.rawAvailableGb != null && opts.rawAvailableGb > 0 ? opts.rawAvailableGb : null;
+  if (raw == null) return opts.creditedAvailableGb ?? null;
+  const credited = opts.creditedAvailableGb != null && opts.creditedAvailableGb > 0 ? opts.creditedAvailableGb : raw;
+  return Math.max(credited, raw + Math.max(0, opts.residentCreditGb));
+}
+
 /** A previous start of the same build this recent may have its file cache credited back, ms. */
 export const LOCAL_RESTART_CREDIT_WINDOW_MS = 15 * 60_000;
 
