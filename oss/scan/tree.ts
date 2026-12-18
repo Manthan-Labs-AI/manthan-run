@@ -28,8 +28,11 @@ export type DenylistInput = {
   /** Case-insensitive substrings of a path. */
   pathPatterns: string[];
   importRoots: string[];
-  /** One host that the patterns may match inside the listed files only. */
-  allowedHost?: { host: string; onlyIn: string[] };
+  /**
+   * One host that the patterns may match inside the listed files only. `docsOnlyIn`: markdown files (globs) where the
+   * same host may appear as documentation (the public API base URL); a non-markdown file never matches it.
+   */
+  allowedHost?: { host: string; onlyIn: string[]; docsOnlyIn?: string[] };
 };
 
 export type HostRule = {

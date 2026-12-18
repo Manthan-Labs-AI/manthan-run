@@ -429,3 +429,32 @@ export function formatStatus(f: StatusFacts): string {
   lines.push(`Version        ${f.version}`, `Updates        ${f.updateChannel}`, `Settings       ${f.configPath}`);
   return lines.join("\n");
 }
+
+/* ------------------------------------------------------------------ next steps (onboarding copy) */
+
+/** Printed after a successful `manthan connect`: what to do next. Pure; tested. */
+export function connectedNextSteps(): string {
+  return [
+    "[manthan] Next: `manthan run` serves a model from this Mac to your workspace (add --no-share to keep it for you),",
+    "  or `manthan launch claude` / `manthan launch opencode` starts a coding tool on your workspace models.",
+  ].join("\n");
+}
+
+/**
+ * Printed when a connected `manthan run` starts: how to reach this Mac from another computer, and
+ * who it serves. `apiOrigin` is the trusted https origin of the workspace API. Pure; tested.
+ */
+export function remoteUseLines(opts: { apiOrigin: string; model: string; shared: boolean }): string {
+  const who = opts.shared
+    ? "[manthan] Shared with your workspace: members whose role allows chat can use this Mac with their own keys (--no-share keeps it for you)."
+    : "[manthan] Private: only you can use this Mac (started with --no-share).";
+  return [
+    who,
+    `[manthan] From any computer: ${opts.apiOrigin.replace(/\/+$/, "")}/v1 with a workspace API key, model "${opts.model}@byoc" (keeps the request on your own machines).`,
+  ].join("\n");
+}
+
+/** Printed by `manthan disconnect`. The key is removed from this Mac only; it stays valid until revoked. */
+export const DISCONNECTED_MESSAGE =
+  "[manthan] Disconnected: the Manthan Cloud key was removed from this Mac. Models and settings are kept; `manthan connect` connects again.\n" +
+  "  The key itself still works until you revoke it under API keys in the Manthan console.";

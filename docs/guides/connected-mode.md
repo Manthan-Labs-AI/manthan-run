@@ -2,7 +2,8 @@
 
 Manthan Run is one executable for both modes. Local inference needs no account and contacts no
 Manthan service. Connected mode links the Mac to a Manthan workspace: `manthan run` then registers
-the Mac with that workspace and takes requests from it.
+the Mac with that workspace and takes requests from it, so you can use it from other computers and
+share it with your team. Step by step: [remote inference quick start](remote-inference.md).
 
 ## Choosing
 
@@ -79,7 +80,10 @@ manthan run                       # register this Mac with the workspace and tak
 manthan run qwen3.5-9b --no-share # keep this Mac private to you
 ```
 
-- By default a connected Mac is shared with your organisation. `--no-share` keeps it private to you.
+- By default a connected Mac is shared with your workspace: members whose role allows chat use it
+  with their own keys, and it processes their prompts. `--no-share` keeps it private to you.
+- At start, `manthan run` prints whether the Mac is shared or private and the address to call it
+  from another computer (the API base URL `https://api.manthanlabs.io/v1`, model `<id>@byoc`).
 - A connected run never turns into a local one. If Manthan cannot be reached or refuses the key, it
   stops (exit 77 for a refused key).
 - `--model`, `--ctx`, `--max-output`, `--sidecar` (an optional helper process) and `--debug` apply
@@ -94,6 +98,9 @@ manthan status            # mode, workspace, where the key is kept, version, the
 manthan status --check    # also asks Manthan whether the saved key is accepted
 manthan disconnect        # remove the key from this Mac and switch to local; models and settings stay
 ```
+
+`manthan disconnect` works on this Mac only: the key keeps working until you revoke it under API
+keys in the Manthan console. Revoking a key there also disconnects any Mac that is using it.
 
 ## Updates on a connected Mac
 

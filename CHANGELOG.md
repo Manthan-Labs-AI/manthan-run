@@ -11,6 +11,18 @@ those tags below.
 
 ## [Unreleased]
 
+## [0.1.9] - 2026-12-18
+
+### Changed
+
+- Connected mode says what to do next: `manthan connect` names the next step, a connected
+  `manthan run` prints whether the Mac is shared with your workspace or private and the address to
+  call it from another computer, and `manthan disconnect` says the key keeps working until it is
+  revoked in the console. Help and error messages point to `manthan connect` (the key is checked
+  before it is saved) instead of the older `manthan configure`.
+- New [remote inference quick start](docs/guides/remote-inference.md) and a "Build your own AI cloud"
+  section in the README.
+
 ## [0.1.8] - 2026-12-15
 
 - Maintenance release. No user-facing changes were recorded for this version.

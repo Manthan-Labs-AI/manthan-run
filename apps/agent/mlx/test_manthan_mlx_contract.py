@@ -175,6 +175,18 @@ class ContractTest(unittest.TestCase):
         self.assertNotEqual(a, b)
         self.assertEqual(cache_fingerprint("m", "r", "t", None, "0"), cache_fingerprint("m", "r", "t", None, "0", None, None))
 
+    def test_fingerprint_separates_callers_by_cache_salt(self) -> None:
+        # Shared Mac: a member's snapshot is never restored for another member (caller cache scope, 17 Dec 2026).
+        plain = cache_fingerprint("m", "r", "t", None, "0", None, engine="e")
+        a = cache_fingerprint("m", "r", "t", None, "0", None, engine="e", cache_salt="cs1:" + "a" * 32)
+        b = cache_fingerprint("m", "r", "t", None, "0", None, engine="e", cache_salt="cs1:" + "b" * 32)
+        self.assertNotEqual(a, b)
+        self.assertNotEqual(a, plain)
+        # Stable for one caller across turns, and no salt is the fingerprint from before the field existed.
+        self.assertEqual(a, cache_fingerprint("m", "r", "t", None, "0", None, engine="e", cache_salt="cs1:" + "a" * 32))
+        self.assertEqual(plain, cache_fingerprint("m", "r", "t", None, "0", None, engine="e", cache_salt=None))
+        self.assertEqual(plain, cache_fingerprint("m", "r", "t", None, "0", None, engine="e", cache_salt=""))
+
     def test_template_error_with_tools_is_not_rendered_without_them(self) -> None:
         import manthan_mlx_server as srv
 
@@ -1781,3 +1793,114 @@ class ObjectArgumentsProbeTest(unittest.TestCase):
         finally:
             srv.RENDER.clear()
             srv.RENDER.update(saved)
+
+
+class CallerScopedSnapshotTest(unittest.TestCase):
+    """Caller cache scope on the MLX server (17 Dec 2026).
+
+    Drives `_handle_chat` (warm request, max_tokens 0) with the model, tokenizer and KV calls stubbed, so no Metal and
+    no model: the real fingerprint, snapshot lookup (`_load_saved`) and store-stem code decide what is restored.
+    `cache_salt` is the agent's caller scope; a shared machine's job without a valid scope arrives with
+    `cache_prompt: false` and a fresh salt.
+    """
+
+    class Layer:
+        def __init__(self, offset: int) -> None:
+            self.offset = offset
+
+    def setUp(self) -> None:
+        import argparse
+        import tempfile
+        from unittest import mock
+
+        import manthan_mlx_server as srv
+
+        self.srv = srv
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.saved_ram = dict(srv.RAM)
+        srv.RAM.clear()
+        self.addCleanup(lambda: (srv.RAM.clear(), srv.RAM.update(self.saved_ram)))
+        self.saved_state = dict(srv.STATE)
+        self.addCleanup(lambda: (srv.STATE.clear(), srv.STATE.update(self.saved_state)))
+        self.args = argparse.Namespace(
+            model_id="m", revision="r", kv_bits=0, ctx=4096, cache_dir=self.tmp.name
+        )
+        self.persisted: list[tuple[str, int]] = []
+        self.loads: list[bool] = []
+        real_load = srv._load_saved
+
+        def load(cache_dir, fp, use_cache, prompt):
+            self.loads.append(use_cache)
+            return real_load(cache_dir, fp, use_cache, prompt)
+
+        def persist(cache_dir, stem, ids, cache_obj, args, rotate=True):
+            self.persisted.append((stem, len(ids)))
+            srv.RAM[stem] = (0, [self.Layer(len(ids))], 0, list(ids))
+
+        def prefill(model, tokens, cache_obj, progress, keep):
+            return [self.Layer(keep + len(tokens))]
+
+        for name, fn in {
+            "_apply_template": lambda tok, messages, tools, body, generation=True: "".join(
+                str(m.get("content") or "") for m in messages
+            ),
+            "_encode": lambda tok, text: [ord(c) for c in text],
+            "_base_prefix_tokens": lambda tok, messages, tools, body: [],
+            "_engine_identity": lambda args: "engine-test",
+            "_ensure_cache": lambda model, cache_obj: cache_obj if cache_obj is not None else [self.Layer(0)],
+            "_clone_cache": lambda cache_obj: [self.Layer(cache_obj[0].offset)],
+            "_prefill_prefix": prefill,
+            "_persist_prompt_cache": persist,
+            "_load_saved": load,
+        }.items():
+            patcher = mock.patch.object(srv, name, fn)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    class Tok:
+        chat_template = "tmpl"
+
+    def chat(self, text: str, **extra) -> int:
+        """One warm request; returns the tokens restored from a snapshot (the engine's cache_n)."""
+        body = {"messages": [{"role": "user", "content": text}], "max_tokens": 0, **extra}
+        out: list[str] = []
+        status, err = self.srv._handle_chat(body, self.args, object(), self.Tok(), out.append)
+        self.assertEqual(status, 200, err)
+        return int(self.srv.STATE["cache"])
+
+    SECRET = "x" * 400
+    A = "cs1:" + "a" * 32
+    B = "cs1:" + "b" * 32
+
+    def test_other_caller_restores_nothing_same_caller_reuses(self) -> None:
+        self.assertEqual(self.chat(self.SECRET + "alice-1", cache_salt=self.A), 0)
+        # Bob sends the same prefix: Alice's snapshot is in another family, nothing is restored.
+        self.assertEqual(self.chat(self.SECRET + "bob-1", cache_salt=self.B), 0)
+        # Alice's next turn extends her own prompt and reuses her snapshot.
+        self.assertGreater(self.chat(self.SECRET + "alice-1" + "more", cache_salt=self.A), len(self.SECRET))
+
+    def test_salt_is_in_the_fingerprint_and_absent_salt_keeps_the_old_one(self) -> None:
+        self.chat("hello world", cache_salt=self.A)
+        fp_a = self.srv.STATE["fp"]
+        self.chat("hello world")
+        fp_plain = self.srv.STATE["fp"]
+        self.assertNotEqual(fp_a, fp_plain)
+        self.assertEqual(
+            fp_plain, cache_fingerprint("m", "r", "tmpl", None, "0", None, engine="engine-test")
+        )
+        self.assertEqual(
+            fp_a, cache_fingerprint("m", "r", "tmpl", None, "0", None, engine="engine-test", cache_salt=self.A)
+        )
+
+    def test_no_reuse_job_restores_and_saves_nothing(self) -> None:
+        # A snapshot exists for the unsalted family and for Alice.
+        self.chat(self.SECRET + "1")
+        self.chat(self.SECRET + "1", cache_salt=self.A)
+        saved_before = list(self.persisted)
+        # Shared machine, job without a valid scope: cache_prompt false and a fresh salt (agent engineCacheRequest).
+        for salt in (None, "cs1:nr-" + "0" * 32):
+            extra = {"cache_prompt": False, **({"cache_salt": salt} if salt else {})}
+            self.assertEqual(self.chat(self.SECRET + "1" + "2", **extra), 0)
+            self.assertIs(self.loads[-1], False)
+        self.assertEqual(self.persisted, saved_before)

@@ -241,6 +241,46 @@ describe("identity scanner", () => {
     const without = inputs({ denylist: { strings: [], patterns: [], paths: [], pathPatterns: [], importRoots: [] } });
     expect(rules(scanIdentity(tree(dir), without)).filter((r) => r.startsWith("denylist"))).toEqual([]);
   });
+
+  test("the cloud host pattern: the API base URL is allowed in the README and markdown docs only (decision D3)", () => {
+    const cloud = ["api", "manthanlabs", "io"].join(".");
+    const other = ["console", "manthanlabs", "io"].join(".");
+    const defaults = "apps/agent/src/connect/defaults.ts";
+    const docsOnlyIn = ["README.md", "docs/**/*.md"];
+    // The private denylist (monorepo only) carries exactly this exception; the public tree runs the same test
+    // with an equivalent denylist built here.
+    if (realDeny) {
+      expect(realDeny.allowedHost).toEqual({ host: cloud, onlyIn: [defaults], docsOnlyIn });
+      expect(realDeny.patterns.some((p) => p.name === "manthan-host-outside-defaults")).toBe(true);
+    }
+    const hostPattern = realDeny?.patterns.find((p) => p.name === "manthan-host-outside-defaults") ?? {
+      name: "manthan-host-outside-defaults",
+      regex: `\\b[a-z0-9-]+\\.${["manthanlabs", "io"].join("\\.")}\\b`,
+    };
+    const deny = (docs: string[]) => ({ strings: [], patterns: [hostPattern], paths: [], pathPatterns: [], importRoots: [], allowedHost: { host: cloud, onlyIn: [defaults], docsOnlyIn: docs } });
+    const base = `https://${cloud}/v1`;
+    const dir = makeTree({
+      ...CLEAN,
+      [defaults]: `export const DEFAULT_API_HOST = "${cloud}";\n`,
+      "README.md": `Call ${base} (host ${cloud}).\n`,
+      "docs/guides/remote.md": `export MANTHAN_BASE_URL=${base}\n`,
+      "docs/index.md": `The API host is ${cloud}.\n`,
+      "README-other.md": `${base}\n`,
+      "CHANGELOG.md": `${base}\n`,
+      "apps/x/README.md": `${base}\n`,
+      "docs/guides/setup.ts": `const u = "${base}";\n`,
+      "docs/guides/notes.txt": `${base}\n`,
+      "docs/other.md": `https://${other}/v1\n`,
+      "src/client.ts": `const u = "${base}";\n`,
+    });
+    const flagged = (found: Finding[]) => [...new Set(found.filter((f) => f.rule === "denylist-pattern:manthan-host-outside-defaults").map((f) => f.file))].sort();
+    const refused = ["CHANGELOG.md", "README-other.md", "apps/x/README.md", "docs/guides/notes.txt", "docs/guides/setup.ts", "docs/other.md", "src/client.ts"];
+    expect(flagged(scanIdentity(tree(dir), inputs({ denylist: deny(docsOnlyIn) })))).toEqual(refused);
+    // Without the exception every public markdown mention is refused again: the exception is the only way in.
+    expect(flagged(scanIdentity(tree(dir), inputs({ denylist: deny([]) })))).toEqual(["README.md", "docs/guides/remote.md", "docs/index.md", ...refused].sort());
+    // A glob that would also cover code still lets in markdown only.
+    expect(flagged(scanIdentity(tree(dir), inputs({ denylist: deny(["**"]) })))).toEqual(["docs/guides/notes.txt", "docs/guides/setup.ts", "docs/other.md", "src/client.ts"]);
+  });
 });
 
 describe("hosts scanner", () => {
@@ -271,6 +311,40 @@ describe("hosts scanner", () => {
     expect(globMatch(allowedFile, allowedFile)).toBe(true);
     const dir = makeTree({ ...CLEAN, [allowedFile]: `export const DEFAULT_API = "https://${cloudHost}";\n`, "src/other.ts": `const api = "https://${cloudHost}";\n` });
     expect(scanHosts(tree(dir), cfg).map((f) => `${f.rule} ${f.file}`)).toEqual(["host-outside-allowed-file src/other.ts"]);
+  });
+
+  test("the cloud host as the API base URL: README and markdown docs only, no other host, no code (decision D3)", () => {
+    const cfg = inputs();
+    const cloudRules = cfg.hostAllowlist.hosts.filter((h) => h.host === cloudHost);
+    expect(cloudRules.map((r) => r.onlyIn)).toEqual([["apps/agent/src/connect/defaults.ts"], ["README.md", "docs/**/*.md"]]);
+    for (const r of cloudRules) {
+      expect(r.subdomains).toBeUndefined();
+      expect(r.pathPrefixes).toBeUndefined();
+    }
+    const other = ["console", "manthanlabs", "io"].join(".");
+    const base = `https://${cloudHost}/v1`;
+    const dir = makeTree({
+      ...CLEAN,
+      "README.md": `Call ${base} (host ${cloudHost}).\n`,
+      "docs/guides/remote.md": `export MANTHAN_BASE_URL=${base}\n`,
+      "docs/index.md": `The API host is ${cloudHost}.\n`,
+      "README-other.md": `${base}\n`,
+      "CHANGELOG.md": `${base}\n`,
+      "apps/x/README.md": `${base}\n`,
+      "docs/guides/setup.ts": `const u = "${base}";\n`,
+      "docs/guides/notes.txt": `${base}\n`,
+      "docs/other.md": `https://${other}/v1\n`,
+      "src/client.ts": `const u = "${base}";\n`,
+    });
+    expect(scanHosts(tree(dir), cfg).map((f) => `${f.rule} ${f.file}`).sort()).toEqual([
+      "host-not-allowlisted docs/other.md",
+      "host-outside-allowed-file CHANGELOG.md",
+      "host-outside-allowed-file README-other.md",
+      "host-outside-allowed-file apps/x/README.md",
+      "host-outside-allowed-file docs/guides/notes.txt",
+      "host-outside-allowed-file docs/guides/setup.ts",
+      "host-outside-allowed-file src/client.ts",
+    ]);
   });
 
   test("a source host is allowed for the engine repository only", () => {

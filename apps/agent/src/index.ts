@@ -18,6 +18,19 @@ import {
   type WebRtcSignalPayload,
 } from "./extensions";
 import { loadPlatformExtensions } from "./platform-extensions";
+import {
+  cacheSaltField,
+  callerScopeNoReuseLog,
+  type CacheIsolationEngine,
+  forgetSlotKvScope,
+  isolateSlotForScope,
+  engineCacheRequest,
+  noteSlotKvScope,
+  planSlotForScope,
+  resolveJobCacheScope,
+  sharedCallerMachine,
+  slotKvScopeOf,
+} from "./caller-cache-scope";
 import { sendAgentFrame, setAgentTransport, type AgentOutboundFrame } from "./job-transport";
 import {
   assertConnectedMode,
@@ -395,6 +408,8 @@ type ServerMessage =
         assigned_at?: number;
         /** Audit P2: false = a colleague's request on this shared machine. */
         requester_is_machine_owner?: boolean;
+        /** Opaque caller cache scope (`cs1:<32 hex>`); KV is reused only within it (caller-cache-scope.ts). */
+        caller_scope?: string;
         preferred_slot_id?: number;
         /** Restore shared Cline base-prefix KV (new session / affinity miss). */
         restore_base_prefix?: boolean;
@@ -3284,6 +3299,8 @@ async function streamCompletion(
     preferredSlotId?: number;
     /** When false, skip llama KV prompt cache (overflow recovery). */
     cachePrompt?: boolean;
+    /** Caller cache scope as `cache_salt` (vLLM, SGLang, MLX prefix-cache namespace). Absent: no field. */
+    cacheSalt?: string;
     /** Shared stage markers for this job (mutated here). */
     stages?: StageMarks;
     /** Internal: tool-avoidance retry count for this job (0 = first pass). */
@@ -3405,6 +3422,9 @@ async function streamCompletion(
   ) {
     body.id_slot = Math.floor(opts.preferredSlotId);
   }
+  // Caller isolation for engines with a shared prefix cache (caller-cache-scope.ts). Constant per caller, so a
+  // session's prefix still reuses turn after turn; never set for llama.cpp slots or local mode.
+  Object.assign(body, cacheSaltField(opts?.cacheSalt ?? null));
   // Structured output. Every runtime we serve takes the OpenAI field directly
   // - vLLM and SGLang constrain decoding from it, llama.cpp turns a schema
   // into a grammar - so it is forwarded rather than translated three ways.
@@ -4959,6 +4979,7 @@ async function runInference(
     sessionId?: string;
     preferredSlotId?: number;
     cachePrompt?: boolean;
+    cacheSalt?: string;
     stages?: StageMarks;
     onDelta?: (delta: {
       content?: string | null;
@@ -5054,6 +5075,8 @@ async function handleJob(job: {
   assigned_at?: number;
   /** Audit P2: false = a colleague's request on this owner's shared machine; --debug records metadata only. */
   requester_is_machine_owner?: boolean;
+  /** Opaque caller cache scope (`cs1:<32 hex>`); KV is reused only within it (caller-cache-scope.ts). */
+  caller_scope?: string;
   preferred_slot_id?: number;
   restore_base_prefix?: boolean;
   session_affinity_hit?: boolean;
@@ -5400,6 +5423,26 @@ async function handleJob(job: {
             tools: job.tools,
           });
     const llamaSlots = !isAgentVllmRuntime() && !isAgentSglangRuntime();
+    // Caller cache scope (17 Dec 2026): llama.cpp slots reuse KV only from this scope (erase on a scope change); vLLM,
+    // SGLang and MLX get it as `cache_salt`. On a shared machine a job without a valid scope reuses nothing and leaves
+    // nothing reusable (`noCacheReuse`). Private machines and local mode: null until the API sends scopes, and then
+    // everything below is unchanged.
+    const cacheDecision = resolveJobCacheScope(job.caller_scope, { sharedMachine: sharedCallerMachine() });
+    const cacheScope = cacheDecision.scope;
+    const noCacheReuse = cacheDecision.noReuse;
+    if (noCacheReuse) {
+      console.warn(callerScopeNoReuseLog({ jobId: job.id, fault: cacheDecision.fault, runtime: runtimeKind }));
+    }
+    const llamaCppSlotKv = llamaSlots && runtimeKind !== "mlx";
+    const cacheEngine: CacheIsolationEngine = llamaCppSlotKv
+      ? "llamacpp"
+      : runtimeKind === "mlx"
+        ? "mlx"
+        : isAgentSglangRuntime()
+          ? "sglang"
+          : "vllm";
+    // Shared-prefix aux files are another caller's KV on disk: a no-reuse job neither restores nor writes them.
+    const sharedPrefixForJob = sharedPrefixKvEnabled() && !noCacheReuse;
     let preferredSlot: number;
     if (!llamaSlots) {
       preferredSlot = reserveInferenceLane(
@@ -5418,6 +5461,8 @@ async function handleJob(job: {
         sessionId: job.session_id || "",
         type: requestKind,
         auxBorrowIdleMain: localSlots,
+        callerScope: llamaCppSlotKv ? cacheScope : null,
+        kvScopeOf: slotKvScopeOf,
       });
       if (picked == null || picked === SLOT_WAIT_SESSION) {
         const deadline = Date.now() + (localSlots ? LOCAL_SLOT_WAIT_MS : 15_000);
@@ -5430,6 +5475,8 @@ async function handleJob(job: {
             sessionId: job.session_id || "",
             type: requestKind,
             auxBorrowIdleMain: localSlots,
+            callerScope: llamaCppSlotKv ? cacheScope : null,
+            kvScopeOf: slotKvScopeOf,
           });
         }
       }
@@ -5484,11 +5531,66 @@ async function handleJob(job: {
       }
     }
 
+    // One llama slot: every aux must save/restore main KV. Prefer the scheduler
+    // borrow bit; also force-preserve when kind is aux and parallel<=1 so a
+    // missing /aux session suffix cannot clobber the coding prefix (Archive 13).
+    // Severity classifiers always preserve on a single slot (Archive 15).
+    const preserveMain =
+      Boolean(llamaSlots) &&
+      runtimeKind !== "mlx" &&
+      requestKind === "aux" &&
+      (slotLease?.borrow === true ||
+        effectiveParallelSlots() <= 1 ||
+        forceAuxClassifier);
+
+    // Caller isolation on a llama.cpp slot: KV written by another scope (or of unknown origin) is erased before this
+    // request, so it can neither reuse that prefix nor time it. A preserved main slot is erased after its KV is saved
+    // (beforeRun below) and restored afterwards for its owner. An erase that fails falls back to cache_prompt=false.
+    const slotScopePlan = llamaCppSlotKv
+      ? planSlotForScope(preferredSlot, cacheScope)
+      : { erase: false, previous: null };
+    let slotIsolationFailed = false;
+    const isolateSlotForCaller = async (): Promise<void> => {
+      if (!slotScopePlan.erase || MOCK_INFERENCE) return;
+      const erased = await isolateSlotForScope({ llamaUrl, slotId: preferredSlot, plan: slotScopePlan });
+      if (erased.failed) slotIsolationFailed = true;
+      // Base-prefix hot marks and the LCP diagnostics described the erased KV.
+      clearHotBasePrefix();
+      clearSlotConversationMarks();
+      console.log(
+        JSON.stringify({
+          event: "caller_scope_slot_erase",
+          job_id: job.id,
+          slot: preferredSlot,
+          previous_scope_known: slotScopePlan.previous != null,
+          ok: erased.erased,
+          error: erased.error ?? null,
+          note: erased.erased ? "kv of another caller dropped" : "erase failed; this request runs with cache_prompt=false",
+        }),
+      );
+    };
+    // The slot now holds (or is about to hold) this caller's KV. After a failed erase its content is not known: the
+    // next scoped request erases it again rather than trusting it.
+    const noteSlotOwnedByCaller = (): void => {
+      if (slotIsolationFailed) forgetSlotKvScope(preferredSlot);
+      else noteSlotKvScope(preferredSlot, cacheScope);
+    };
+    if (llamaCppSlotKv && !preserveMain) {
+      await isolateSlotForCaller();
+      noteSlotOwnedByCaller();
+    }
+    // In scoped mode the shared base-prefix files serve the machine owner only: a colleague's job neither restores
+    // nor writes them (a restore from disk is the same timing signal as a resident slot).
+    const basePrefixForCaller =
+      basePrefixCacheEnabled() &&
+      !noCacheReuse &&
+      (cacheScope == null || job.requester_is_machine_owner === true);
+
     const kv = llamaKvTypeFingerprint();
     const chatTemplate = chatTemplateFingerprintKey(modelId);
     // Persist ASAP so READY can pre-warm even if this turn is cancelled mid-prefill.
     let incomingBaseFp = "";
-    if (split.hasBase && basePrefixCacheEnabled()) {
+    if (split.hasBase && basePrefixForCaller) {
       const saved = persistClientBasePayload({
         modelId,
         chatTemplate,
@@ -5564,7 +5666,7 @@ async function handleJob(job: {
       filename: "",
     };
 
-    if (basePrefixCacheEnabled() && split.hasBase) {
+    if (basePrefixForCaller && split.hasBase) {
       stages.mark("base_restore_start");
       send({
         type: "job_progress",
@@ -5610,6 +5712,9 @@ async function handleJob(job: {
       }
     }
 
+    // The slot still holds another caller's KV (erase failed), or this job may reuse nothing: no prompt cache.
+    if (slotIsolationFailed || noCacheReuse) cachePrompt = false;
+
     let inferenceMessages = (split.hasBase
       ? split.inferenceMessages
       : normalized) as ChatTurn[];
@@ -5635,17 +5740,6 @@ async function handleJob(job: {
         });
       });
     }
-    // One llama slot: every aux must save/restore main KV. Prefer the scheduler
-    // borrow bit; also force-preserve when kind is aux and parallel<=1 so a
-    // missing /aux session suffix cannot clobber the coding prefix (Archive 13).
-    // Severity classifiers always preserve on a single slot (Archive 15).
-    const preserveMain =
-      Boolean(llamaSlots) &&
-      runtimeKind !== "mlx" &&
-      requestKind === "aux" &&
-      (slotLease?.borrow === true ||
-        effectiveParallelSlots() <= 1 ||
-        forceAuxClassifier);
     if (forceAuxClassifier && llamaSlots && !preserveMain) {
       console.error(
         JSON.stringify({
@@ -5680,6 +5774,7 @@ async function handleJob(job: {
       cacheTypeK: kv.cacheTypeK,
       cacheTypeV: kv.cacheTypeV,
       ctx: codingCtxTokens(),
+      callerScope: cacheScope,
     });
     // Written inside the inference closures below; read through the box so the type is not
     // narrowed to the `null` initializer at the reads after them.
@@ -5709,7 +5804,7 @@ async function handleJob(job: {
         preserve_main: preserveMain,
         borrow: slotLease?.borrow ?? null,
         slot: preferredSlot,
-        shared_prefix: sharedPrefixKvEnabled(),
+        shared_prefix: sharedPrefixForJob,
         shared_prefix_enabled: sharedPrefixKvEnabled(),
         constrained: Boolean(severityConstraint?.grammar?.trim()),
         grammar_constrained_decoding: Boolean(
@@ -5751,7 +5846,15 @@ async function handleJob(job: {
         jobId: job.id,
         sessionId: job.session_id,
         preferredSlotId: preferredSlot,
-        cachePrompt,
+        // Read when the request goes out: a preserved slot's erase (beforeRun) may have failed by then. llama.cpp
+        // slots are isolated by erase; vLLM / SGLang / MLX get a per-caller `cache_salt` (a fresh random one for a
+        // no-reuse job, which on MLX also sends cache_prompt=false).
+        ...engineCacheRequest({
+          engine: cacheEngine,
+          decision: cacheDecision,
+          cachePrompt,
+          slotIsolationFailed,
+        }),
         stages,
         onDelta: (delta) => {
           touchSglangGpuLaneActivity(job.id);
@@ -5801,13 +5904,17 @@ async function handleJob(job: {
           } = { current: null };
           let savedEntryFilename: string | null = null;
           let savedPrefixTokens: number | null = null;
-          const wrapped = await withMainSlotPreserved({
+          const preserved = withMainSlotPreserved({
             llamaUrl,
             slotId: preferredSlot,
             mainKvTokensBefore: ownerBefore?.promptTokens ?? null,
             beforeRun:
-              sharedPrefixKvEnabled()
+              sharedPrefixForJob || slotScopePlan.erase
                 ? async () => {
+                    // Main KV is saved: drop another caller's KV before this aux reuses anything.
+                    await isolateSlotForCaller();
+                    noteSlotOwnedByCaller();
+                    if (!sharedPrefixForJob) return;
                     const prefixRestore = await restoreSharedPrefixIfAny({
                       llamaUrl,
                       slotId: preferredSlot,
@@ -5829,7 +5936,7 @@ async function handleJob(job: {
                 : undefined,
             run: inference,
             afterRun:
-              sharedPrefixKvEnabled()
+              sharedPrefixForJob
                 ? async (auxResult) => {
                     const promptTok = Math.max(
                       0,
@@ -5858,6 +5965,11 @@ async function handleJob(job: {
                   }
                 : undefined,
           });
+          // The aux threw: its own restore may or may not have put the owner's KV back, so the slot is unknown.
+          const wrapped = await preserved.catch((err: unknown) => {
+            forgetSlotKvScope(preferredSlot);
+            throw err;
+          });
           if (!wrapped.ran || wrapped.result == null) {
             throw new Error(
               wrapped.error || "main slot save failed; aux was not run",
@@ -5866,6 +5978,13 @@ async function handleJob(job: {
           preservedMain = wrapped.restored;
           restoreFailed = !wrapped.restored;
           preserveError = wrapped.error;
+          // Restored: the slot holds its owner's KV again. Not restored: it holds this aux's prompt.
+          if (wrapped.restored) {
+            if (slotScopePlan.previous == null) forgetSlotKvScope(preferredSlot);
+            else noteSlotKvScope(preferredSlot, slotScopePlan.previous);
+          } else {
+            noteSlotOwnedByCaller();
+          }
           const auxResult = wrapped.result;
           const prefixRestore = prefixRestoreBox.current;
           const promptTok = Math.max(0, Number(auxResult.tokensIn) || 0);
@@ -5932,7 +6051,7 @@ async function handleJob(job: {
         })()
       : await (async () => {
           // Dedicated aux slot (parallel>=2): still reuse classifier shared-prefix.
-          if (requestKind !== "aux" || !sharedPrefixKvEnabled()) {
+          if (requestKind !== "aux" || !sharedPrefixForJob) {
             return inference();
           }
           let prefixRestore: Awaited<
@@ -6148,7 +6267,7 @@ async function handleJob(job: {
           shared_prefix_restored_tokens:
             sharedPrefixMetrics?.restoredKvTokens ?? 0,
           save_success:
-            !sharedPrefixKvEnabled() || sharedPrefixSaveOk === true,
+            !sharedPrefixForJob || sharedPrefixSaveOk === true,
           ttft_ms: result.ttftMs ?? null,
           cache_n: cachedTokensReport,
           preserve_main: preserveMain,

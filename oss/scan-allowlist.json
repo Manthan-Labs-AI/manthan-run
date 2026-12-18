@@ -24,6 +24,13 @@
       "path": "apps/agent/src/index.ts",
       "contains": "lotLease",
       "reason": "Uses of the cache slot reservation from slot-kv-guard.ts (beginSlotLease, slotLease). Other uses of the word in this file still fail."
+    },
+    {
+      "scanner": "proprietary",
+      "rule": "word:lease",
+      "path": "apps/agent/src/caller-cache-scope.test.ts",
+      "contains": "lotLease",
+      "reason": "Uses of the cache slot reservation from slot-kv-guard.ts (beginSlotLease) in the caller-scope regression tests. Other uses of the word in this file still fail."
     }
   ]
 }

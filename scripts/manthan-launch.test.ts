@@ -82,7 +82,7 @@ const byId = (ms: LaunchModel[], id: string) => ms.find((m) => m.id === id)!;
 describe("arguments", () => {
   test("client, model, yes, config, debug and client args after --", () => {
     expect(parseLaunchArgs(["claude", "--model", "glm-5.3-flash", "--yes", "--debug", "--", "--resume", "-p"])).toEqual({
-      client: "claude", model: "glm-5.3-flash", yes: true, config: false, debug: true, passthrough: ["--resume", "-p"],
+      client: "claude", model: "glm-5.3-flash", yes: true, config: false, debug: true, remote: false, passthrough: ["--resume", "-p"],
     });
     expect(parseLaunchArgs(["opencode", "--config"]).config).toBe(true);
     expect(parseLaunchArgs([]).client).toBeUndefined();
@@ -374,6 +374,127 @@ describe("starting a real child process", () => {
   });
 });
 
+describe("--remote (Manthan Remote)", () => {
+  const OC = { url: "http://127.0.0.1:45124", password: `pw_${randomBytes(8).toString("hex")}` };
+  const HOOK = { hookUrl: "http://127.0.0.1:45123/hook/claude/tagtagtagtag1234", hookToken: `hk_${randomBytes(8).toString("hex")}`, waitSec: 120 };
+  const trustAll = () => ({ ok: true as const });
+  const remoteInfo = (claude: boolean, folderTrust: (folder: string) => { ok: true; notice?: string } | { ok: false; error: string } = trustAll) => (client: "claude" | "opencode") =>
+    client === "opencode" ? { opencode: OC, model: "glm-5.3-flash", folderTrust } : { ...(claude ? { claude: HOOK } : {}), model: "", folderTrust };
+
+  test("parses --remote; refuses it with --config and refuses flags that defeat approval", () => {
+    expect(parseLaunchArgs(["opencode", "--remote"]).remote).toBe(true);
+    expect(parseLaunchArgs(["opencode"]).remote).toBe(false);
+    expect(() => parseLaunchArgs(["opencode", "--remote", "--config"])).toThrow(/--config/);
+    expect(() => parseLaunchArgs(["opencode", "--remote", "--", "--auto"])).toThrow(/--auto/);
+    expect(() => parseLaunchArgs(["opencode", "--remote", "--", "--standalone"])).toThrow(/--standalone/);
+    expect(() => parseLaunchArgs(["claude", "--remote", "--", "--dangerously-skip-permissions"])).toThrow(/dangerously/);
+    expect(() => parseLaunchArgs(["claude", "--remote", "--", "--permission-mode", "bypassPermissions"])).toThrow(/permission-mode/);
+    expect(() => parseLaunchArgs(["claude", "--remote", "--", "--settings", "x.json"])).toThrow(/--settings/);
+    // Without --remote those client flags still pass through unchanged (today's behaviour).
+    expect(parseLaunchArgs(["claude", "--", "--permission-mode", "acceptEdits"]).passthrough).toEqual(["--permission-mode", "acceptEdits"]);
+  });
+
+  test("default unchanged: OpenCode 2 without --remote still starts --standalone and never reads the bridge", async () => {
+    const runs: Array<{ args: string[]; env: Record<string, string> }> = [];
+    let asked = false;
+    await launch(parseLaunchArgs(["opencode"]), {
+      apiBase: BASE, apiKey: KEY, fetchImpl: fakeFetch(modelsBody({ plan: true })), resolve: () => "/bin/opencode", openCodeMajor: () => 2,
+      remote: () => ((asked = true), remoteInfo(false)("opencode")),
+      run: async (_e, args, env) => (runs.push({ args, env }), 0),
+    }, io());
+    expect(asked).toBe(false);
+    expect(runs[0]!.args).toEqual(["--standalone"]);
+    expect(runs[0]!.env.OPENCODE_SERVER_PASSWORD).toBeUndefined();
+  });
+
+  test("default unchanged: Claude Code without --remote gets no settings, hooks or pinned mode", async () => {
+    const runs: Array<{ args: string[]; env: Record<string, string> }> = [];
+    await launch(parseLaunchArgs(["claude", "--", "--resume"]), {
+      apiBase: BASE, apiKey: KEY, fetchImpl: fakeFetch(modelsBody({ plan: true })), resolve: () => "/bin/claude",
+      remote: () => { throw new Error("must not be called"); },
+      run: async (_e, args, env) => (runs.push({ args, env }), 0),
+    }, io());
+    expect(runs[0]!.args).toEqual(["--resume"]);
+    expect(runs[0]!.env.MANTHAN_REMOTE_HOOK_TOKEN).toBeUndefined();
+  });
+
+  test("OpenCode --remote: --server at the bridge's server, password only in the child's env, no model request", async () => {
+    const runs: Array<{ args: string[]; env: Record<string, string> }> = [];
+    const seen: { url?: string } = {};
+    const out = io();
+    const code = await launch(parseLaunchArgs(["opencode", "--remote", "--debug", "--", "--continue"]), {
+      apiBase: BASE, apiKey: KEY, fetchImpl: fakeFetch(modelsBody(), seen),
+      resolve: () => "/bin/opencode", openCodeMajor: () => 2, remote: remoteInfo(false),
+      run: async (_e, args, env) => (runs.push({ args, env }), 3),
+    }, out);
+    expect(code).toBe(3);
+    expect(seen.url).toBeUndefined();
+    expect(runs[0]!.args).toEqual(["--server", OC.url, "--continue"]);
+    expect(runs[0]!.args).not.toContain("--standalone");
+    expect(runs[0]!.env).toEqual({ OPENCODE_SERVER_PASSWORD: OC.password });
+    expect(out.lines.join("\n")).not.toContain(OC.password);
+    expect(out.lines.join("\n")).toContain("OPENCODE_SERVER_PASSWORD=<hidden>");
+  });
+
+  test("OpenCode --remote needs the bridge and OpenCode 2", async () => {
+    const ctx = { apiBase: BASE, apiKey: KEY, resolve: () => "/bin/opencode", run: async () => 0 };
+    await expect(launch(parseLaunchArgs(["opencode", "--remote"]), { ...ctx, openCodeMajor: () => 2, remote: () => { throw new LaunchError("Manthan Remote is not running on this Mac."); } }, io())).rejects.toThrow(/not running/);
+    await expect(launch(parseLaunchArgs(["opencode", "--remote"]), { ...ctx, openCodeMajor: () => 1, remote: remoteInfo(false) }, io())).rejects.toThrow(/OpenCode 2/);
+  });
+
+  test("Claude Code --remote (experimental): pinned manual mode, http hooks in --settings, token only in the env", async () => {
+    const runs: Array<{ args: string[]; env: Record<string, string> }> = [];
+    const out = io();
+    await launch(parseLaunchArgs(["claude", "--remote", "--debug", "--", "--resume", "abc"]), {
+      apiBase: BASE, apiKey: KEY, fetchImpl: fakeFetch(modelsBody({ plan: true })), resolve: () => "/bin/claude", remote: remoteInfo(true),
+      run: async (_e, args, env) => (runs.push({ args, env }), 0),
+    }, out);
+    const { args, env } = runs[0]!;
+    expect(args.slice(0, 3)).toEqual(["--permission-mode", "manual", "--settings"]);
+    expect(args.slice(-2)).toEqual(["--resume", "abc"]);
+    const settings = JSON.parse(args[3]!) as { hooks: Record<string, Array<{ hooks: Array<{ type: string; url: string; headers: Record<string, string>; allowedEnvVars: string[] }> }>> };
+    expect(Object.keys(settings.hooks).sort()).toEqual(["PermissionRequest", "PostToolUse", "SessionEnd", "SessionStart", "Stop", "UserPromptSubmit"]);
+    const h = settings.hooks.PermissionRequest![0]!.hooks[0]!;
+    expect(h).toMatchObject({ type: "http", url: HOOK.hookUrl, headers: { Authorization: "Bearer $MANTHAN_REMOTE_HOOK_TOKEN" }, allowedEnvVars: ["MANTHAN_REMOTE_HOOK_TOKEN"] });
+    expect(args.join(" ")).not.toContain(HOOK.hookToken);
+    expect(args.join(" ")).not.toContain(KEY);
+    expect(env.MANTHAN_REMOTE_HOOK_TOKEN).toBe(HOOK.hookToken);
+    expect(env.ANTHROPIC_AUTH_TOKEN).toBe(KEY);
+    expect(out.lines.join("\n")).not.toContain(HOOK.hookToken);
+    expect(args).not.toContain("--dangerously-skip-permissions");
+  });
+
+  test("--remote is trust-gated like a phone-started session: an untrusted folder starts nothing (both clients)", async () => {
+    for (const client of ["opencode", "claude"] as const) {
+      const seen: string[] = [];
+      let ran = false;
+      const refuse = (folder: string) => (seen.push(folder), { ok: false as const, error: "proj has its own agent settings (.claude/settings.json). They can pre-approve tools or run code, so --remote is refused there." });
+      await expect(launch(parseLaunchArgs([client, "--remote"]), {
+        apiBase: BASE, apiKey: KEY, fetchImpl: fakeFetch(modelsBody({ plan: true })), resolve: () => `/bin/${client}`, openCodeMajor: () => 2, cwd: "/work/proj",
+        remote: remoteInfo(true, refuse),
+        run: async () => ((ran = true), 0),
+      }, io())).rejects.toThrow(/--remote is refused there/);
+      expect(seen).toEqual(["/work/proj"]);
+      expect(ran).toBe(false);
+    }
+    // A trusted folder starts, and says it follows the folder's own settings.
+    const out = io();
+    let started = false;
+    await launch(parseLaunchArgs(["opencode", "--remote"]), {
+      apiBase: BASE, apiKey: KEY, resolve: () => "/bin/opencode", openCodeMajor: () => 2, cwd: "/work/proj",
+      remote: remoteInfo(false, () => ({ ok: true, notice: "[manthan] proj has its own agent settings (opencode.json); you trusted them." })),
+      run: async () => ((started = true), 0),
+    }, out);
+    expect(started).toBe(true);
+    expect(out.lines.join("\n")).toContain("you trusted them");
+  });
+
+  test("Claude Code --remote is refused when the bridge does not have the experimental option on", async () => {
+    await expect(launch(parseLaunchArgs(["claude", "--remote"]), {
+      apiBase: BASE, apiKey: KEY, resolve: () => "/bin/claude", remote: remoteInfo(false), run: async () => 0,
+    }, io())).rejects.toThrow(/experimental/);
+  });
+});
 describe("several OpenCode installs (15 Dec 2026 bug: 1.19.6 first on PATH, 2.4.3 already migrated the database)", () => {
   const files = (list: string[]) => (p: string) => list.includes(p);
   test("all installs are found, PATH order first, without duplicates", () => {

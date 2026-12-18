@@ -1,7 +1,8 @@
 # Documentation
 
-Manthan Run turns an Apple Silicon Mac into a local inference endpoint. Start here, then follow the
-guide for your workflow.
+Manthan Run turns an Apple Silicon Mac into a local inference endpoint, and your Macs into your own
+AI cloud when you connect them to a Manthan workspace. Start here, then follow the guide for your
+workflow.
 
 ## Start running
 
@@ -16,6 +17,8 @@ guide for your workflow.
 - [Claude Code](guides/clients/claude-code.md)
 - [OpenCode](guides/clients/opencode.md)
 - [Local or connected](guides/connected-mode.md): connect a Mac to a Manthan workspace.
+- [Remote inference quick start](guides/remote-inference.md): use your Macs from other computers
+  and share them with your team.
 - [Cloud launcher](guides/launch.md): `manthan launch` for workspace models.
 
 ## Reference

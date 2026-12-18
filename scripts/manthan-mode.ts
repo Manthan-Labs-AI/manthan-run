@@ -41,7 +41,7 @@ export type RunModeResult =
 
 export const NOTICE_NO_ACCOUNT = "[manthan] No account configured: running locally. Nothing leaves this Mac.";
 export const NOTICE_EXPLICIT_LOCAL = "[manthan] Local mode (explicit): the connected account is not used.";
-export const ERROR_NO_CONNECTED_CONFIG = "No connected configuration. Run `manthan configure`.";
+export const ERROR_NO_CONNECTED_CONFIG = "No connected configuration. Run `manthan connect`.";
 export const ERROR_BOTH_FLAGS = "Use either --local or --connected, not both.";
 export const NOTICE_SAVED_LOCAL = "[manthan] Local mode (your saved choice). `manthan mode connected` switches to Manthan Cloud.";
 export const ERROR_NO_CONNECTION_SAVED = "No Manthan Cloud connection is saved on this Mac. Run `manthan connect`.";
@@ -51,7 +51,7 @@ export function invalidConfigError(configPath?: string): string {
   const where = configPath ? ` at ${configPath}` : "";
   return (
     `The configuration file${where} cannot be used (unreadable, not valid JSON, or missing the API host or key). ` +
-    "Run `manthan configure` to write it again, or `manthan run --local` to serve on this machine only."
+    "Run `manthan connect` to connect again, or `manthan run --local` to serve on this machine only."
   );
 }
 

@@ -5,6 +5,8 @@
  *   manthan launch                                     menu: Claude Code or OpenCode
  *   manthan launch claude   [--model ID] [--yes] [--debug] [-- <args for claude>]
  *   manthan launch opencode [--model ID] [--yes] [--config] [--debug] [-- <args for opencode>]
+ *   manthan launch opencode --remote                   join the running Manthan Remote bridge (see below)
+ *   manthan launch claude --remote                     EXPERIMENTAL, needs the bridge's Claude Code option
  *
  * Rules (each has a test in manthan-launch.test.ts):
  * - Authentication is the member API key `manthan connect` saved (Keychain or the 0600 file). No new
@@ -20,11 +22,19 @@
  *   `--debug` show a placeholder), never in a shell line for the person to copy.
  * - The client runs in the current folder with the terminal; its exit code is passed through.
  * - A missing client is reported with the official install command for this OS. Nothing is installed.
+ * - `--remote` (Manthan Remote, scripts/remote/): only when given. OpenCode starts with `--server` at the
+ *   bridge's OpenCode server instead of `--standalone`, so the session is visible and approvable on the
+ *   bridge page. Claude Code (experimental) starts with `--permission-mode manual` and `--settings` http
+ *   hooks to the bridge. Both are per launch (argv and the child's environment); no file of the person's
+ *   is written. Flags that would defeat remote approval (bypass modes, auto-approve, another server)
+ *   are refused. Without `--remote` nothing changes.
  */
 import { spawn, spawnSync } from "node:child_process";
 import { statSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
+import { claudeRemoteArgs, HOOK_TOKEN_ENV, OPENCODE_SERVER_PASSWORD_ENV, openCodeRemoteArgs } from "./remote/launch-remote";
+import { refusedRemoteClientArg } from "./remote/policy";
 
 export type LaunchClient = "claude" | "opencode";
 export const LAUNCH_CLIENTS: LaunchClient[] = ["claude", "opencode"];
@@ -41,6 +51,8 @@ export type LaunchArgs = {
   yes: boolean;
   config: boolean;
   debug: boolean;
+  /** `--remote`: join the running Manthan Remote bridge (scripts/remote/). */
+  remote: boolean;
   passthrough: string[];
 };
 
@@ -51,11 +63,11 @@ export class LaunchError extends Error {
   }
 }
 
-export const LAUNCH_USAGE = "Use: manthan launch [claude|opencode] [--model <id>] [--yes] [--config] [--debug] [-- <client args>]";
+export const LAUNCH_USAGE = "Use: manthan launch [claude|opencode] [--model <id>] [--yes] [--config] [--remote] [--debug] [-- <client args>]";
 
 /** Arguments after `manthan launch`. Everything after `--` goes to the client unchanged. */
 export function parseLaunchArgs(argv: string[]): LaunchArgs {
-  const out: LaunchArgs = { yes: false, config: false, debug: false, passthrough: [] };
+  const out: LaunchArgs = { yes: false, config: false, debug: false, remote: false, passthrough: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]!;
     if (a === "--") {
@@ -85,6 +97,10 @@ export function parseLaunchArgs(argv: string[]): LaunchArgs {
       out.debug = true;
       continue;
     }
+    if (a === "--remote") {
+      out.remote = true;
+      continue;
+    }
     if (!a.startsWith("-") && !out.client) {
       const c = a.toLowerCase();
       if (c === "claude" || c === "claude-code") out.client = "claude";
@@ -100,6 +116,15 @@ export function parseLaunchArgs(argv: string[]): LaunchArgs {
   }
   if (out.config && out.client === "claude") {
     throw new LaunchError("--config prints the OpenCode configuration: use `manthan launch opencode --config`.");
+  }
+  if (out.remote && out.config) throw new LaunchError("--remote starts a client; it cannot be combined with --config.");
+  if (out.remote && out.client) {
+    const bad = refusedRemoteClientArg(out.client, out.passthrough);
+    if (bad) {
+      throw new LaunchError(out.client === "claude"
+        ? `With --remote, Manthan pins Claude Code's permission mode and adds its own settings, so "${bad}" cannot be passed.`
+        : `With --remote, OpenCode joins the Manthan Remote server and asks before each edit or command, so "${bad}" cannot be passed.`);
+    }
   }
   return out;
 }
@@ -383,10 +408,11 @@ export function openCodeArgs(passthrough: string[], major: 1 | 2 | null, model: 
   return [];
 }
 
-/** The variables shown by `--debug`, with the key replaced. */
-export function redactEnv(env: Record<string, string>, apiKey: string): Record<string, string> {
+/** The variables shown by `--debug`, with the key (and any other secret given) replaced. */
+export function redactEnv(env: Record<string, string>, apiKey: string, ...secrets: string[]): Record<string, string> {
+  const hide = [apiKey, ...secrets].filter((s) => s.length > 0);
   const out: Record<string, string> = {};
-  for (const [k, v] of Object.entries(env)) out[k] = apiKey && v.includes(apiKey) ? v.split(apiKey).join(REDACTED) : v;
+  for (const [k, v] of Object.entries(env)) out[k] = hide.reduce((acc, s) => (acc.includes(s) ? acc.split(s).join(REDACTED) : acc), v);
   return out;
 }
 
@@ -591,6 +617,29 @@ export type LaunchContext = {
   platform?: NodeJS.Platform;
   /** The installed OpenCode's major version (default: `opencode --version`). */
   openCodeMajor?: (exe: string) => 1 | 2 | null;
+  /**
+   * `--remote` only: how to join the running Manthan Remote bridge (scripts/manthan-remote.ts
+   * remoteLaunchInfo). Throws a LaunchError when the bridge is not running.
+   */
+  remote?: (client: LaunchClient) => RemoteLaunchInfo;
+  /** The folder the client starts in (default: the current directory). */
+  cwd?: string;
+};
+
+/** What a remote-enabled launch needs from the running bridge (read from its 0600 files). */
+export type RemoteLaunchInfo = {
+  /** The bridge's shared OpenCode server. */
+  opencode?: { url: string; password: string };
+  /** Claude Code hooks (experimental): the bridge's hook URL for this launch and its derived token. */
+  claude?: { hookUrl: string; hookToken: string; waitSec: number };
+  /** The model the bridge's OpenCode server is configured with. */
+  model: string;
+  /**
+   * The same project trust gate as a phone-started session (scripts/remote/state.ts projectTrust): a folder with its
+   * own agent settings, hooks, MCP servers or plugins is refused unless the owner trusted it on this Mac with
+   * `manthan remote projects trust` and its content hash still matches. `notice`: printed when trusted.
+   */
+  folderTrust: (folder: string) => { ok: true; notice?: string } | { ok: false; error: string };
 };
 
 /** Pick the model: `--model`, else the menu (interactive), else the default; pay-as-you-go needs an explicit act. */
@@ -644,6 +693,7 @@ export async function launch(args: LaunchArgs, ctx: LaunchContext, io: LaunchIO)
     }
   }
   if (!args.config && !exe) throw new LaunchError(installGuidance(client, ctx.platform ?? process.platform), 127);
+  if (args.remote) return launchRemote(client, exe!, args, ctx, io);
 
   const models = await fetchLaunchModels({ apiBase: ctx.apiBase, apiKey: ctx.apiKey, enterpriseId: ctx.enterpriseId, fetchImpl: ctx.fetchImpl });
   const model = await pickModel(args, models, io);
@@ -665,4 +715,46 @@ export async function launch(args: LaunchArgs, ctx: LaunchContext, io: LaunchIO)
   }
   io.log(`[manthan] Starting ${CLIENT_LABEL[client]} with ${model.id} (${ACCESS_LABEL[model.access]}) in ${process.cwd()}`);
   return (ctx.run ?? runClient)(exe!, childArgs, env);
+}
+
+/**
+ * `manthan launch <client> --remote`: the same client, joined to the running Manthan Remote bridge.
+ * Everything is per launch: argv and the child's environment. See the header for the rules.
+ */
+async function launchRemote(client: LaunchClient, exe: string, args: LaunchArgs, ctx: LaunchContext, io: LaunchIO): Promise<number> {
+  const bad = refusedRemoteClientArg(client, args.passthrough);
+  if (bad) throw new LaunchError(`"${bad}" cannot be passed with --remote.`);
+  if (!ctx.remote) throw new LaunchError("Manthan Remote is not available in this build.");
+  const info = ctx.remote(client);
+  // Trust gate (17 Dec 2026): a session joined to Manthan Remote is approvable from the phone, so a
+  // folder whose own settings can pre-approve tools or run code is refused here exactly as for a phone-started one.
+  const cwd = ctx.cwd ?? process.cwd();
+  const trust = info.folderTrust(cwd);
+  if (!trust.ok) throw new LaunchError(trust.error);
+  if (trust.notice) io.log(trust.notice);
+  if (client === "opencode") {
+    if (!info.opencode) throw new LaunchError("Manthan Remote has no OpenCode server running (it starts one only for a supported OpenCode 2 with the default driver). Run `manthan remote status`.");
+    const major = (ctx.openCodeMajor ?? readOpenCodeMajor)(exe);
+    if (major !== 2) throw new LaunchError("`manthan launch opencode --remote` needs OpenCode 2.");
+    const env = { [OPENCODE_SERVER_PASSWORD_ENV]: info.opencode.password };
+    const childArgs = openCodeRemoteArgs(info.opencode.url, args.passthrough);
+    if (args.debug) {
+      io.log(`[manthan] OpenCode: ${exe} ${childArgs.join(" ")}`);
+      for (const [k, v] of Object.entries(redactEnv(env, ctx.apiKey, info.opencode.password))) io.log(`[manthan]   ${k}=${v}`);
+    }
+    if (args.model) io.log(`[manthan] --model is ignored with --remote: the Manthan Remote server uses ${info.model}.`);
+    io.log(`[manthan] Starting OpenCode on the Manthan Remote server (${info.model}) in ${cwd}. This session is visible and approvable on the Manthan Remote page.`);
+    return (ctx.run ?? runClient)(exe, childArgs, env);
+  }
+  if (!info.claude) throw new LaunchError("Claude Code with --remote is experimental: start the bridge with `MANTHAN_REMOTE_CLAUDE=1 manthan remote` first.");
+  const models = await fetchLaunchModels({ apiBase: ctx.apiBase, apiKey: ctx.apiKey, enterpriseId: ctx.enterpriseId, fetchImpl: ctx.fetchImpl });
+  const model = await pickModel(args, models, io);
+  const env = { ...claudeEnv({ apiBase: ctx.apiBase, apiKey: ctx.apiKey, model, enterpriseId: ctx.enterpriseId }), [HOOK_TOKEN_ENV]: info.claude.hookToken };
+  const childArgs = claudeRemoteArgs(info.claude.hookUrl, info.claude.waitSec, args.passthrough);
+  if (args.debug) {
+    io.log(`[manthan] Claude Code: ${exe} ${childArgs.join(" ")}`);
+    for (const [k, v] of Object.entries(redactEnv(env, ctx.apiKey, info.claude.hookToken))) io.log(`[manthan]   ${k}=${v}`);
+  }
+  io.log(`[manthan] Starting Claude Code with ${model.id} (${ACCESS_LABEL[model.access]}) in ${cwd}, joined to Manthan Remote (experimental): permission mode manual, approvals also on the Manthan Remote page.`);
+  return (ctx.run ?? runClient)(exe, childArgs, env);
 }

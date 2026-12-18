@@ -36,6 +36,14 @@
       "reason": "Default endpoint of the optional connected mode. One module only."
     },
     {
+      "host": "api.manthanlabs.io",
+      "onlyIn": [
+        "README.md",
+        "docs/**/*.md"
+      ],
+      "reason": "The public API base URL (https://api.manthanlabs.io/v1) in the README and the markdown guides, so a reader can call their workspace from another computer. Markdown only; in code the host stays in the one connected-defaults module."
+    },
+    {
       "host": "manthanlabs.io",
       "onlyIn": [
         ".github/**",

@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" width="960" height="440" role="img" aria-labelledby="t d">
+  <title id="t">Build your own AI cloud with Manthan Run</title>
+  <desc id="d">Laptops, scripts, coding tools and teammates call the Manthan API with one workspace key. The API routes each request to a Mac in the workspace that serves the model. Each Mac keeps one outbound encrypted connection and serves models locally on 127.0.0.1.</desc>
+  <style>
+    .box{fill:#ffffff;stroke:#111111;stroke-width:1.5;rx:12}
+    .api{fill:#111111}
+    .t{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;fill:#111111}
+    .tw{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;fill:#ffffff}
+    .h{font-size:15px;font-weight:600}
+    .s{font-size:12px;fill:#555555}
+    .sw{font-size:12px;fill:#d0d0d0}
+    .ln{stroke:#111111;stroke-width:1.5;fill:none}
+    .dash{stroke:#111111;stroke-width:1.5;fill:none;stroke-dasharray:5 5}
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#111111"/>
+    </marker>
+  </defs>
+  <rect width="960" height="440" fill="#f6f6f4"/>
+
+  <text x="30" y="40" class="t h">Anywhere</text>
+  <text x="30" y="58" class="t s">one workspace API key</text>
+  <rect x="30" y="80" width="230" height="56" class="box" rx="12"/><text x="48" y="104" class="t h">Your other laptop</text><text x="48" y="123" class="t s">curl, SDKs, apps</text>
+  <rect x="30" y="150" width="230" height="56" class="box" rx="12"/><text x="48" y="174" class="t h">Coding tools</text><text x="48" y="193" class="t s">Claude Code, OpenCode</text>
+  <rect x="30" y="220" width="230" height="56" class="box" rx="12"/><text x="48" y="244" class="t h">Teammates</text><text x="48" y="263" class="t s">their own keys, RBAC per request</text>
+  <rect x="30" y="290" width="230" height="56" class="box" rx="12"/><text x="48" y="314" class="t h">Scripts and services</text><text x="48" y="333" class="t s">OpenAI and Anthropic APIs</text>
+
+  <rect x="365" y="130" width="230" height="170" rx="14" class="api"/>
+  <text x="385" y="163" class="tw h">Manthan API</text>
+  <text x="385" y="185" class="tw sw">your workspace API, /v1</text>
+  <text x="385" y="214" class="tw sw">checks the key and role</text>
+  <text x="385" y="234" class="tw sw">routes to a Mac you own or share</text>
+  <text x="385" y="254" class="tw sw">or to hosted models, if you choose</text>
+  <text x="385" y="282" class="tw sw">relays; no inference fee on your Macs</text>
+
+  <path d="M260 108 L365 175" class="ln" marker-end="url(#a)"/>
+  <path d="M260 178 L365 198" class="ln" marker-end="url(#a)"/>
+  <path d="M260 248 L365 230" class="ln" marker-end="url(#a)"/>
+  <path d="M260 318 L365 258" class="ln" marker-end="url(#a)"/>
+
+  <text x="700" y="40" class="t h">Your Macs</text>
+  <text x="700" y="58" class="t s">manthan run, outbound connection only</text>
+  <rect x="700" y="80" width="230" height="76" class="box" rx="12"/><text x="718" y="104" class="t h">Studio Mac</text><text x="718" y="123" class="t s">Gemma 4 26B, shared with team</text><text x="718" y="142" class="t s">server on 127.0.0.1</text>
+  <rect x="700" y="182" width="230" height="76" class="box" rx="12"/><text x="718" y="206" class="t h">Laptop</text><text x="718" y="225" class="t s">Qwen 3.5 9B, --no-share</text><text x="718" y="244" class="t s">server on 127.0.0.1</text>
+  <rect x="700" y="284" width="230" height="76" class="box" rx="12"/><text x="718" y="308" class="t h">Office Mac</text><text x="718" y="327" class="t s">Qwen3 Coder 30B</text><text x="718" y="346" class="t s">server on 127.0.0.1</text>
+
+  <path d="M700 118 L595 185" class="dash" marker-start="url(#a)" marker-end="url(#a)"/>
+  <path d="M700 220 L595 215" class="dash" marker-start="url(#a)" marker-end="url(#a)"/>
+  <path d="M700 322 L595 250" class="dash" marker-start="url(#a)" marker-end="url(#a)"/>
+  <text x="365" y="392" class="t s">dashed: one outbound encrypted connection per Mac (port 443); no inbound ports</text>
+  <text x="30" y="420" class="t s">Local mode: manthan serve answers on the Mac itself with no account and contacts no Manthan server.</text>
+</svg>

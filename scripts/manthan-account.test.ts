@@ -11,10 +11,13 @@ import { KEYCHAIN_SERVICE, keychainAccount, keychainStore, keychainUsable, type 
 import {
   AccountError,
   apiKeyOf,
+  connectedNextSteps,
+  DISCONNECTED_MESSAGE,
   formatStatus,
   migrateKeyToKeychain,
   readConfigRecord,
   redeemInstallCode,
+  remoteUseLines,
   removeStoredKey,
   renderSelector,
   selectorStep,
@@ -303,5 +306,36 @@ describe("connected start: the key is not in the environment children inherit", 
       for (const k of Object.keys(process.env)) if (!(k in keep)) delete process.env[k];
       Object.assign(process.env, keep);
     }
+  });
+});
+
+describe("onboarding lines (personal AI cloud)", () => {
+  test("after connect: the next steps name run, --no-share and launch", () => {
+    const t = connectedNextSteps();
+    expect(t).toContain("`manthan run`");
+    expect(t).toContain("--no-share");
+    expect(t).toContain("manthan launch claude");
+    expect(t).not.toMatch(/\u2014|\u2013/);
+  });
+
+  test("a connected run says who it serves and how to call it from another computer", () => {
+    const shared = remoteUseLines({ apiOrigin: "https://api.example.test/", model: "qwen3.5-9b", shared: true });
+    expect(shared).toContain("Shared with your workspace");
+    expect(shared).toContain("--no-share keeps it for you");
+    expect(shared).toContain("https://api.example.test/v1 with a workspace API key");
+    expect(shared).toContain('model "qwen3.5-9b@byoc"');
+    const priv = remoteUseLines({ apiOrigin: "https://api.example.test", model: "qwen3.5-9b", shared: false });
+    expect(priv).toContain("Private: only you can use this Mac");
+    expect(priv).not.toContain("Shared with your workspace");
+    for (const s of [shared, priv]) {
+      expect(s).not.toMatch(/\u2014|\u2013/);
+      // No internal word for the organisation in customer output.
+      expect(s).not.toMatch(/enterprise/i);
+    }
+  });
+
+  test("disconnect says the key stays valid until revoked in the console", () => {
+    expect(DISCONNECTED_MESSAGE).toContain("Models and settings are kept");
+    expect(DISCONNECTED_MESSAGE).toContain("still works until you revoke it under API keys");
   });
 });

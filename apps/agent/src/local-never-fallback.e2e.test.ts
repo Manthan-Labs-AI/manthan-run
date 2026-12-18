@@ -158,7 +158,7 @@ describe("connected mode never falls back to local", () => {
     home = isolatedHome();
     child = spawnCli(["run", CATALOG_MODEL, "--connected", "--yes"], home);
     expect(await child.exited).toBe(2);
-    expect(child.output()).toContain("No connected configuration. Run `manthan configure`.");
+    expect(child.output()).toContain("No connected configuration. Run `manthan connect`.");
     expect(existsSync(join(home.stateDir, "local-server.json"))).toBe(false);
   }, 30_000);
 

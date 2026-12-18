@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>Manthan Remote</title>
+<style>
+  :root { --fg:#111; --muted:#666; --line:#e4e4e4; --bg:#fafafa; --card:#fff; --accent:#111; --warn:#b3261e; }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color:var(--fg); background:var(--bg); }
+  header { position:sticky; top:0; background:var(--card); border-bottom:1px solid var(--line); padding:10px 14px; display:flex; gap:8px; align-items:center; z-index:2; }
+  header b { flex:1; }
+  .pill { font-size:12px; padding:2px 8px; border:1px solid var(--line); border-radius:99px; color:var(--muted); display:inline-block; }
+  main { padding:12px 14px 170px; max-width:760px; margin:0 auto; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:12px; }
+  .card h2 { font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin:0 0 8px; }
+  select, textarea, button { font:inherit; }
+  select, textarea { width:100%; padding:10px; border:1px solid var(--line); border-radius:10px; background:#fff; }
+  button { padding:10px 14px; border-radius:10px; border:1px solid var(--accent); background:var(--accent); color:#fff; cursor:pointer; }
+  button:disabled { opacity:.4; cursor:default; }
+  button.secondary { background:#fff; color:var(--fg); border-color:var(--line); }
+  button.danger { background:#fff; color:var(--warn); border-color:var(--warn); }
+  .row { display:flex; gap:8px; align-items:center; }
+  .row > * { flex:1; }
+  .sessions button { width:100%; text-align:left; margin-bottom:6px; background:#fff; color:var(--fg); border-color:var(--line); }
+  .sessions button.active { border-color:var(--accent); border-width:2px; }
+  .wait { color:var(--warn); font-weight:600; }
+  #log { white-space:pre-wrap; word-break:break-word; font: 13px/1.45 ui-monospace, Menlo, monospace; min-height:3em; }
+  .tool { border-left:3px solid var(--accent); padding-left:8px; margin:6px 0; color:var(--muted); }
+  .you { color:var(--muted); margin:6px 0; }
+  footer { position:fixed; left:0; right:0; bottom:0; background:var(--card); border-top:1px solid var(--line); padding:10px 14px calc(10px + env(safe-area-inset-bottom)); }
+  footer .row { max-width:760px; margin:0 auto; align-items:stretch; }
+  .actions { flex:0 0 auto; display:flex; flex-direction:column; gap:6px; }
+  #sheet { position:fixed; left:0; right:0; bottom:0; background:var(--card); border-top:2px solid var(--accent); padding:16px 16px calc(16px + env(safe-area-inset-bottom)); display:none; z-index:3; box-shadow:0 -6px 24px rgba(0,0,0,.12); }
+  #sheet pre { max-height:35vh; overflow:auto; background:var(--bg); padding:8px; border-radius:8px; font-size:12px; white-space:pre-wrap; word-break:break-word; }
+  .note { color:var(--muted); font-size:13px; }
+</style>
+</head>
+<body>
+<header><b>Manthan Remote</b><span class="pill" id="conn">offline</span></header>
+<main>
+  <div class="card">
+    <h2>This Mac</h2>
+    <div id="machine" class="note">Connecting...</div>
+  </div>
+  <div class="card">
+    <h2>New session</h2>
+    <div class="row">
+      <select id="agent" aria-label="Agent"></select>
+      <select id="project" aria-label="Project"></select>
+    </div>
+    <div class="row" style="margin-top:8px"><button id="new">Start</button></div>
+  </div>
+  <div class="card sessions"><h2>Sessions</h2><div id="sessions" class="note">None yet.</div></div>
+  <div class="card"><div id="title" style="font-weight:600;margin-bottom:6px">No session selected</div><div id="log"></div></div>
+</main>
+<footer><div class="row">
+  <textarea id="prompt" rows="2" placeholder="Prompt (sent to the agent as typed)"></textarea>
+  <div class="actions">
+    <button id="send">Send</button>
+    <button id="stop" class="danger">Stop</button>
+    <button id="resume" class="secondary">Resume</button>
+    <button id="close" class="secondary">Close</button>
+  </div>
+</div></footer>
+<div id="sheet" role="dialog" aria-modal="true">
+  <div style="font-weight:600" id="sheetTitle">Approval needed</div>
+  <pre id="sheetBody"></pre>
+  <div class="row"><button id="deny" class="danger">Deny</button><button id="allow">Allow once</button></div>
+</div>
+<script>
+(function () {
+  var token = new URLSearchParams(location.hash.slice(1)).get("token") || sessionStorage.getItem("manthan-remote-token") || "";
+  if (token) sessionStorage.setItem("manthan-remote-token", token);
+  history.replaceState(null, "", location.pathname); // keep the token out of the visible URL and history
+  var $ = function (id) { return document.getElementById(id); };
+  var ws = null, nextId = 1, current = null, info = null;
+  var pending = new Map(), sessions = new Map(), transcripts = new Map(), lastSeq = new Map(), perms = new Map();
+  var AGENT = { claude: "Claude Code (experimental)", opencode: "OpenCode" };
+  function call(method, params) {
+    return new Promise(function (resolve, reject) {
+      var id = nextId++;
+      pending.set(id, { resolve: resolve, reject: reject });
+      ws.send(JSON.stringify({ id: id, method: method, params: params }));
+    });
+  }
+  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function waiting(sid) { var w = false; perms.forEach(function (p) { if (p.sessionId === sid) w = true; }); return w; }
+  function render() {
+    var box = $("sessions");
+    box.innerHTML = sessions.size ? "" : "None yet.";
+    var list = Array.from(sessions.values()).sort(function (a, b) { return (waiting(b.sessionId) ? 1 : 0) - (waiting(a.sessionId) ? 1 : 0) || b.created - a.created; });
+    list.forEach(function (s) {
+      var b = document.createElement("button");
+      b.className = s.sessionId === current ? "active" : "";
+      b.innerHTML = esc((AGENT[s.agent] || s.agent) + " - " + s.label + " - " + s.state + (s.origin === "terminal" ? " - terminal" : "")) + (waiting(s.sessionId) ? ' <span class="wait">waiting for you</span>' : "");
+      b.onclick = function () { current = s.sessionId; render(); };
+      box.appendChild(b);
+    });
+    var s = sessions.get(current);
+    $("title").textContent = s ? (AGENT[s.agent] || s.agent) + " in " + s.label + " (" + s.state + ")" + (s.origin === "terminal" ? ", started in a terminal" : "") : "No session selected";
+    $("log").innerHTML = (transcripts.get(current) || []).join("");
+    var canPrompt = !!s && s.canPrompt && s.state !== "ended";
+    $("prompt").disabled = !canPrompt; $("send").disabled = !canPrompt;
+    $("prompt").placeholder = s && !s.canPrompt ? "Type in the terminal for this session; approvals work here" : "Prompt (sent to the agent as typed)";
+    $("stop").disabled = !s || !s.canPrompt || s.state !== "running";
+    $("resume").disabled = !s || s.state !== "ended";
+    $("close").disabled = !s || s.state === "ended";
+    var p = null; perms.forEach(function (x) { if (!p && x.sessionId === current) p = x; });
+    $("sheet").style.display = p ? "block" : "none";
+    if (p) { $("sheetTitle").textContent = "Allow " + p.toolName + "?"; $("sheetBody").textContent = JSON.stringify(p.input, null, 2); }
+  }
+  function onEvent(sid, seq, e) {
+    if ((lastSeq.get(sid) || 0) >= seq) return;
+    lastSeq.set(sid, seq);
+    var t = transcripts.get(sid) || []; transcripts.set(sid, t);
+    var s = sessions.get(sid);
+    if (!s) { s = { sessionId: sid, agent: "?", label: "?", state: "?", origin: "bridge", canPrompt: true, created: Date.now() }; sessions.set(sid, s); }
+    if (e.kind === "message_chunk") t.push(esc(e.text));
+    else if (e.kind === "user_message") t.push('<div class="you">&gt; ' + esc(e.text) + "</div>");
+    else if (e.kind === "tool_call") t.push('<div class="tool">' + esc("tool " + e.title + (e.toolKind ? " (" + e.toolKind + ")" : "")) + "</div>");
+    else if (e.kind === "tool_call_update") t.push('<div class="tool">' + esc("tool " + e.status) + "</div>");
+    else if (e.kind === "permission_request") perms.set(e.requestId, Object.assign({ sessionId: sid }, e));
+    else if (e.kind === "permission_resolved") perms.delete(e.requestId);
+    else if (e.kind === "turn_end") { t.push("\n[turn end: " + esc(e.stopReason) + "]\n"); perms.forEach(function (p, k) { if (p.sessionId === sid) perms.delete(k); }); }
+    else if (e.kind === "error") t.push('<div class="tool">' + esc("error: " + e.message) + "</div>");
+    else if (e.kind === "status") s.state = e.state;
+    render();
+  }
+  function refresh() {
+    return call("session/list").then(function (list) {
+      return Promise.all(list.map(function (s) {
+        sessions.set(s.sessionId, s);
+        return call("session/attach", { sessionId: s.sessionId, sinceSeq: lastSeq.get(s.sessionId) || 0 }).then(function (a) {
+          a.events.forEach(function (ev) { onEvent(s.sessionId, ev.seq, ev.event); });
+        });
+      }));
+    }).then(render);
+  }
+  function connect() {
+    ws = new WebSocket("ws://" + location.host + "/ws");
+    ws.onopen = function () { ws.send(JSON.stringify({ type: "auth", token: token })); };
+    ws.onclose = function (e) {
+      $("conn").textContent = e.code === 4401 ? "token refused: open the link `manthan remote` printed" : "offline";
+      if (e.code !== 4401) setTimeout(connect, 1500);
+    };
+    ws.onmessage = function (m) {
+      var msg = JSON.parse(m.data);
+      if (msg.type === "auth_ok") {
+        $("conn").textContent = "connected";
+        call("machine/info").then(function (i) {
+          info = i;
+          var a = i.agents;
+          $("machine").textContent = "Model " + i.model + ". OpenCode " + (a.opencode.version || "not installed") + " (" + a.opencode.driver + (a.opencode.usable ? "" : ", not usable: " + a.opencode.reason) + "). Claude Code " + (a.claude.version || "not installed") + (a.claude.enabled ? " (experimental)" : " (off)") + ". Sessions running " + i.liveAgentProcesses + " of " + i.maxAgentProcesses + " agent processes.";
+          $("agent").innerHTML = "";
+          ["opencode", "claude"].forEach(function (k) {
+            var o = document.createElement("option"); o.value = k; o.textContent = AGENT[k];
+            o.disabled = !a[k].usable; $("agent").appendChild(o);
+          });
+          return call("project/list");
+        }).then(function (ps) {
+          $("project").innerHTML = ps.map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(p.label) + "</option>"; }).join("");
+          return refresh();
+        });
+        return;
+      }
+      if (msg.type === "event") return onEvent(msg.sessionId, msg.seq, msg.event);
+      if (msg.type === "session") { sessions.set(msg.session.sessionId, Object.assign(sessions.get(msg.session.sessionId) || {}, msg.session)); return render(); }
+      var p = pending.get(msg.id); if (!p) return; pending.delete(msg.id);
+      if (msg.error) { p.reject(new Error(msg.error)); alert(msg.error); } else p.resolve(msg.result);
+    };
+  }
+  $("new").onclick = function () {
+    call("session/new", { agent: $("agent").value, projectId: $("project").value }).then(function (s) { sessions.set(s.sessionId, s); current = s.sessionId; render(); });
+  };
+  $("send").onclick = function () {
+    var text = $("prompt").value; if (!current || !text) return;
+    call("session/prompt", { sessionId: current, text: text }).then(function () { $("prompt").value = ""; });
+  };
+  $("stop").onclick = function () { if (current) call("session/cancel", { sessionId: current }); };
+  $("resume").onclick = function () { if (current) call("session/resume", { sessionId: current }).then(function (s) { sessions.set(s.sessionId, s); render(); }); };
+  $("close").onclick = function () { if (current) call("session/close", { sessionId: current }); };
+  function reply(allow) {
+    var p = null; perms.forEach(function (x) { if (!p && x.sessionId === current) p = x; }); if (!p) return;
+    var o = p.options.find(function (x) { return x.kind === (allow ? "allow_once" : "reject_once"); });
+    if (o) call("session/permission_reply", { sessionId: current, requestId: p.requestId, optionId: o.optionId });
+  }
+  $("allow").onclick = function () { reply(true); };
+  $("deny").onclick = function () { reply(false); };
+  connect();
+})();
+</script>
+</body>
+</html>

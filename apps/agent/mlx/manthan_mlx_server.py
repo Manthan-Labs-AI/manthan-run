@@ -1739,6 +1739,7 @@ def _handle_chat(body: dict[str, Any], args, model, tokenizer, write) -> tuple[i
         str(args.kv_bits),
         _render_kwargs(body),
         engine=_engine_identity(args),
+        cache_salt=body.get("cache_salt") if isinstance(body.get("cache_salt"), str) else None,
     )
     STATE["fp"] = fp
     use_cache = body.get("cache_prompt") is not False

@@ -52,14 +52,14 @@ export function loadDenylist(file: string): DenylistInput | null {
         return typeof o.name === "string" && typeof o.regex === "string" ? [{ name: o.name, regex: o.regex }] : [];
       })
     : [];
-  const host = raw.allowedCloudHost as { host?: unknown; onlyIn?: unknown } | undefined;
+  const host = raw.allowedCloudHost as { host?: unknown; onlyIn?: unknown; docsOnlyIn?: unknown } | undefined;
   return {
     strings: strs(raw.forbiddenStrings),
     patterns,
     paths: strs(raw.forbiddenPaths),
     pathPatterns: strs(raw.forbiddenPathPatterns),
     importRoots: strs(raw.forbiddenImportRoots),
-    allowedHost: host && typeof host.host === "string" ? { host: host.host, onlyIn: strs(host.onlyIn) } : undefined,
+    allowedHost: host && typeof host.host === "string" ? { host: host.host, onlyIn: strs(host.onlyIn), docsOnlyIn: strs(host.docsOnlyIn) } : undefined,
   };
 }
 

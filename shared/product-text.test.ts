@@ -53,4 +53,21 @@ describe("product text", () => {
     expect(h.connectLines).toBe("");
     expect(h.researchLines).toBe("");
   });
+
+  test("public messages send users to `manthan connect` (checked before saving), never to the older configure", () => {
+    const t = NEUTRAL_PRODUCT_TEXT;
+    for (const code of ["AUTH_FAILED", "CONFIG_MISSING", "API_UNREACHABLE"] as const) {
+      expect(t.errorActions[code]).not.toContain("manthan configure");
+    }
+    expect(t.errorActions.AUTH_FAILED).toContain("manthan connect");
+    expect(t.errorActions.CONFIG_MISSING).toContain("manthan connect");
+    expect(t.machineCredential.missing).toContain("manthan connect");
+    expect(t.machineCredential.placeholder).toContain("manthan connect");
+    const h = t.help({ configPath: "/cfg", apiHost: "host.example" });
+    expect(h.connectedExamples).toContain("manthan connect --code <install code>");
+    expect(h.connectedExamples).not.toContain("manthan configure");
+    expect(h.configureLine).toContain("prefer `manthan connect`");
+    expect(h.firstTime).toContain("other computers");
+    for (const s of allNeutralStrings()) expect(s).not.toMatch(/\u2014|\u2013/);
+  });
 });

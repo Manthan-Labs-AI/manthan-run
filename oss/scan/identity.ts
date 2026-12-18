@@ -90,8 +90,13 @@ export function scanIdentity(tree: ScanTree, inputs: ScanInputs): Finding[] {
     for (const s of deny.strings) if (lowerPath.includes(s)) out.push({ scanner: SCANNER, rule: "denylist-string-in-path", file: file.path, line: 0, detail: maskValue(s) });
     const lines = tree.lines(file);
     if (!lines) continue; // binaries are covered by the build-metadata scanner
-    // The host allowlist names the cloud host by definition.
-    const hostAllowedHere = !!allowedHost && (file.path === "oss/host-allowlist.json" || allowedHost.onlyIn.some((g) => globMatch(g, file.path)));
+    // The host allowlist names the cloud host by definition. Public markdown (README, docs) may name it as the API base
+    // URL (docsOnlyIn, decision D3, 17 Dec 2026); only a .md file qualifies, whatever the globs say.
+    const hostAllowedHere =
+      !!allowedHost &&
+      (file.path === "oss/host-allowlist.json" ||
+        allowedHost.onlyIn.some((g) => globMatch(g, file.path)) ||
+        (file.path.endsWith(".md") && (allowedHost.docsOnlyIn ?? []).some((g) => globMatch(g, file.path))));
     for (let i = 0; i < lines.length; i++) {
       const text = lines[i]!;
       const add = (rule: string, detail: string) => out.push({ scanner: SCANNER, rule, file: file.path, line: i + 1, detail });

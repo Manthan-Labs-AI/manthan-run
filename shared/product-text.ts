@@ -52,16 +52,19 @@ export type ProductText = {
 
 export const NEUTRAL_PRODUCT_TEXT: ProductText = {
   help: ({ configPath }) => ({
-    configureLine: "  manthan configure   Connected mode only: set the account (organisation id, API host, API key)",
+    configureLine:
+      "  manthan configure   Older setup: writes the organisation id, API host and key without checking them\n                      (prefer `manthan connect`)",
     connectLines: "",
     firstTime: `First time: install with install.sh or build from source (see the README), then
 \`manthan pull qwen3.5-4b\` and \`manthan serve qwen3.5-4b\`.
 Config file (connected mode only): ${configPath}
 
-Connected mode is optional and needs a Manthan account API key. Local mode needs no account.`,
+Connected mode is optional and needs a Manthan workspace. Local mode needs no account.
+To use this Mac from other computers or share it with your team: \`manthan connect --code <install code>\`
+(create the code in the Manthan console), then \`manthan run\`.`,
     noShareLine: "  --no-share             Connected mode: keep this Mac private to you (default: shared with your organisation)",
     researchLines: "",
-    connectedExamples: "  manthan configure\n",
+    connectedExamples: "  manthan connect --code <install code>\n  manthan run --no-share\n  manthan status --check\n  manthan launch claude\n",
     configureExample: "",
   }),
   configure: {
@@ -86,9 +89,9 @@ Connected mode is optional and needs a Manthan account API key. Local mode needs
       "This is not a memory problem. Run `manthan update` to get a fixed runtime. For details run the same command with --verbose.",
     MEMORY_TOO_LOW: "Close other apps or choose a smaller model from `manthan models`.",
     MODEL_UNSUPPORTED: "Run `manthan models` and pick one listed for this machine.",
-    AUTH_FAILED: "Run `manthan configure` and paste a valid account API key.",
-    API_UNREACHABLE: "Check network / VPN, then confirm the API host in `manthan configure`.",
-    CONFIG_MISSING: "Run `manthan configure`, then `manthan run --connected`. For local use: `manthan serve <model>`.",
+    AUTH_FAILED: "Run `manthan connect` with a new install code or key from the Manthan console.",
+    API_UNREACHABLE: "Check network / VPN, then run `manthan status --check`.",
+    CONFIG_MISSING: "Run `manthan connect`, then `manthan run --connected`. For local use: `manthan serve <model>`.",
     CLI_UPDATE_FAILED: `Check network access and try \`manthan update\` again, or download the latest release from ${MANTHAN_PUBLIC_REPO_URL}/releases.`,
     UNKNOWN: "Try again. For details run the same command with --verbose; `manthan doctor` prints a report to attach to an issue.",
   },
@@ -104,9 +107,9 @@ Connected mode is optional and needs a Manthan account API key. Local mode needs
   },
   machineCredential: {
     missing:
-      "MACHINE_TOKEN is not set. Connected mode needs an account API key: run `manthan configure`, then `manthan run`. " +
+      "MACHINE_TOKEN is not set. Connected mode needs a workspace key: run `manthan connect`, then `manthan run`. " +
       "Local mode (`manthan serve`) needs no credential.",
-    placeholder: "MACHINE_TOKEN is a placeholder, not a credential. The API refuses it. Run `manthan configure`.",
+    placeholder: "MACHINE_TOKEN is a placeholder, not a credential. The API refuses it. Run `manthan connect`.",
   },
 };
 

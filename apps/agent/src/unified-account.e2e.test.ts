@@ -69,6 +69,9 @@ describe("connect, disconnect, mode, status", () => {
       const r = await cli(h, ["connect"], { MANTHAN_API_KEY: GOOD_KEY, MANTHAN_ENTERPRISE_ID: "ent-1" });
       expect(r.code).toBe(0);
       expect(r.out).toContain("Connected to Manthan Cloud (workspace ent-1)");
+      // Onboarding: the next step is printed (serve to the workspace, or a coding tool).
+      expect(r.out).toContain("Next: `manthan run`");
+      expect(r.out).toContain("manthan launch claude");
       expect(r.out).not.toContain(GOOD_KEY);
       expect(r.out).not.toContain(GOOD_KEY.slice(0, 4) + "…");
       expect(cfg(h)).toMatchObject({ enterpriseId: "ent-1", mode: "connected", apiKeyStorage: "file" });
@@ -169,6 +172,8 @@ describe("connect, disconnect, mode, status", () => {
       const d = await cli(h, ["disconnect"]);
       expect(d.code).toBe(0);
       expect(d.out).toContain("Models and settings are kept");
+      // Disconnect is local only: the user is told the key stays valid until revoked in the console.
+      expect(d.out).toContain("still works until you revoke it under API keys");
       expect(cfg(h).apiKey).toBeUndefined();
       expect(cfg(h).mode).toBe("local");
       expect(existsSync(join(h.modelsDir, "kept.gguf"))).toBe(true);

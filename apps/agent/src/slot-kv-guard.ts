@@ -230,11 +230,16 @@ function occupied(slot: SlotSnapshot | null | undefined): slot is SlotSnapshot {
   return !!slot && slot.sessionId.length > 0;
 }
 
-function lruIdle(slots: Array<SlotSnapshot | null>, kind: RequestKind): number | null {
+function lruIdle(
+  slots: Array<SlotSnapshot | null>,
+  kind: RequestKind,
+  only?: ((i: number) => boolean) | null,
+): number | null {
   let best: number | null = null;
   for (let i = 0; i < slots.length; i++) {
     const slot = slots[i];
     if (!occupied(slot) || slot.inFlight || slot.kind !== kind) continue;
+    if (only && !only(i)) continue;
     if (best == null) {
       best = i;
       continue;
@@ -256,16 +261,26 @@ function lruIdle(slots: Array<SlotSnapshot | null>, kind: RequestKind): number |
  * finding no slot at all. Nothing else admits jobs locally, so without it aux never runs.
  * An in-flight slot is not an eviction candidate. The caller queues instead.
  * Eviction drops KV only. The next request still sends the full transcript.
+ * `callerScope` (caller-cache-scope.ts, set only once the API sends scopes): a session's slot counts only while its
+ * KV was written by this caller, and among empty or idle slots one this caller wrote last comes first, so a member
+ * stays on their own warm slot and a slot is erased for another caller only when no own slot is free.
  */
 export function scheduleSlot(opts: {
   parallelSlots: number;
   sessionId: string;
   type: RequestKind;
   auxBorrowIdleMain?: boolean;
+  /** Caller cache scope of the job; null or absent keeps the scheduling exactly as before. */
+  callerScope?: string | null;
+  /** Scope that last wrote each slot's KV (caller-cache-scope.ts `slotKvScopeOf`). */
+  kvScopeOf?: (slotId: number) => string | null;
 }): SlotPick | typeof SLOT_WAIT_SESSION | null {
   const n = Math.max(1, Math.floor(opts.parallelSlots) || 1);
   const slots: Array<SlotSnapshot | null> = [];
   for (let i = 0; i < n; i++) slots.push(owners.get(i) ?? null);
+  const scope = opts.callerScope ?? null;
+  // Scoped: a slot is "own" only when this caller wrote its KV. Unscoped: every slot is, as before.
+  const own = (i: number): boolean => scope == null || (opts.kvScopeOf?.(i) ?? null) === scope;
 
   if (opts.type === "aux" && n === 1) {
     const only = slots[0];
@@ -284,7 +299,8 @@ export function scheduleSlot(opts: {
       if (
         occupied(slot) &&
         slot.sessionId === opts.sessionId &&
-        slot.kind === "main"
+        slot.kind === "main" &&
+        own(i)
       ) {
         if (slot.inFlight) return SLOT_WAIT_SESSION;
         return { slotId: i, reason: "session_slot", borrow: false };
@@ -296,7 +312,8 @@ export function scheduleSlot(opts: {
       if (
         occupied(slot) &&
         slot.sessionId === opts.sessionId &&
-        slot.kind === "aux"
+        slot.kind === "aux" &&
+        own(i)
       ) {
         if (slot.inFlight) return SLOT_WAIT_SESSION;
         return { slotId: i, reason: "aux_session_slot", borrow: false };
@@ -304,25 +321,36 @@ export function scheduleSlot(opts: {
     }
   }
 
-  for (let i = 0; i < n; i++) {
-    const slot = slots[i];
-    if (slot?.inFlight) continue;
-    if (!occupied(slot)) return { slotId: i, reason: "empty_slot", borrow: false };
+  // Scoped: first pass takes only slots this caller wrote; the second pass is today's rule.
+  const passes: Array<((i: number) => boolean) | null> = scope == null ? [null] : [own, null];
+  for (const only of passes) {
+    for (let i = 0; i < n; i++) {
+      const slot = slots[i];
+      if (slot?.inFlight) continue;
+      if (only && !only(i)) continue;
+      if (!occupied(slot)) return { slotId: i, reason: "empty_slot", borrow: false };
+    }
   }
 
   if (opts.type === "main") {
-    const aux = lruIdle(slots, "aux");
-    if (aux != null) return { slotId: aux, reason: "lru_idle_aux", borrow: false };
-    const main = lruIdle(slots, "main");
-    if (main != null) return { slotId: main, reason: "lru_idle_main", borrow: false };
+    for (const only of passes) {
+      const aux = lruIdle(slots, "aux", only);
+      if (aux != null) return { slotId: aux, reason: "lru_idle_aux", borrow: false };
+      const main = lruIdle(slots, "main", only);
+      if (main != null) return { slotId: main, reason: "lru_idle_main", borrow: false };
+    }
     return null;
   }
 
-  const aux = lruIdle(slots, "aux");
-  if (aux != null) return { slotId: aux, reason: "lru_idle_aux", borrow: false };
+  for (const only of passes) {
+    const aux = lruIdle(slots, "aux", only);
+    if (aux != null) return { slotId: aux, reason: "lru_idle_aux", borrow: false };
+  }
   if (opts.auxBorrowIdleMain) {
-    const main = lruIdle(slots, "main");
-    if (main != null) return { slotId: main, reason: "aux_borrow_idle_main", borrow: true };
+    for (const only of passes) {
+      const main = lruIdle(slots, "main", only);
+      if (main != null) return { slotId: main, reason: "aux_borrow_idle_main", borrow: true };
+    }
   }
   return null;
 }

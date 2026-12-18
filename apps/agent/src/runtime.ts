@@ -1,4 +1,5 @@
 import { apiCredential } from "./machine-credential";
+import { sharedCallerMachine } from "./caller-cache-scope";
 import {
   createOutputTail,
   isRuntimeLibraryMissing,
@@ -1542,15 +1543,25 @@ export function llamaSlotSavePath(): string {
  * - `--cache-ram` - keep prompt KV in RAM (default 8192 MiB; -1 unlimited; 0 off)
  * - `--cache-idle-slots` - retain idle slot KV when cache-ram is on (default on)
  * - `--cache-reuse N` - KV shift reuse (default 0 for Laguna; set 256/512 to A/B)
+ *
+ * A connected machine shared with the workspace (MANTHAN_ENTERPRISE_SHARED=1, the `manthan run` default, or unset on
+ * an org GPU machine) runs with the RAM prompt cache off (`sharedCallerRamOff`). That cache is one pool for every slot:
+ * llama-server saves idle slots into it and loads the best-matching entry into a slot whose prompt changed, whoever
+ * wrote it, so a member could get another member's prefix from cache and time it. Slot KV is erased per
+ * caller in the agent; the RAM pool has no per-request control, so it is off. Private (`--no-share`, =0) machines and
+ * local mode keep it. MANTHAN_SHARED_PROMPT_RAM_CACHE=1 turns it back on and accepts that channel.
  */
 export function resolveLlamaSlotCacheOptions(env: NodeJS.ProcessEnv = process.env): {
   savePath: string;
   cacheRam: string | null;
   cacheIdleSlots: boolean;
   cacheReuse: number;
+  /** RAM prompt cache forced off because callers share this machine; `--cache-ram 0` is passed explicitly. */
+  sharedCallerRamOff: boolean;
 } {
   const savePath = llamaSlotSavePath();
-  const ramRaw = (env.LLAMA_CACHE_RAM ?? "8192").trim().toLowerCase();
+  const sharedCallerRamOff = sharedCallerPromptRamCacheOff(env);
+  const ramRaw = sharedCallerRamOff ? "0" : (env.LLAMA_CACHE_RAM ?? "8192").trim().toLowerCase();
   const ramOff =
     ramRaw === "" ||
     ramRaw === "0" ||
@@ -1571,7 +1582,17 @@ export function resolveLlamaSlotCacheOptions(env: NodeJS.ProcessEnv = process.en
 
   const cacheReuse = resolveCacheReuseDefault(env);
 
-  return { savePath, cacheRam, cacheIdleSlots, cacheReuse };
+  return { savePath, cacheRam, cacheIdleSlots, cacheReuse, sharedCallerRamOff };
+}
+
+/**
+ * A machine that serves more than one caller (caller-cache-scope.ts `sharedCallerMachine`: connected and not
+ * `--no-share`; org GPU machines leave MANTHAN_ENTERPRISE_SHARED unset and count as shared) and no explicit opt-in:
+ * the RAM prompt cache stays off (see above).
+ */
+export function sharedCallerPromptRamCacheOff(env: NodeJS.ProcessEnv = process.env): boolean {
+  if (!sharedCallerMachine(env)) return false;
+  return !/^(1|true|on|yes)$/i.test((env.MANTHAN_SHARED_PROMPT_RAM_CACHE || "").trim());
 }
 
 /** Per-request body field mirroring --cache-reuse (llama ignores if unsupported). */
@@ -1655,9 +1676,10 @@ function llamaSlotCacheArgs(): string[] {
   const args = ["--slot-save-path", opts.savePath];
   if (opts.cacheRam != null) {
     args.push("--cache-ram", opts.cacheRam);
-  } else if (isLocalMode()) {
+  } else if (isLocalMode() || opts.sharedCallerRamOff) {
     // Local serve memory plan (shared/local-serve-memory.ts): "off" must reach the engine, whose
-    // own default keeps a prompt cache. Connected mode keeps its argv.
+    // own default keeps a prompt cache. A shared connected machine passes it too (caller isolation).
+    // Other connected machines keep their argv.
     args.push("--cache-ram", "0");
   }
   if (opts.cacheIdleSlots) {

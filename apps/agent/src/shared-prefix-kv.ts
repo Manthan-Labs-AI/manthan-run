@@ -24,6 +24,11 @@ export type SharedPrefixRuntimeKeyInput = {
   cacheTypeK: string;
   cacheTypeV: string;
   ctx: string | number;
+  /**
+   * Caller cache scope (caller-cache-scope.ts). Aux prefixes of one caller are never restored for another: the
+   * restore is a timing signal for what the other caller sent. Absent: the key is what it was before.
+   */
+  callerScope?: string | null;
 };
 
 export type SharedPrefixEntry = {
@@ -95,6 +100,7 @@ export function sharedPrefixRuntimeKey(
     String(opts.cacheTypeK || "").trim(),
     String(opts.cacheTypeV || "").trim(),
     String(opts.ctx ?? "").trim(),
+    ...(opts.callerScope ? [`scope:${opts.callerScope}`] : []),
   ].join("|");
   return shortHash(raw, 20);
 }

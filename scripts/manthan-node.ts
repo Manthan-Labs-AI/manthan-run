@@ -130,7 +130,9 @@ import {
 import type { MacCatalogEntry, MacGgufBuild } from "../shared/mac-catalog-types";
 import { productText } from "../shared/product-text";
 import { cmdMigrate } from "./manthan-migrate";
-import { launch, LaunchError, parseLaunchArgs, type LaunchArgs, type LaunchIO } from "./manthan-launch";
+import { defaultModel, fetchLaunchModels, findModel, launch, LaunchError, parseLaunchArgs, type LaunchArgs, type LaunchIO } from "./manthan-launch";
+import { cmdRemote, parseRemoteArgs, remoteLaunchInfo, RemoteError, remoteRelayOrigin } from "./manthan-remote";
+import { installIdentityStateDir, loadOrCreateInstallIdentity } from "../apps/agent/src/install-identity";
 import { describeStateDir } from "../shared/state-dir";
 import {
   BACKEND_CHOICE_ERROR,
@@ -200,14 +202,18 @@ import {
   apiKeyOf,
   canonicalApiHost,
   clearInstallCodePending,
+  connectedNextSteps,
+  DISCONNECTED_MESSAGE,
   formatStatus,
   interactiveTerminal,
+  machineLabel,
   keychainFor,
   migrateKeyToKeychain,
   readConfigRecord,
   readHidden,
   readStdinSecret,
   redeemInstallCode,
+  remoteUseLines,
   removeStoredKey,
   runSelector,
   trustedApiOrigin,
@@ -239,6 +245,7 @@ export type ManthanConfig = {
 
 export type CliCommand =
   | "launch"
+  | "remote"
   | "configure"
   | "run"
   | "pull"
@@ -304,6 +311,8 @@ export type ParsedCli = {
   connectTarget?: string;
   /** `manthan launch ...`: its own arguments, parsed by scripts/manthan-launch.ts. */
   launchArgv?: string[];
+  /** `manthan remote ...`: its own arguments, parsed by scripts/manthan-remote.ts. */
+  remoteArgv?: string[];
   /** `connect claude --write-policy`. */
   writePolicy: boolean;
   /** `connect claude --uninstall`. */
@@ -709,6 +718,12 @@ export function parseCli(argv: string[]): ParsedCli {
     out.launchArgv = rest;
     return out;
   }
+  if (cmd === "remote") {
+    // Manthan Remote (local bridge): its own flags, parsed by manthan-remote.ts.
+    out.command = "remote";
+    out.remoteArgv = rest;
+    return out;
+  }
   if (cmd === "configure" || cmd === "config") {
     out.command = "configure";
   } else if (cmd === "run" || cmd === "start") {
@@ -762,11 +777,11 @@ export function parseCli(argv: string[]): ParsedCli {
     out.command = "version";
   } else if (cmd.startsWith("-")) {
     throw new Error(
-      `Unknown command "${cmd}". Use: manthan serve | run | pull | rm | ps | status | models | setup | connect | launch | disconnect | mode | configure | update | migrate | install | doctor | help`,
+      `Unknown command "${cmd}". Use: manthan serve | run | pull | rm | ps | status | models | setup | connect | launch | remote | disconnect | mode | configure | update | migrate | install | doctor | help`,
     );
   } else {
     throw new Error(
-      `Unknown command "${cmd}". Use: manthan serve | run | pull | rm | ps | status | models | setup | connect | launch | disconnect | mode | configure | update | migrate | install | doctor | help`,
+      `Unknown command "${cmd}". Use: manthan serve | run | pull | rm | ps | status | models | setup | connect | launch | remote | disconnect | mode | configure | update | migrate | install | doctor | help`,
     );
   }
 
@@ -1039,6 +1054,13 @@ Commands:
                           Start Claude Code or OpenCode in this folder on your Manthan models, with the
                           key \`manthan connect\` saved (set only for that run; no config file is written).
                           --yes accepts a pay-as-you-go model; opencode --config prints the config
+                          --remote joins the running Manthan Remote bridge (see \`manthan remote\`)
+  manthan remote [--opencode-driver serve|acp] [--experimental-claude] [--local-only]
+                          Manthan Remote: drive and approve coding-agent sessions on this Mac from a
+                          browser page on this Mac (127.0.0.1 only; off until you run it; Ctrl+C stops it),
+                          and from your paired phone through Manthan, end-to-end encrypted (connected Macs).
+                          Also: manthan remote status | stop | pair | devices [revoke <id>]
+                                | projects [add <folder>|remove <id>]
   manthan disconnect      Remove the saved key from this Mac; models and settings stay
   manthan mode local|connected
                           Switch the saved mode without reconnecting
@@ -3056,7 +3078,7 @@ async function cmdRunConnected(flags: ParsedCli): Promise<void> {
       noShare: flags.noShare,
     });
     process.env.MANTHAN_VIDEO = "1";
-    console.log(`[manthan] model=${model}  runtime=mlx  video=1  sharing=${flags.noShare ? "private" : "enterprise"}`);
+    console.log(`[manthan] model=${model}  runtime=mlx  video=1  sharing=${flags.noShare ? "private" : "workspace"}`);
     await startAgent();
     return;
   }
@@ -3103,10 +3125,15 @@ async function cmdRunConnected(flags: ParsedCli): Promise<void> {
   const debugSharedNote = debugDir ? manthanDebugSharedNote(process.env) : null;
   if (debugSharedNote) console.log(debugSharedNote);
   console.log(
-    `[manthan] model=${model}  runtime=${picked.runtime}  ctx=${spawn.ctx.toLocaleString()}  max_output=${spawn.maxOutput.toLocaleString()}  sharing=${flags.noShare ? "private" : "enterprise"}` +
+    `[manthan] model=${model}  runtime=${picked.runtime}  ctx=${spawn.ctx.toLocaleString()}  max_output=${spawn.maxOutput.toLocaleString()}  sharing=${flags.noShare ? "private" : "workspace"}` +
       (flags.research ? `  research=1` : "") +
       (researchLlama ? `  research-llama=${researchLlama}` : ""),
   );
+  try {
+    console.log(remoteUseLines({ apiOrigin: trustedApiOrigin(cfg.apiHost || DEFAULT_API_HOST), model, shared: !flags.noShare }));
+  } catch {
+    // An untrusted host is refused when the agent connects; the hint is only skipped here.
+  }
   if (flags.verbose) {
     console.log(`[manthan] apiHost=${cfg.apiHost}`);
     console.log(`[manthan] enterpriseId=${cfg.enterpriseId}`);
@@ -3269,7 +3296,62 @@ async function cmdLaunch(flags: ParsedCli): Promise<void> {
     },
   };
   try {
-    const code = await launch(args, { apiBase, apiKey: cfg.apiKey, enterpriseId: cfg.enterpriseId || undefined }, io);
+    const code = await launch(args, {
+      apiBase,
+      apiKey: cfg.apiKey,
+      enterpriseId: cfg.enterpriseId || undefined,
+      remote: (client) => remoteLaunchInfo(manthanStateDir(), client),
+    }, io);
+    process.exit(code);
+  } catch (err) {
+    fail(err);
+  }
+}
+
+/**
+ * `manthan remote ...` (scripts/manthan-remote.ts). Sessions use the key `manthan connect` saved and its
+ * model list, with the launcher's rules: a pay-as-you-go model only with --model and --yes.
+ */
+async function cmdRemoteCli(flags: ParsedCli): Promise<void> {
+  const fail = (err: unknown): never => {
+    if (err instanceof RemoteError || err instanceof LaunchError || err instanceof AccountError) {
+      console.error(`[manthan] ${err.message}`);
+      process.exit(err.exitCode);
+    }
+    throw err;
+  };
+  try {
+    const args = parseRemoteArgs(flags.remoteArgv ?? []);
+    const code = await cmdRemote(args, {
+      stateDir: manthanStateDir(),
+      loadBackend: async ({ model: wanted, yes }) => {
+        const cfg = configState() === "valid" ? loadConfig() : null;
+        if (!cfg) throw new RemoteError("No Manthan connection is saved on this computer. Run `manthan connect --code <install code>` first, then `manthan remote` again.");
+        const apiBase = trustedApiOrigin(cfg.apiHost);
+        const enterpriseId = cfg.enterpriseId || undefined;
+        const models = await fetchLaunchModels({ apiBase, apiKey: cfg.apiKey, enterpriseId });
+        const model = wanted ? findModel(models, wanted) : defaultModel(models);
+        if (!model) throw new RemoteError("Every model your key can use is pay-as-you-go (charged per use). Choose one with --model <id> --yes.");
+        if (model.access === "payg" && !yes) throw new RemoteError(`${model.id} is pay-as-you-go (charged per use). Add --yes to use it for remote sessions.`);
+        return { apiBase, apiKey: cfg.apiKey, enterpriseId, model, models };
+      },
+      // Phone access (M2): the relay is the saved connection's own API host; the Mac is identified by the
+      // same machine id and installation identity `manthan run` presents on /agent/connect.
+      relayFor: () => {
+        const cfg = configState() === "valid" ? loadConfig() : null;
+        if (!cfg) return null;
+        const install = loadOrCreateInstallIdentity(installIdentityStateDir(process.env));
+        return {
+          origin: remoteRelayOrigin(trustedApiOrigin(cfg.apiHost)),
+          machineId: process.env.MACHINE_ID?.trim() || machineLabel().machineId,
+          install: { installId: install.installId, secret: install.secret },
+        };
+      },
+      pairLinkInfo: () => {
+        const cfg = configState() === "valid" ? loadConfig() : null;
+        return cfg ? { apiOrigin: trustedApiOrigin(cfg.apiHost), enterpriseId: cfg.enterpriseId || undefined } : null;
+      },
+    });
     process.exit(code);
   } catch (err) {
     fail(err);
@@ -3284,7 +3366,7 @@ async function cmdDisconnect(): Promise<void> {
   }
   removeStoredKey(CONFIG_PATH);
   saveModeChoice("local");
-  console.log("[manthan] Disconnected: the Manthan Cloud key was removed from this Mac. Models and settings are kept; `manthan connect` connects again.");
+  console.log(DISCONNECTED_MESSAGE);
 }
 
 async function cmdMode(flags: ParsedCli): Promise<void> {
@@ -3310,6 +3392,7 @@ async function cmdSetup(flags: ParsedCli): Promise<void> {
     return;
   }
   await connectAccount(flags, {});
+  console.log(connectedNextSteps());
 }
 
 async function cmdStatus(flags: ParsedCli): Promise<void> {
@@ -3347,6 +3430,7 @@ async function cmdStatus(flags: ParsedCli): Promise<void> {
 async function cmdConnect(flags: ParsedCli): Promise<void> {
   if (flags.connectTarget !== "claude") {
     await connectAccount(flags, {});
+    console.log(connectedNextSteps());
     return;
   }
   // Connected-only command: its code (the MCP client for the connected service) loads on demand.
@@ -3383,6 +3467,12 @@ export function formatVersionLine(
 }
 
 async function main(): Promise<void> {
+  if (userCliArgv()[0] === "remote" && userCliArgv()[1] === "permission-mcp") {
+    // Claude Code's permission tool for a Manthan Remote session (stdio MCP; never the agent or a server).
+    const { runPermissionMcpServer } = await import("./remote/perm-mcp");
+    await runPermissionMcpServer();
+    process.exit(0);
+  }
   if (userCliArgv()[0] === "workers-mcp") {
     (await loadConnectedCli()).startWorkerMcpStdio();
     return;
@@ -3446,6 +3536,9 @@ async function main(): Promise<void> {
       return;
     case "launch":
       await cmdLaunch(flags);
+      return;
+    case "remote":
+      await cmdRemoteCli(flags);
       return;
     case "configure":
       await runConfigureInteractive(flags);

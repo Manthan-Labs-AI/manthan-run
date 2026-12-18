@@ -2084,8 +2084,14 @@ def cache_fingerprint(
     kv_bits: str,
     render_kwargs: Any = None,
     engine: str | None = None,
+    cache_salt: str | None = None,
 ) -> str:
     """One snapshot family per way of rendering the prompt.
+
+    `cache_salt` is the caller cache scope from the agent (request field `cache_salt`, 17 Dec 2026): on a Mac shared
+    with the workspace, each member gets their own snapshot family, so one member's snapshot is never restored for
+    another (that restore is a timing signal for what the other member sent). Constant for one caller, so it does not
+    change between turns. Absent: the fingerprint is exactly what it was before.
 
     `engine` names the code that computed the KV (mlx and mlx_lm versions, loader). Disk
     snapshots outlive an update, and KV from an older model implementation must not be restored.
@@ -2104,6 +2110,7 @@ def cache_fingerprint(
             "kv_bits": kv_bits,
             **({"render": render_kwargs} if render_kwargs else {}),
             **({"engine": engine} if engine else {}),
+            **({"salt": cache_salt} if cache_salt else {}),
         },
         sort_keys=True,
         separators=(",", ":"),
