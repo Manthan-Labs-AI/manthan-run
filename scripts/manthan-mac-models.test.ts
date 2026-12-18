@@ -332,8 +332,11 @@ describe("doctor and models agree (public build)", () => {
     for (const id of ["qwen1.5b", "iquest-coder-v1-14b-thinking", "devstral-small-2", "qwen3.6-27b"]) {
       expect(pub.map((r) => r.id)).not.toContain(id);
     }
-    expect(doctorModels("commercial", null)).toEqual(
-      listMacModelsForThisMachine({ includeUnavailable: true, includeHidden: true }).map((r) => ({ id: r.id, fit: r.fit })),
+    // One memory snapshot for both sides: free RAM changes between two live reads on a loaded machine
+    // (release:validate 18 Dec 2026 saw "supported" vs "tight" for the same models).
+    const memory = { ramTotalGb: 32, ramFreeGb: 20 };
+    expect(doctorModels("commercial", null, memory)).toEqual(
+      listMacModelsForThisMachine({ includeUnavailable: true, includeHidden: true, ...memory }).map((r) => ({ id: r.id, fit: r.fit })),
     );
   });
 });

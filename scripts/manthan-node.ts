@@ -1972,11 +1972,17 @@ async function modelsCommandList(flags: ParsedCli, cfg: ManthanConfig | null): P
  * prints (same offered models, same fit verdict), so the two never disagree. Account build:
  * unchanged (every recipe and its memory fit).
  */
-export function doctorModels(distribution: Distribution, list: MacModelList | null): Array<{ id: string; fit: string; reason?: string }> {
+export function doctorModels(
+  distribution: Distribution,
+  list: MacModelList | null,
+  // Optional memory snapshot (tests): free RAM moves between two reads on a busy machine.
+  memory?: { ramTotalGb?: number; ramFreeGb?: number },
+): Array<{ id: string; fit: string; reason?: string }> {
   if (distribution === "public" && list) return doctorModelRows(list);
   return listMacModelsForThisMachine({
     includeUnavailable: true,
     includeHidden: true,
+    ...memory,
   }).map(
     (r) => ({
       id: r.id,
