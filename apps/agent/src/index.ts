@@ -302,6 +302,7 @@ import {
   nextApiHostProbe,
 } from "./enterprise-ux";
 import { installIdentityHelloFields } from "./install-identity";
+import { agentVersionHelloFields } from "./agent-version";
 
 // Optional features come from the build's extensions (see extensions.ts). The open runtime has
 // none: these are then the "off" implementations and this machine always serves alone.
@@ -1744,6 +1745,7 @@ function helloPayload() {
     ...runtimeCapabilityFields(),
     ...rpcShipProgressFields(),
     ...installIdentityHelloFields(MACHINE_TOKEN),
+    ...agentVersionHelloFields(),
     token: MACHINE_TOKEN,
   };
 }

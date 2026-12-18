@@ -120,6 +120,8 @@ describe("connected path over the transport seam", () => {
     expect(hellos[0]).toMatchObject({ type: "hello", enterpriseId: "ent_test", shardRole: "full", runtimeKind: "llamacpp", modelId: "mock" });
     expect(hellos[0]!.token).toBe("mk_test_key_for_local_tests");
     expect(Object.keys(hellos[0]!)).not.toContain("mode");
+    // A source checkout has no compiled version, so the v0.1.10 field is absent.
+    expect(Object.keys(hellos[0]!)).not.toContain("agentVersion");
 
     // Each job reported over the socket it arrived on: progress, then exactly one terminal frame.
     // (No engine runs here, so the terminal frame is the agent's own failure report.)
@@ -138,6 +140,47 @@ describe("connected path over the transport seam", () => {
     });
     await Bun.sleep(200);
     expect(exited).toBe(false);
+  }, 60_000);
+
+  // v0.1.10: a released binary (version compiled in) adds `agentVersion` and changes nothing else.
+  test.if(process.platform === "darwin")("a released build adds its version to the same hello", async () => {
+    home = isolatedHome();
+    writeConnectedConfig(home);
+    const hellos: Array<Record<string, unknown>> = [];
+    const server = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch(req, srv) {
+        if (new URL(req.url).pathname === "/agent/connect" && srv.upgrade(req)) return undefined;
+        return new Response("not found", { status: 404 });
+      },
+      websocket: {
+        message(ws, raw) {
+          const msg = JSON.parse(String(raw)) as Record<string, unknown>;
+          if (msg.type === "hello") {
+            hellos.push(msg);
+            ws.send(JSON.stringify({ type: "ok" }));
+          }
+        },
+      },
+    });
+    stopApi = () => {
+      void server.stop(true);
+    };
+    const servePort = await freePort();
+    child = spawnCli(
+      ["run", "gemma-4-e4b", "--yes", "--ctx", "8192"],
+      home,
+      { MANTHAN_TEST_MEMORY: "32:24:21.33", PORT: String(server.port), MOCK_INFERENCE: "1", HEARTBEAT_MS: "200", MANTHAN_SERVE_PORT: String(servePort) },
+      undefined,
+      ["--define", 'MANTHAN_VERSION="0.1.10"'],
+    );
+    const deadline = Date.now() + 15_000;
+    while (hellos.length < 1 && Date.now() < deadline) await Bun.sleep(50);
+    expect(hellos.length).toBeGreaterThanOrEqual(1);
+    expect(hellos[0]!.agentVersion).toBe("0.1.10");
+    const keys = Object.keys(hellos[0]!).filter((k) => !HELLO_OPTIONAL_KEYS.includes(k) && k !== "agentVersion").sort();
+    expect(keys).toEqual(HELLO_KEYS);
   }, 60_000);
 });
 
