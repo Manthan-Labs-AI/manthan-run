@@ -156,7 +156,12 @@ describe("secrets scanner", () => {
     const { isMinisignPublicKey } = await import("./scan/secrets");
     const pub = makeTestMinisignKey().pub;
     expect(isMinisignPublicKey(pub)).toBe(true);
-    const lookalike = `RWa${pub.slice(3)}`; // decodes to a different algorithm id
+    // A fixed lookalike (shape of a minisign key, different algorithm id). It used to be derived from the random
+    // test key, and a random base64 value fails the high-entropy rule about 0.5% of the time (e.g. four short
+    // "/"-separated parts), which made this test flaky (release validation, 19 Dec 2026).
+    // Built at run time from fixed bytes (0x45 0x60, not the 0x45 0x64 "Ed" algorithm id): deterministic, so not
+    // flaky, and no random-looking literal sits in the exported source for the release scan to flag.
+    const lookalike = Buffer.from([0x45, 0x60, ...Array.from({ length: 40 }, (_, i) => (i * 97 + 13) & 255)]).toString("base64");
     expect(isMinisignPublicKey(lookalike)).toBe(false);
     const dir = makeTree({
       ...CLEAN,

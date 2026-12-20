@@ -30,6 +30,13 @@ import {
   spawnPlan,
   type LaunchIO,
   type LaunchModel,
+  hostedFactsFrom,
+  fetchLaunchModels,
+  modelLine,
+  menuLines,
+  CATALOGUE_TIMEOUT_MS,
+  perMillionLabel,
+  withHostedFacts,
 } from "./manthan-launch";
 import { parseCli } from "./manthan-node";
 
@@ -49,8 +56,14 @@ function modelsBody(opts: { plan?: boolean } = {}) {
   };
 }
 
-function fakeFetch(body: unknown, seen: { url?: string; headers?: Record<string, string>; redirect?: string } = {}): typeof fetch {
+function fakeFetch(body: unknown, seen: { url?: string; headers?: Record<string, string>; redirect?: string } = {}, catalog?: unknown): typeof fetch {
   return (async (url: string, init: RequestInit) => {
+    // The console catalogue is a second, best-effort read; `seen` records the model list request.
+    if (String(url).endsWith("/v1/enterprise/models/catalog")) {
+      return catalog === undefined
+        ? new Response("{}", { status: 404 })
+        : new Response(JSON.stringify(catalog), { status: 200, headers: { "content-type": "application/json" } });
+    }
     seen.url = String(url);
     seen.headers = init.headers as Record<string, string>;
     seen.redirect = String(init.redirect);
@@ -534,5 +547,121 @@ describe("model menu: no duplicate @hosted rows", () => {
   test("<id>@hosted stays when the organization's own machine serves the same id", () => {
     const m = classifyModels({ data: [{ id: "qwen3.5-2b", owned_by: "org" }, { id: "qwen3.5-2b@byoc", owned_by: "org" }, hosted("qwen3.5-2b@hosted")] });
     expect(m.map((x) => x.id)).toContain("qwen3.5-2b@hosted");
+  });
+});
+
+describe("hosted model facts from the console catalogue", () => {
+  // Inline offers in the catalogue's shape (made-up names and figures). The real fixture is tested in apps/api.
+  const offers = [
+    { id: "std-model", displayName: "Standard Model", recommended: true, pairedWithId: null, rates: { currency: "INR", freshMicrosPerMtok: 5_450_000, cachedMicrosPerMtok: 280_000, outputMicrosPerMtok: 21_790_000 }, funding: { state: "payg" } },
+    { id: "std-model-fast", displayName: "Standard Model Fast", recommended: false, pairedWithId: "std-model", rates: { currency: "INR", freshMicrosPerMtok: 1_000_000, cachedMicrosPerMtok: null, outputMicrosPerMtok: 2_000_000 }, funding: { state: "payg" } },
+    { id: "other", displayName: "Other", recommended: false, pairedWithId: null, rates: null, funding: { state: "unavailable", reason: "Not in your plan." } },
+  ];
+  const hostedRow = (id: string) => ({ id, object: "model", owned_by: "manthan", execution_mode: "managed_inference", context_length: 262_144 });
+  test("name, recommended, pairing and fresh / cached / output price per 1M; no speed", () => {
+    const f = hostedFactsFrom({ hostedCatalogue: { offers } });
+    expect(f.get("std-model")!.price).toBe("\u20b95.45 fresh, \u20b90.28 cached, \u20b921.79 output per 1M tokens");
+    expect(f.get("std-model-fast")!.price).toBe("\u20b91.00 fresh, \u20b91.00 cached, \u20b92.00 output per 1M tokens");
+    expect(f.get("other")!.price).toBe("Price not published");
+    expect(f.get("other")!.blocked).toBe("unavailable: Not in your plan.");
+    expect(JSON.stringify([...f.values()])).not.toMatch(/tok\/s|tokens\/s|speed/i);
+    expect(hostedFactsFrom({ offers }).size).toBe(3);
+  });
+  test("menu: the faster variant sits right after its standard model; lines carry the facts", () => {
+    const models = withHostedFacts(classifyModels({ data: ["other", "std-model-fast", "std-model"].map(hostedRow) }), hostedFactsFrom({ offers }));
+    const lines = menuLines(models);
+    const at = (id: string) => lines.findIndex((l) => l.includes(`. ${id} `));
+    expect(at("std-model-fast")).toBe(at("std-model") + 1);
+    expect(lines[at("std-model")]).toContain("Standard Model, recommended.");
+    expect(lines[at("std-model-fast")]).toContain("faster variant of std-model");
+  });
+  test("own machines are untouched; no catalogue leaves the menu as before", async () => {
+    const own = classifyModels({ data: [{ id: "qwen3.5-9b", object: "model", owned_by: "org" }] });
+    expect(withHostedFacts(own, hostedFactsFrom({ offers }))[0]!.facts).toBeUndefined();
+    const models = await fetchLaunchModels({ apiBase: BASE, apiKey: KEY, fetchImpl: fakeFetch({ data: [hostedRow("std-model")] }) });
+    expect(models[0]!.facts).toBeUndefined();
+    expect(modelLine(models[0]!, 0, false)).not.toContain("\n");
+  });
+  test("with the catalogue, fetchLaunchModels attaches the facts", async () => {
+    const models = await fetchLaunchModels({ apiBase: BASE, apiKey: KEY, fetchImpl: fakeFetch({ data: [hostedRow("std-model")] }, {}, { hostedCatalogue: { offers } }) });
+    expect(models[0]!.facts?.name).toBe("Standard Model");
+  });
+});
+
+describe("hosted facts never change access, selection or prices of other rows (ruling 20 Dec 13:29)", () => {
+  const offer = (id: string, fresh: number, state = "payg") => ({ id, displayName: `Name ${id}`, recommended: false, pairedWithId: null, rates: { currency: "INR", freshMicrosPerMtok: fresh, cachedMicrosPerMtok: fresh, outputMicrosPerMtok: fresh }, funding: { state, reason: state === "unavailable" ? "Not in your plan." : null } });
+  const row = (id: string, extra: Record<string, unknown> = {}) => ({ id, object: "model", owned_by: "manthan", execution_mode: "managed_inference", ...extra });
+  const catalogFetch = (models: unknown, catalog: unknown, calls: string[] = [], hang = false): typeof fetch =>
+    (async (url: string, init: RequestInit) => {
+      calls.push(`${String(url)} ${(init.headers as Record<string, string>).authorization === `Bearer ${KEY}` ? "key" : "nokey"} ${String(init.redirect)}`);
+      if (String(url).endsWith("/v1/enterprise/models/catalog")) {
+        if (hang) return await new Promise<Response>((_, reject) => init.signal?.addEventListener("abort", () => reject(new Error("timeout"))));
+        return new Response(JSON.stringify(catalog), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      return new Response(JSON.stringify(models), { status: 200, headers: { "content-type": "application/json" } });
+    }) as unknown as typeof fetch;
+
+  test("(a) availability disagrees: /v1/models wins; a usable model never shows the catalogue's unavailable text", async () => {
+    const models = await fetchLaunchModels({
+      apiBase: BASE, apiKey: KEY,
+      fetchImpl: catalogFetch({ data: [row("m1", { manthan_usage_weight: 1 }), row("m2", { available: false })] }, { hostedCatalogue: { offers: [offer("m1", 1_000_000, "unavailable"), offer("m2", 2_000_000, "payg")] } }),
+    });
+    const m1 = models.find((m) => m.id === "m1")!;
+    const m2 = models.find((m) => m.id === "m2")!;
+    expect(m1.access).toBe("plan");
+    expect(m1.available).toBe(true);
+    expect(m1.facts?.blocked).toBeNull();
+    expect(m1.facts?.name).toBe("Name m1");
+    expect(m1.facts?.price).toContain("\u20b91.00 fresh");
+    expect(menuLines(models).join("\n")).not.toContain("Not in your plan");
+    expect(m2.access).toBe("payg");
+    expect(m2.available).toBe(false);
+    expect(defaultModel(models)?.id).toBe("m1");
+  });
+
+  test("(b) different model sets: joined strictly by id; no row gets another row's facts; catalogue-only offers add no rows", async () => {
+    const models = await fetchLaunchModels({
+      apiBase: BASE, apiKey: KEY,
+      fetchImpl: catalogFetch({ data: [row("only-in-models"), row("both")] }, { hostedCatalogue: { offers: [offer("both", 3_000_000), offer("only-in-catalogue", 9_000_000), offer("BOTH-lookalike", 7_000_000)] } }),
+    });
+    expect(models.map((m) => m.id)).toEqual(["only-in-models", "both"]);
+    expect(models[0]!.facts).toBeUndefined();
+    expect(models[1]!.facts?.price).toBe("\u20b93.00 fresh, \u20b93.00 cached, \u20b93.00 output per 1M tokens");
+    expect(menuLines(models).join("\n")).not.toMatch(/only-in-catalogue|9\.00|7\.00/);
+  });
+
+  test("an explicit --model choice is never substituted by the catalogue's recommendation", async () => {
+    const cat = { hostedCatalogue: { offers: [{ ...offer("rec", 1_000_000), recommended: true }, offer("picked", 2_000_000)] } };
+    const models = await fetchLaunchModels({ apiBase: BASE, apiKey: KEY, fetchImpl: catalogFetch({ data: [row("rec"), row("picked")] }, cat) });
+    const chosen = await pickModel(parseLaunchArgs(["claude", "--model", "picked", "--yes"]), models, io());
+    expect(chosen.id).toBe("picked");
+  });
+
+  test("(c) the catalogue call times out or fails: the launch list is exactly what /v1/models alone gives", async () => {
+    const plain = await fetchLaunchModels({ apiBase: BASE, apiKey: KEY, fetchImpl: fakeFetch({ data: [row("m1"), row("m2", { manthan_usage_weight: 1 })] }) });
+    const timedOut = await fetchLaunchModels({ apiBase: BASE, apiKey: KEY, fetchImpl: catalogFetch({ data: [row("m1"), row("m2", { manthan_usage_weight: 1 })] }, {}, [], true), catalogueTimeoutMs: 50 });
+    expect(timedOut).toEqual(plain);
+    const broken = await fetchLaunchModels({ apiBase: BASE, apiKey: KEY, fetchImpl: catalogFetch({ data: [row("m1")] }, "not json") });
+    expect(broken[0]!.facts).toBeUndefined();
+    expect(menuLines(broken)).toEqual(menuLines(classifyModels({ data: [row("m1")] })));
+    expect(CATALOGUE_TIMEOUT_MS).toBe(8_000);
+  });
+
+  test("the catalogue is read from the same configured API origin, with the same key, never redirected", async () => {
+    const calls: string[] = [];
+    await fetchLaunchModels({ apiBase: BASE, apiKey: KEY, enterpriseId: "ent-1", fetchImpl: catalogFetch({ data: [row("m1")] }, { hostedCatalogue: { offers: [] } }, calls) });
+    expect(calls).toEqual([`${BASE}/v1/models key error`, `${BASE}/v1/enterprise/models/catalog key error`]);
+  });
+});
+
+describe("per-1M rate labels are exact (the console's rule)", () => {
+  test("two decimals when exact, otherwise every decimal down to the micro; grouped by currency", () => {
+    expect(perMillionLabel(5_450_000, "\u20b9", "en-IN")).toBe("\u20b95.45");
+    expect(perMillionLabel(280_000, "\u20b9", "en-IN")).toBe("\u20b90.28");
+    expect(perMillionLabel(56_000, "$", "en-US")).toBe("$0.056");
+    expect(perMillionLabel(1_234_567, "$", "en-US")).toBe("$1.234567");
+    expect(perMillionLabel(100_000, "$", "en-US")).toBe("$0.10");
+    expect(perMillionLabel(0, "\u20b9", "en-IN")).toBe("\u20b90.00");
+    expect(perMillionLabel(123_456_780_000, "\u20b9", "en-IN")).toBe("\u20b91,23,456.78");
   });
 });

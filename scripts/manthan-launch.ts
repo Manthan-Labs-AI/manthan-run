@@ -150,7 +150,84 @@ export type LaunchModel = {
   contextTokens: number | null;
   maxOutputTokens: number | null;
   inputModalities: string[] | null;
+  /** Hosted only: the console catalogue's customer facts (name, price, dated speed). Absent: not known. */
+  facts?: HostedFacts;
 };
+
+/**
+ * What the console's model catalogue says about one hosted model (GET /v1/enterprise/models/catalog,
+ * `hostedCatalogue.offers`), read here without copying any figure: the name, whether it is the
+ * recommended coding model, its standard model when it is a faster variant, the published fresh, cached and output
+ * price per million tokens, and the viewer's state when it is not usable. Speed is not shown in the CLI (ruling 20 Dec).
+ */
+export type HostedFacts = {
+  name: string;
+  recommended: boolean;
+  pairedWithId: string | null;
+  price: string;
+  /** "unavailable" or "needs_setup" with its one-line reason; null when usable. */
+  blocked: string | null;
+};
+
+const CURRENCY_SIGN: Record<string, string> = { INR: "\u20b9", USD: "$" };
+/**
+ * A per-1M-token rate from micros, exact, the console's rule (shared rateLabel): two decimals when that is exact,
+ * otherwise every decimal down to the micro ("$0.056", not "$0.06"), so the label reconciles with the charge.
+ * Whole units grouped as the currency writes them (en-IN for rupees). Kept here because the CLI ships without
+ * the console's module; a private test compares the two on the same inputs.
+ */
+export function perMillionLabel(micros: number, sign: string, grouping: "en-IN" | "en-US"): string {
+  const whole = Math.floor(micros / 1_000_000);
+  if (micros % 10_000 === 0) return `${sign}${whole.toLocaleString(grouping)}.${String((micros % 1_000_000) / 10_000).padStart(2, "0")}`;
+  const frac = String(micros % 1_000_000).padStart(6, "0").replace(/0+$/, "");
+  return `${sign}${whole.toLocaleString(grouping)}.${frac.length < 2 ? frac.padEnd(2, "0") : frac}`;
+}
+const perMillion = (micros: unknown, sign: string): string | null =>
+  typeof micros === "number" && Number.isSafeInteger(micros) && micros >= 0 ? perMillionLabel(micros, sign, sign === "$" ? "en-US" : "en-IN") : null;
+
+/** The catalogue's offers (signed-in `hostedCatalogue`, or the public shape) as facts by model id. Never throws. */
+export function hostedFactsFrom(body: unknown): Map<string, HostedFacts> {
+  const out = new Map<string, HostedFacts>();
+  const b = (body ?? {}) as Record<string, unknown>;
+  const cat = (b.hostedCatalogue ?? b) as Record<string, unknown>;
+  const offers = Array.isArray(cat.offers) ? cat.offers : [];
+  for (const raw of offers) {
+    const o = (raw ?? {}) as Record<string, unknown>;
+    const id = typeof o.id === "string" ? o.id.trim() : "";
+    if (!id) continue;
+    const r = (o.rates ?? null) as Record<string, unknown> | null;
+    const sign = r && typeof r.currency === "string" ? CURRENCY_SIGN[r.currency] : undefined;
+    const fresh = r && sign ? perMillion(r.freshMicrosPerMtok, sign) : null;
+    const output = r && sign ? perMillion(r.outputMicrosPerMtok, sign) : null;
+    const cached = r && sign ? perMillion(r.cachedMicrosPerMtok, sign) : null;
+    // No separate cached price: cached input is charged at the fresh price.
+    const price = fresh && output ? `${fresh} fresh, ${cached ?? fresh} cached, ${output} output per 1M tokens` : "Price not published";
+    const f = (o.funding ?? {}) as Record<string, unknown>;
+    const state = f.state === "unavailable" || f.state === "needs_setup" ? f.state : null;
+    const reason = typeof f.reason === "string" && f.reason.trim() ? f.reason.trim() : null;
+    out.set(id.toLowerCase(), {
+      name: typeof o.displayName === "string" && o.displayName.trim() ? o.displayName.trim() : id,
+      recommended: o.recommended === true,
+      pairedWithId: typeof o.pairedWithId === "string" && o.pairedWithId.trim() ? o.pairedWithId.trim() : null,
+      price,
+      blocked: state ? (reason ? `${state === "unavailable" ? "unavailable" : "needs setup"}: ${reason}` : state === "unavailable" ? "unavailable" : "needs setup") : null,
+    });
+  }
+  return out;
+}
+
+/** Hosted models (plan or pay-as-you-go) get their catalogue facts by id; `<id>@hosted` uses its plain id's facts. */
+export function withHostedFacts(models: LaunchModel[], facts: Map<string, HostedFacts>): LaunchModel[] {
+  if (!facts.size) return models;
+  return models.map((m) => {
+    if (m.access !== "plan" && m.access !== "payg") return m;
+    const f = facts.get(m.id.replace(/@hosted$/i, "").toLowerCase());
+    if (!f) return m;
+    // Discovery wins: a model /v1/models offers as usable never carries the catalogue's "unavailable" or
+    // "needs setup" text (uncertain enrichment is omitted, not shown as a contradiction).
+    return { ...m, facts: m.available && f.blocked ? { ...f, blocked: null } : f };
+  });
+}
 
 export const ACCESS_LABEL: Record<ModelAccess, string> = {
   plan: "included in your plan",
@@ -214,19 +291,40 @@ export function defaultModel(models: LaunchModel[]): LaunchModel | null {
 export function menuOrder(models: LaunchModel[]): LaunchModel[] {
   const rank: Record<ModelAccess, number> = { plan: 0, own: 1, byok: 2, payg: 3 };
   const def = defaultModel(models);
-  return [...models].sort((a, b) => {
+  const sorted = [...models].sort((a, b) => {
     if (a === def) return -1;
     if (b === def) return 1;
     if (a.available !== b.available) return a.available ? -1 : 1;
     return rank[a.access] - rank[b.access];
   });
+  // A faster variant sits right after its standard model (the pairing the console shows).
+  const out: LaunchModel[] = [];
+  const paired = (m: LaunchModel) => m.facts?.pairedWithId?.toLowerCase() ?? null;
+  for (const m of sorted) {
+    const p = paired(m);
+    if (p && sorted.some((x) => x.id.toLowerCase() === p)) continue;
+    out.push(m);
+    for (const v of sorted) if (paired(v) === m.id.toLowerCase()) out.push(v);
+  }
+  return out;
+}
+
+/** The whole menu as printed (testable against a fixture): order, default marker and every line. */
+export function menuLines(models: LaunchModel[]): string[] {
+  const ordered = menuOrder(models);
+  const def = defaultModel(models);
+  return ordered.map((m, i) => modelLine(m, i, m === def));
 }
 
 /** The menu line for one model. */
 export function modelLine(m: LaunchModel, index: number, isDefault: boolean): string {
   const ctx = m.contextTokens ? `, ${Math.round(m.contextTokens / 1024)}K context` : "";
   const state = m.available ? "" : " (starting)";
-  return `  ${String(index + 1).padStart(2)}. ${m.id}${state}  [${ACCESS_LABEL[m.access]}${ctx}]${isDefault ? "  (default)" : ""}`;
+  const line = `  ${String(index + 1).padStart(2)}. ${m.id}${state}  [${ACCESS_LABEL[m.access]}${ctx}]${isDefault ? "  (default)" : ""}`;
+  const f = m.facts;
+  if (!f) return line;
+  const name = `${f.name}${f.recommended ? ", recommended" : ""}${f.pairedWithId ? `, faster variant of ${f.pairedWithId}` : ""}`;
+  return `${line}\n        ${name}. ${f.blocked ? `${f.blocked}. ` : ""}${f.price}.`;
 }
 
 /** `--model ID`: the listed model with that id (case-insensitive), or a refusal naming the list. */
@@ -249,6 +347,8 @@ export async function fetchLaunchModels(opts: {
   enterpriseId?: string;
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
+  /** The best-effort catalogue read's timeout (default CATALOGUE_TIMEOUT_MS). */
+  catalogueTimeoutMs?: number;
 }): Promise<LaunchModel[]> {
   const headers: Record<string, string> = { authorization: `Bearer ${opts.apiKey}`, "user-agent": "manthan-launch", accept: "application/json" };
   if (opts.enterpriseId) headers["x-enterprise-id"] = opts.enterpriseId;
@@ -266,7 +366,30 @@ export async function fetchLaunchModels(opts: {
     throw new LaunchError("Manthan did not accept the saved key. Run `manthan connect` with a new install code or key, then try again.", 77);
   }
   if (!res.ok) throw new LaunchError(`Manthan answered ${res.status} when listing your models. Try again in a minute.`, 69);
-  return classifyModels(await res.json().catch(() => null));
+  const models = classifyModels(await res.json().catch(() => null));
+  if (!models.some((m) => m.access === "plan" || m.access === "payg")) return models;
+  return withHostedFacts(models, await fetchHostedFacts({ apiBase: opts.apiBase, headers, fetchImpl: opts.fetchImpl, timeoutMs: opts.catalogueTimeoutMs ?? CATALOGUE_TIMEOUT_MS }));
+}
+
+/** How long launch waits for the best-effort catalogue read before showing the plain menu. */
+export const CATALOGUE_TIMEOUT_MS = 8_000;
+
+/**
+ * The console catalogue for this key (GET /v1/enterprise/models/catalog): customer facts for hosted
+ * models. Best effort: an older API, a missing permission or a slow answer leaves the menu as before.
+ */
+async function fetchHostedFacts(opts: { apiBase: string; headers: Record<string, string>; fetchImpl?: typeof fetch; timeoutMs: number }): Promise<Map<string, HostedFacts>> {
+  try {
+    const res = await (opts.fetchImpl ?? fetch)(`${opts.apiBase}/v1/enterprise/models/catalog`, {
+      headers: opts.headers,
+      redirect: "error",
+      signal: AbortSignal.timeout(opts.timeoutMs),
+    });
+    if (!res.ok) return new Map();
+    return hostedFactsFrom(await res.json().catch(() => null));
+  } catch {
+    return new Map();
+  }
 }
 
 // ---------------------------------------------------------------------------------------------
