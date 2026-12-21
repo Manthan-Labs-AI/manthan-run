@@ -152,6 +152,14 @@ export type LaunchModel = {
   inputModalities: string[] | null;
   /** Hosted only: the console catalogue's customer facts (name, price, dated speed). Absent: not known. */
   facts?: HostedFacts;
+  /**
+   * A listed variant's model (GET /v1/models `manthan_base_model`: a pinned precision such as `<model>:fp8`, or a pinned
+   * revision such as `<model>-1214`): the menu
+   * keeps it under its model, labelled as a variant. Absent: the row is a model of its own.
+   */
+  baseModelId?: string | null;
+  /** What the variant pins (`manthan_weight_precision` "FP8", or `manthan_revision` "Revision 1214"), shown in its menu line. */
+  variantLabel?: string | null;
 };
 
 /**
@@ -263,6 +271,9 @@ export function classifyModels(body: unknown): LaunchModel[] {
       contextTokens: positiveInt(r.context_length),
       maxOutputTokens: positiveInt(r.max_tokens),
       inputModalities: modalities,
+      ...(typeof r.manthan_base_model === "string" && r.manthan_base_model.trim() && r.manthan_base_model.trim().toLowerCase() !== id.toLowerCase()
+        ? { baseModelId: r.manthan_base_model.trim(), variantLabel: typeof r.manthan_weight_precision === "string" ? r.manthan_weight_precision.toUpperCase() : typeof r.manthan_revision === "string" ? r.manthan_revision : null }
+        : {}),
     });
   }
   // The API also lists every hosted model as `<id>@hosted` when the organization has machines of its own, so a
@@ -299,13 +310,23 @@ export function menuOrder(models: LaunchModel[]): LaunchModel[] {
   });
   // A faster variant sits right after its standard model (the pairing the console shows).
   const out: LaunchModel[] = [];
-  const paired = (m: LaunchModel) => m.facts?.pairedWithId?.toLowerCase() ?? null;
+  // A listed variant (baseModelId) sits under its model the same way.
+  const paired = (m: LaunchModel) => (m.baseModelId ?? m.facts?.pairedWithId)?.toLowerCase() ?? null;
+  const placed = new Set<LaunchModel>();
+  const place = (m: LaunchModel): void => {
+    if (placed.has(m)) return;
+    placed.add(m);
+    out.push(m);
+    // Nested to any depth (a revision pin of a faster variant sits under that variant).
+    for (const v of sorted) if (paired(v) === m.id.toLowerCase()) place(v);
+  };
   for (const m of sorted) {
     const p = paired(m);
     if (p && sorted.some((x) => x.id.toLowerCase() === p)) continue;
-    out.push(m);
-    for (const v of sorted) if (paired(v) === m.id.toLowerCase()) out.push(v);
+    place(m);
   }
+  // Never drop a row: anything left (a pairing cycle) keeps its sorted place at the end.
+  for (const m of sorted) place(m);
   return out;
 }
 
@@ -320,7 +341,8 @@ export function menuLines(models: LaunchModel[]): string[] {
 export function modelLine(m: LaunchModel, index: number, isDefault: boolean): string {
   const ctx = m.contextTokens ? `, ${Math.round(m.contextTokens / 1024)}K context` : "";
   const state = m.available ? "" : " (starting)";
-  const line = `  ${String(index + 1).padStart(2)}. ${m.id}${state}  [${ACCESS_LABEL[m.access]}${ctx}]${isDefault ? "  (default)" : ""}`;
+  const variant = m.baseModelId ? `  ${m.variantLabel ? `${m.variantLabel} ` : ""}variant of ${m.baseModelId}` : "";
+  const line = `  ${String(index + 1).padStart(2)}. ${m.id}${state}  [${ACCESS_LABEL[m.access]}${ctx}]${variant}${isDefault ? "  (default)" : ""}`;
   const f = m.facts;
   if (!f) return line;
   const name = `${f.name}${f.recommended ? ", recommended" : ""}${f.pairedWithId ? `, faster variant of ${f.pairedWithId}` : ""}`;

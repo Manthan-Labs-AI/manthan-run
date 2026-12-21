@@ -11,6 +11,10 @@ those tags below.
 
 ## [Unreleased]
 
+## [0.1.14] - 2026-12-21
+
+- Maintenance release. No user-facing changes were recorded for this version.
+
 ## [0.1.13] - 2026-12-20
 
 - Maintenance release. No user-facing changes were recorded for this version.
