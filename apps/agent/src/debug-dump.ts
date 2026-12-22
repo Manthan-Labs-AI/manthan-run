@@ -12,6 +12,7 @@ import path from "node:path";
 import { llamaCppRuntimeMeta } from "../../../shared/llama-cpp-baseline";
 import type { LlamaPresetRuntime } from "../../../shared/llama-preset-runtime";
 import { manthanStateDir } from "../../../shared/state-dir";
+import { redactImageDataInText } from "../../../shared/redact-image-data";
 
 // Debug dumps hold prompts and model output. Every folder and file this module creates is owner-only
 // (0700 / 0600), whatever the umask. Existing files keep their mode.
@@ -20,11 +21,12 @@ function mkdirSync(dir: string, _opts: { recursive: true }): void {
 }
 function writeFileSync(file: string, body: string): void {
   if (restrictedDebugJobs.size > 0) return; // audit P2: a colleague's job is running
-  fsWriteFileSync(file, body, { mode: 0o600 });
+  // Image data never reaches a stored record (shared/redact-image-data.ts, 21 Dec 2026).
+  fsWriteFileSync(file, redactImageDataInText(body), { mode: 0o600 });
 }
 function appendFileSync(file: string, body: string): void {
   if (restrictedDebugJobs.size > 0) return; // audit P2: a colleague's job is running
-  fsAppendFileSync(file, body, { mode: 0o600 });
+  fsAppendFileSync(file, redactImageDataInText(body), { mode: 0o600 });
 }
 
 /** The owner asked for --debug (MANTHAN_DEBUG=1). Never on in the shared .env. */

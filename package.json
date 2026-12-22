@@ -1,6 +1,6 @@
 {
   "name": "manthan-run",
-  "version": "0.1.14",
+  "version": "0.1.15",
   "description": "Run open-weight models on a Mac with llama.cpp. Standalone, with an optional connected mode.",
   "private": true,
   "type": "module",

@@ -11,6 +11,20 @@ those tags below.
 
 ## [Unreleased]
 
+## [0.1.15] - 2026-12-22
+
+### Changed
+
+- `manthan launch` lists a pinned variant of a hosted model (precision, revision or location) under its model, with a
+  label that says what it pins (the grouping shipped in 0.1.14).
+- `manthan launch opencode` offers only the thinking levels each hosted model accepts.
+
+### Fixed
+
+- `manthan launch` shows the price of each pinned variant, which can differ from its model's price.
+- `manthan launch claude` no longer causes Claude Code to change a saved `opus` model to `opus[1m]` in your settings.
+- Debug dumps leave out inline image data.
+
 ## [0.1.14] - 2026-12-21
 
 - Maintenance release. No user-facing changes were recorded for this version.

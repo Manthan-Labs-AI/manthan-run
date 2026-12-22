@@ -178,6 +178,7 @@ describe("client environment", () => {
       CLAUDE_CODE_USE_FOUNDRY: "",
       CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY: "1",
       CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS: "1",
+      CLAUDE_CODE_DISABLE_1M_CONTEXT: "1",
       ANTHROPIC_MODEL: "anthropic.manthan.glm-5.3-flash",
       ANTHROPIC_DEFAULT_OPUS_MODEL: "anthropic.manthan.glm-5.3-flash",
       ANTHROPIC_DEFAULT_SONNET_MODEL: "anthropic.manthan.glm-5.3-flash",
@@ -220,6 +221,24 @@ describe("client environment", () => {
     expect(env.CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY).toBe("1");
     expect(env.ANTHROPIC_MODEL).toBe("anthropic.manthan.glm-5.3-flash");
   });
+  test("OpenCode lists the levels the model really takes: never a made-up medium; [] offers none; not reported says nothing", () => {
+    const ms = classifyModels({ data: [
+      { id: "deepseek-v4.1-flash", execution_mode: "managed_inference", context_length: 1000, reasoning_efforts: ["none", "low", "high", "max"] },
+      { id: "glm-5.3", execution_mode: "managed_inference", context_length: 1000, reasoning_efforts: [] },
+      { id: "my-mac-model", context_length: 1000 },
+    ] });
+    const v1 = openCodeConfig({ apiBase: BASE, models: ms, start: ms[0]! });
+    const m1 = (v1.provider as any).manthan.models;
+    expect(Object.keys(m1["deepseek-v4.1-flash"].variants)).toEqual(["none", "low", "high", "max"]);
+    expect(m1["deepseek-v4.1-flash"].variants.low).toEqual({ reasoningEffort: "low" });
+    expect(m1["glm-5.3"].variants).toEqual({});
+    expect("variants" in m1["my-mac-model"]).toBe(false);
+    const m2 = (openCodeConfigV2(v1).providers as any).manthan.models;
+    expect(m2["deepseek-v4.1-flash"].variants).toEqual(["none", "low", "high", "max"].map((id) => ({ id, settings: { reasoningEffort: id } })));
+    expect(m2["glm-5.3"].variants).toEqual([]);
+    expect("variants" in m2["my-mac-model"]).toBe(false);
+  });
+
   test("OpenCode 2 gets its native shape and --standalone; OpenCode 1 gets --model", () => {
     const ms = models(true);
     const start = byId(ms, "glm-5.3-flash");

@@ -150,6 +150,8 @@ export type LaunchModel = {
   contextTokens: number | null;
   maxOutputTokens: number | null;
   inputModalities: string[] | null;
+  /** GET /v1/models `reasoning_efforts`: the levels the model really takes ([]: none). Absent: not reported. */
+  reasoningEfforts?: string[] | null;
   /** Hosted only: the console catalogue's customer facts (name, price, dated speed). Absent: not known. */
   facts?: HostedFacts;
   /**
@@ -158,7 +160,7 @@ export type LaunchModel = {
    * keeps it under its model, labelled as a variant. Absent: the row is a model of its own.
    */
   baseModelId?: string | null;
-  /** What the variant pins (`manthan_weight_precision` "FP8", or `manthan_revision` "Revision 1214"), shown in its menu line. */
+  /** What the variant pins (`manthan_weight_precision` "FP8", `manthan_revision` "Revision 1214", or a pinned `manthan_location` "India only"), shown in its menu line. */
   variantLabel?: string | null;
 };
 
@@ -169,6 +171,7 @@ export type LaunchModel = {
  * price per million tokens, and the viewer's state when it is not usable. Speed is not shown in the CLI (ruling 20 Dec).
  */
 export type HostedFacts = {
+  /** "" for a pinned variant: its menu line already says what it pins and of which model. */
   name: string;
   recommended: boolean;
   pairedWithId: string | null;
@@ -193,7 +196,22 @@ export function perMillionLabel(micros: number, sign: string, grouping: "en-IN" 
 const perMillion = (micros: unknown, sign: string): string | null =>
   typeof micros === "number" && Number.isSafeInteger(micros) && micros >= 0 ? perMillionLabel(micros, sign, sign === "$" ? "en-US" : "en-IN") : null;
 
-/** The catalogue's offers (signed-in `hostedCatalogue`, or the public shape) as facts by model id. Never throws. */
+/** The published price of one catalogue record, or "Price not published". Only ever from that record's own rates. */
+function priceOf(rates: unknown): string {
+  const r = (rates ?? null) as Record<string, unknown> | null;
+  const sign = r && typeof r.currency === "string" ? CURRENCY_SIGN[r.currency] : undefined;
+  const fresh = r && sign ? perMillion(r.freshMicrosPerMtok, sign) : null;
+  const output = r && sign ? perMillion(r.outputMicrosPerMtok, sign) : null;
+  const cached = r && sign ? perMillion(r.cachedMicrosPerMtok, sign) : null;
+  // No separate cached price: cached input is charged at the fresh price.
+  return fresh && output ? `${fresh} fresh, ${cached ?? fresh} cached, ${output} output per 1M tokens` : "Price not published";
+}
+
+/**
+ * The catalogue's offers (signed-in `hostedCatalogue`, or the public shape) and its pinned variants (signed-in
+ * `hostedVariantLayer`, public `variantLayer`) as facts by model id. A variant can cost more than its model, so it only
+ * ever gets its own rates. Never throws.
+ */
 export function hostedFactsFrom(body: unknown): Map<string, HostedFacts> {
   const out = new Map<string, HostedFacts>();
   const b = (body ?? {}) as Record<string, unknown>;
@@ -203,13 +221,7 @@ export function hostedFactsFrom(body: unknown): Map<string, HostedFacts> {
     const o = (raw ?? {}) as Record<string, unknown>;
     const id = typeof o.id === "string" ? o.id.trim() : "";
     if (!id) continue;
-    const r = (o.rates ?? null) as Record<string, unknown> | null;
-    const sign = r && typeof r.currency === "string" ? CURRENCY_SIGN[r.currency] : undefined;
-    const fresh = r && sign ? perMillion(r.freshMicrosPerMtok, sign) : null;
-    const output = r && sign ? perMillion(r.outputMicrosPerMtok, sign) : null;
-    const cached = r && sign ? perMillion(r.cachedMicrosPerMtok, sign) : null;
-    // No separate cached price: cached input is charged at the fresh price.
-    const price = fresh && output ? `${fresh} fresh, ${cached ?? fresh} cached, ${output} output per 1M tokens` : "Price not published";
+    const price = priceOf(o.rates);
     const f = (o.funding ?? {}) as Record<string, unknown>;
     const state = f.state === "unavailable" || f.state === "needs_setup" ? f.state : null;
     const reason = typeof f.reason === "string" && f.reason.trim() ? f.reason.trim() : null;
@@ -221,6 +233,13 @@ export function hostedFactsFrom(body: unknown): Map<string, HostedFacts> {
       blocked: state ? (reason ? `${state === "unavailable" ? "unavailable" : "needs setup"}: ${reason}` : state === "unavailable" ? "unavailable" : "needs setup") : null,
     });
   }
+  const layer = (b.hostedVariantLayer ?? b.variantLayer ?? cat.variantLayer ?? {}) as Record<string, unknown>;
+  for (const raw of Array.isArray(layer.variants) ? layer.variants : []) {
+    const v = (raw ?? {}) as Record<string, unknown>;
+    const id = typeof v.id === "string" ? v.id.trim().toLowerCase() : "";
+    if (!id || out.has(id)) continue;
+    out.set(id, { name: "", recommended: false, pairedWithId: null, price: priceOf(v.rates), blocked: null });
+  }
   return out;
 }
 
@@ -230,7 +249,12 @@ export function withHostedFacts(models: LaunchModel[], facts: Map<string, Hosted
   return models.map((m) => {
     if (m.access !== "plan" && m.access !== "payg") return m;
     const f = facts.get(m.id.replace(/@hosted$/i, "").toLowerCase());
-    if (!f) return m;
+    // Under a priced model, a variant with no price line would read as the same price: say that it can differ.
+    if (!f) {
+      return m.baseModelId
+        ? { ...m, facts: { name: "", recommended: false, pairedWithId: null, price: `Price not available here; it can differ from ${m.baseModelId}`, blocked: null } }
+        : m;
+    }
     // Discovery wins: a model /v1/models offers as usable never carries the catalogue's "unavailable" or
     // "needs setup" text (uncertain enrichment is omitted, not shown as a contradiction).
     return { ...m, facts: m.available && f.blocked ? { ...f, blocked: null } : f };
@@ -271,8 +295,9 @@ export function classifyModels(body: unknown): LaunchModel[] {
       contextTokens: positiveInt(r.context_length),
       maxOutputTokens: positiveInt(r.max_tokens),
       inputModalities: modalities,
+      ...(Array.isArray(r.reasoning_efforts) && r.reasoning_efforts.every((x) => typeof x === "string") ? { reasoningEfforts: r.reasoning_efforts as string[] } : {}),
       ...(typeof r.manthan_base_model === "string" && r.manthan_base_model.trim() && r.manthan_base_model.trim().toLowerCase() !== id.toLowerCase()
-        ? { baseModelId: r.manthan_base_model.trim(), variantLabel: typeof r.manthan_weight_precision === "string" ? r.manthan_weight_precision.toUpperCase() : typeof r.manthan_revision === "string" ? r.manthan_revision : null }
+        ? { baseModelId: r.manthan_base_model.trim(), variantLabel: typeof r.manthan_weight_precision === "string" ? r.manthan_weight_precision.toUpperCase() : typeof r.manthan_revision === "string" ? r.manthan_revision : typeof r.manthan_location === "string" && r.manthan_location_pinned === true ? `${r.manthan_location} only` : null }
         : {}),
     });
   }
@@ -346,7 +371,7 @@ export function modelLine(m: LaunchModel, index: number, isDefault: boolean): st
   const f = m.facts;
   if (!f) return line;
   const name = `${f.name}${f.recommended ? ", recommended" : ""}${f.pairedWithId ? `, faster variant of ${f.pairedWithId}` : ""}`;
-  return `${line}\n        ${name}. ${f.blocked ? `${f.blocked}. ` : ""}${f.price}.`;
+  return `${line}\n        ${name ? `${name}. ` : ""}${f.blocked ? `${f.blocked}. ` : ""}${f.price}.`;
 }
 
 /** `--model ID`: the listed model with that id (case-insensitive), or a refusal naming the list. */
@@ -447,6 +472,10 @@ export function claudeEnv(opts: { apiBase: string; apiKey: string; model: Launch
     CLAUDE_CODE_USE_FOUNDRY: "",
     CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY: "1",
     CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS: "1",
+    // With ANTHROPIC_DEFAULT_OPUS_MODEL set, Claude Code rewrites a saved "model": "opus" to "opus[1m]" in the person's own
+    // settings file, which outlives this launch (2.1.355, 23 Dec 2026). This stops it; the context size comes from
+    // CLAUDE_CODE_MAX_CONTEXT_TOKENS below and is the same either way.
+    CLAUDE_CODE_DISABLE_1M_CONTEXT: "1",
     ANTHROPIC_MODEL: id,
     ANTHROPIC_DEFAULT_OPUS_MODEL: id,
     ANTHROPIC_DEFAULT_SONNET_MODEL: id,
@@ -469,6 +498,8 @@ function openCodeModelEntry(m: LaunchModel): Record<string, unknown> {
     entry.limit = { context: m.contextTokens, output: out };
   }
   if (m.inputModalities) entry.modalities = { input: m.inputModalities, output: ["text"] };
+  // Without a list OpenCode offers low, medium and high for every model, whatever it takes (22 Dec 2026).
+  if (m.reasoningEfforts) entry.variants = Object.fromEntries(m.reasoningEfforts.map((e) => [e, { reasoningEffort: e }]));
   return entry;
 }
 
@@ -505,8 +536,12 @@ export function openCodeConfigV2(v1: Record<string, unknown>): Record<string, un
   const p = ((v1.provider as Record<string, Record<string, unknown>>).manthan)!;
   const models: Record<string, unknown> = {};
   for (const [id, raw] of Object.entries(p.models as Record<string, Record<string, unknown>>)) {
-    const { modalities, ...rest } = raw;
-    models[id] = modalities ? { ...rest, capabilities: modalities } : rest;
+    const { modalities, variants, ...rest } = raw;
+    models[id] = {
+      ...rest,
+      ...(modalities ? { capabilities: modalities } : {}),
+      ...(variants ? { variants: Object.entries(variants as Record<string, unknown>).map(([level, settings]) => ({ id: level, settings })) } : {}),
+    };
   }
   return {
     $schema: v1.$schema,

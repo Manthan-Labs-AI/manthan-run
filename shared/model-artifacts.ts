@@ -43,7 +43,17 @@ export type ModelArtifact = {
  * termsUrl: the developer's licence text, for a model released under its own licence and acceptable use
  * policy that customers must follow (Hosted Inference Terms, "Model terms"). The console model page links it.
  */
-export type ModelLicense = { license: string | null; scope: LicenseScope; source: string; termsUrl?: string };
+export type ModelLicense = {
+  license: string | null;
+  scope: LicenseScope;
+  source: string;
+  termsUrl?: string;
+  /**
+   * Hosted ids only: true when the hosted model is verified to be the checkpoint this record cites. Only then may a
+   * customer surface say "open weights" or name this licence for the hosted model. Absent or false: not claimed.
+   */
+  servedCheckpointVerified?: boolean;
+};
 
 const gpu = (modelId: string, runtime: "vllm" | "sglang", repo: string, quant: string, revision: string | null = null): ModelArtifact => ({ modelId, runtime, repo, revision, quant });
 // MLX packs download `main` today; Mac catalog GGUF rows carry the pinned revision (shared/mac-catalog.ts) (`resolve/main/...`, `MAC_MLX_BY_ID` REV = "main").
@@ -194,6 +204,7 @@ const MODEL_LICENSES: Record<string, ModelLicense> = {
   // a service; the only condition is keeping the copyright and permission notice.
   "deepseek-v4.1-flash": {
     license: "MIT",
+    servedCheckpointVerified: true, // the primary lists hugging_face_id deepseek-ai/DeepSeek-V4.1-Flash-1214; the standby serves that repo id
     scope: "manthan_licensee",
     source: "huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash card (revision 314113f8) and huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017 card (revision 08c8657f): license mit, LICENSE https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/LICENSE (standard MIT; commercial use and hosting as a service permitted), read 2026-12-07",
   },
@@ -201,6 +212,7 @@ const MODEL_LICENSES: Record<string, ModelLicense> = {
   // deepseek-v4.1-flash.
   "deepseek-v4.1-flash-fast": {
     license: "MIT",
+    servedCheckpointVerified: true, // the primary lists hugging_face_id deepseek-ai/DeepSeek-V4.1-Flash-1214
     scope: "manthan_licensee",
     source: "Same weights as deepseek-v4.1-flash: huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017 card (revision 08c8657f): license mit, LICENSE https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/LICENSE (standard MIT; commercial use and hosting as a service permitted), read 2026-12-07",
   },
@@ -208,6 +220,7 @@ const MODEL_LICENSES: Record<string, ModelLicense> = {
   // gated; DeepSeek's deepseek-v4-pro is V4-Pro-0813): license mit, standard MIT LICENSE.
   "deepseek-v4-pro": {
     license: "MIT",
+    servedCheckpointVerified: true,
     scope: "manthan_licensee",
     source: "huggingface.co/deepseek-ai/DeepSeek-V4-Pro-0813 card (revision 72e1d323): license mit, LICENSE https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro-0813/blob/main/LICENSE (standard MIT; commercial use and hosting as a service permitted), read 2026-12-07",
   },
@@ -219,6 +232,7 @@ const MODEL_LICENSES: Record<string, ModelLicense> = {
   // below that threshold, so commercial hosting is permitted. Re-review if that ever changes.
   "glm-5.3": {
     license: "GLM-5.3 License",
+    servedCheckpointVerified: true,
     scope: "manthan_licensee",
     source: "huggingface.co/zai-org/GLM-5.3 card (revision ba32f8c1, license: other, license_name glm-5.3) and LICENSE https://huggingface.co/zai-org/GLM-5.3/blob/main/LICENSE (MIT-style grant incl. sell and deploy; Model as a Service needs Z.AI security review only above USD 10B aggregate revenue in 12 months), read 2026-12-07",
   },
@@ -233,6 +247,7 @@ const MODEL_LICENSES: Record<string, ModelLicense> = {
   // approaches USD 20 million in 12 months.
   "kimi-k3.1-pro": {
     license: "Kimi K3.1-Pro License",
+    servedCheckpointVerified: true, // the primary lists hugging_face_id moonshotai/Kimi-K3.1-Pro
     scope: "manthan_licensee",
     termsUrl: "https://huggingface.co/moonshotai/Kimi-K3.1-Pro/blob/main/LICENSE",
     source: "huggingface.co/moonshotai/Kimi-K3.1-Pro card (revision 80aff651, license: other, license_name kimi-k3.1-pro) and LICENSE https://huggingface.co/moonshotai/Kimi-K3.1-Pro/blob/main/LICENSE (MIT-style grant incl. sell and deploy; Model as a Service needs a Moonshot AI agreement above USD 20M aggregate revenue in 12 months; name display above 100M MAU or USD 20M monthly revenue), read 2026-12-07",
@@ -248,10 +263,29 @@ const MODEL_LICENSES: Record<string, ModelLicense> = {
   // terms must cover. Hosted only (never self-hosted here), so it has no MODEL_ARTIFACTS row.
   "ergo-1.0": {
     license: "Amazon Ergo Open-Weights License",
+    servedCheckpointVerified: true, // the primary lists hugging_face_id Amazon-FMR/Ergo
     scope: "manthan_licensee",
     termsUrl: "https://huggingface.co/Amazon-FMR/Ergo/blob/main/LICENSE.md",
     source: "huggingface.co/Amazon-FMR/Ergo card (revision 6c3135eb42c8ef2ae46eb693e1a503f57432ff26, license: other, license_name amazon-ergo-open-weight-license, not gated) and LICENSE.md https://huggingface.co/Amazon-FMR/Ergo/blob/6c3135eb42c8ef2ae46eb693e1a503f57432ff26/LICENSE.md (MIT-style grant incl. sublicense, sell and deploy; Model as a Service needs a written Amazon agreement above USD 20M aggregate gross revenue in 12 months; acceptable-use exhibit incl. no users under 18 and end-user risk disclosure), read 2026-12-12",
   },
+  // Hosted ids only (no MODEL_ARTIFACTS row), licences read from the Hugging Face cards at the pinned revisions. A hosted
+  // id never shares a name with a local one: `gemma-4-31b-it` is hosted, `gemma-4-31b` is the Mac catalogue's.
+  "qwen4-35b-a3b": { license: "Apache-2.0", scope: "manthan_licensee", servedCheckpointVerified: true, source: "huggingface.co/Qwen/Qwen4-35B-A3B card at revision c93e56b8 (license: apache-2.0, not gated), read 2026-12-21" },
+  "gemma-4-31b-it": { license: "Apache-2.0", scope: "manthan_licensee", servedCheckpointVerified: true, source: "huggingface.co/google/gemma-4-31B-it card at revision 842da379 (license: apache-2.0, not gated; Gemma 4 license page ai.google.dev/gemma/docs/gemma_4_license), read 2026-12-21" },
+  // The same weights with the larger window: the same license record as glm-5.3-flash.
+  "glm-5.3-flash-1m": { license: "MIT", scope: "manthan_licensee", servedCheckpointVerified: false, source: "Same weights as glm-5.3-flash: huggingface.co/zai-org/GLM-5.3-Flash card at revision 46a050be (license: mit, not gated; MIT permits hosting as a service), read 2026-12-21" },
+  "glm-5.3-flash": { license: "MIT", scope: "manthan_licensee", servedCheckpointVerified: false, source: "huggingface.co/zai-org/GLM-5.3-Flash card at revision 46a050be (license: mit, not gated; MIT permits hosting as a service), read 2026-12-21" },
+  "gemma-4-26b-a4b-it": { license: "Apache-2.0", scope: "manthan_licensee", servedCheckpointVerified: true, source: "huggingface.co/google/gemma-4-26B-A4B-it card at revision 4d7ae498 (license: apache-2.0, not gated; Gemma 4 license page ai.google.dev/gemma/docs/gemma_4_license), read 2026-12-21" },
+  // Tencent Hy Licence 1.0 = Apache-2.0 plus section 10: a separate written licence is needed above the revenue or
+  // monthly-user threshold in `source`. No territory exclusion.
+  "hy4-flash": {
+    license: "Tencent Hy Licence 1.0",
+    servedCheckpointVerified: true,
+    scope: "manthan_licensee",
+    termsUrl: "https://huggingface.co/tencent/Hy4-flash/blob/main/LICENSE",
+    source: "huggingface.co/tencent/Hy4-flash card at revision 1e3e4005 (license: other, license_name tencent-hy-license, not gated) and LICENSE (Apache-2.0 terms plus section 10: Model as a Service needs a Tencent licence above USD 50M revenue in 12 months or 100M MAU; no territory limit), read 2026-12-21",
+  },
+  "nvidia-nemotron-3.5-super-vl": { license: "OpenMDW-1.1", scope: "manthan_licensee", servedCheckpointVerified: false, source: "huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4 card at revision ae136832 (license: other, license_name openmdw-1.1, not gated), read 2026-12-21" },
   "qwen2.5-3b": { license: "qwen-research", scope: "unsafe", source: `${RESEARCH} section 2 finding 6 (non-commercial)` },
   "iquest-coder-v1-14b-thinking": { license: null, scope: "unsafe", source: `${RESEARCH} section 2 finding 6 (GGUF repos declare no license)` },
   // Read 2026-11-26 from the Hugging Face cards (commercial use and hosting as a service: yes).
