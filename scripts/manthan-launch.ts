@@ -473,6 +473,9 @@ export function claudeEnv(opts: { apiBase: string; apiKey: string; model: Launch
     CLAUDE_CODE_USE_BEDROCK: "",
     CLAUDE_CODE_USE_VERTEX: "",
     CLAUDE_CODE_USE_FOUNDRY: "",
+    CLAUDE_CODE_USE_MANTLE: "",
+    CLAUDE_CODE_USE_ANTHROPIC_AWS: "",
+    CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD: "",
     CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY: "1",
     CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS: "1",
     // With ANTHROPIC_DEFAULT_OPUS_MODEL set, Claude Code rewrites a saved "model": "opus" to "opus[1m]" in the person's own

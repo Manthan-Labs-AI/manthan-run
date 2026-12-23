@@ -176,6 +176,10 @@ export function formatLocalBanner(opts: { baseUrl: string; model: string; ctx: n
     `[manthan]   Health          ${baseUrl}/health`,
     "",
     "Claude Code:",
+    // A saved cloud-provider switch outranks the base URL, so "local" work would go to that cloud account. unset covers the
+    // shell; the managed-by-host line makes Claude Code ignore the switches in the person's settings files (2.1.355, 23 Dec 2026).
+    "  unset CLAUDE_CODE_USE_BEDROCK CLAUDE_CODE_USE_VERTEX CLAUDE_CODE_USE_FOUNDRY CLAUDE_CODE_USE_MANTLE CLAUDE_CODE_USE_ANTHROPIC_AWS CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD",
+    "  export CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST=1",
     `  export ANTHROPIC_BASE_URL=${baseUrl}`,
     `  export ANTHROPIC_AUTH_TOKEN=${token} ANTHROPIC_API_KEY=""`,
     `  export ANTHROPIC_MODEL=${model} ANTHROPIC_DEFAULT_OPUS_MODEL=${model} ANTHROPIC_DEFAULT_SONNET_MODEL=${model} \\`,

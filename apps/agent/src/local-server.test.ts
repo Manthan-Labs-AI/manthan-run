@@ -456,6 +456,11 @@ describe("banner", () => {
     }
   });
 
+  test("the Claude Code block turns off every cloud-provider switch, from the shell and from settings files", () => {
+    const text = formatLocalBanner({ baseUrl: "http://127.0.0.1:11500", model: "m1", ctx: null, keyRequired: false });
+    expect(text).toContain("  unset CLAUDE_CODE_USE_BEDROCK CLAUDE_CODE_USE_VERTEX CLAUDE_CODE_USE_FOUNDRY CLAUDE_CODE_USE_MANTLE CLAUDE_CODE_USE_ANTHROPIC_AWS CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD\n  export CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST=1\n");
+  });
+
   test("the public Claude Code guide shows the same block serve prints", () => {
     // The guide is docs/ in the public repository and oss/public/docs/ here.
     const guide = [join(import.meta.dir, "../../../docs/guides/clients/claude-code.md"), join(import.meta.dir, "../../../oss/public/docs/guides/clients/claude-code.md")].find((f) => existsSync(f))!;

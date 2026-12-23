@@ -23,6 +23,8 @@ does not start a local model.
    `qwen3.5-4b` loaded with a 65,536-token context it looks like this:
 
    ```sh
+   unset CLAUDE_CODE_USE_BEDROCK CLAUDE_CODE_USE_VERTEX CLAUDE_CODE_USE_FOUNDRY CLAUDE_CODE_USE_MANTLE CLAUDE_CODE_USE_ANTHROPIC_AWS CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD
+   export CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST=1
    export ANTHROPIC_BASE_URL=http://127.0.0.1:11500
    export ANTHROPIC_AUTH_TOKEN=local ANTHROPIC_API_KEY=""
    export ANTHROPIC_MODEL=qwen3.5-4b ANTHROPIC_DEFAULT_OPUS_MODEL=qwen3.5-4b ANTHROPIC_DEFAULT_SONNET_MODEL=qwen3.5-4b \
@@ -41,6 +43,7 @@ What the variables do:
 
 | Variable | Why |
 |---|---|
+| `unset CLAUDE_CODE_USE_...`, `CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST=1` | Stop a cloud provider you set up earlier (Bedrock, Vertex and similar) from taking over. Without them, Claude Code sends requests to that provider and ignores the base URL. The first line covers your shell, the second your Claude Code settings files |
 | `ANTHROPIC_BASE_URL` | Sends every model request to the local server |
 | `ANTHROPIC_AUTH_TOKEN=local`, `ANTHROPIC_API_KEY=""` | Any token works on loopback; an empty API key stops Claude Code from looking for an Anthropic login. With `serve --allow-remote` the token must be the key in `<data folder>/local-api-key`, and the printed block says so |
 | `ANTHROPIC_MODEL` and the `ANTHROPIC_DEFAULT_*_MODEL` / `ANTHROPIC_SMALL_FAST_MODEL` variables | Every model alias Claude Code uses (main, background, subagents) maps to the one loaded model |

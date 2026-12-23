@@ -11,6 +11,15 @@ those tags below.
 
 ## [Unreleased]
 
+## [0.1.17] - 2026-12-23
+
+### Fixed
+
+- `manthan models` and the hardware guide show gpt-oss 20B as run on a Mac; it was run on 8-9 December and listed as not tested.
+- The Claude Code block that `manthan serve` prints, and `manthan launch claude`, now override every cloud-provider switch
+  (Bedrock, Vertex, Foundry and similar). Before, a switch left on in your shell, or for `serve` in your Claude Code
+  settings, sent requests to that provider instead of the local or Manthan server.
+
 ## [0.1.16] - 2026-12-23
 
 ### Changed
