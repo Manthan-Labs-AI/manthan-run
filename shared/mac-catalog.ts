@@ -595,13 +595,19 @@ const ENTRIES: EntryInput[] = [
     license: "Apache-2.0", licenseNote: "Apache 2.0 plus the OpenAI gpt-oss usage policy.",
     categories: ["reasoning", "tool_calling", "chat"], primaryCategory: "reasoning",
     lifecycle: "recommended", validation: "measured_on_mac",
-    evidence: "Recorded runs on a 32 GB M1 Pro Mac, 2026-12-08 and 2026-12-09, 0.1.0 release candidates: core 24 pass / 1 fail (the model refuses one privacy prompt), Claude Code (2 turns, prompt cache reused), OpenCode (2 turns) and offline pass. On the 2026-12-10 candidate the second Claude Code turn did not run: other apps left too little free memory.",
+    evidence: "Recorded runs on a 32 GB M1 Pro Mac, 2026-12-08, release-candidate build (see runs).",
     runs: [
       {
-        runtime: "llamacpp", kind: "benchmark", quant: "MXFP4", modelRevision: null, ctx: 40_960, decodeTokS: 41.8,
+        runtime: "llamacpp", kind: "benchmark", quant: "MXFP4", modelRevision: "41e8a94d15d62070b36cf4553a0250717ecf46b8", ctx: 65_536,
         hardware: "M1 Pro, 32 GB", date: "2026-12-08",
-        source: "Recorded run on a 32 GB M1 Pro Mac, 2026-12-08, release-candidate build: speed comparison against upstream llama.cpp and Ollama (same GGUF)",
-        note: "Release-candidate build, f16 KV, 1 request at a time, short prompts, 1-2 rounds: preliminary. Weights revision not recorded.",
+        source: "Recorded run on a 32 GB M1 Pro Mac, 2026-12-08, release-candidate build: product serve (manthan serve --offline --yes)",
+        note: "Product serve, reasoning on: every check passes except OpenAI multi-turn, where the model refuses on policy grounds (model behaviour; the Anthropic surface passes); reasoning kept in its own field on both APIs; Claude Code and OpenCode two-turn tasks pass. Decode 43.3 tok/s (OpenAI stream, 142 tokens); recorded samples 40.2-42.4 tok/s.",
+      },
+      {
+        runtime: "llamacpp", kind: "benchmark", quant: "MXFP4", modelRevision: "41e8a94d15d62070b36cf4553a0250717ecf46b8", ctx: 40_960, decodeTokS: 41.8,
+        hardware: "M1 Pro, 32 GB", date: "2026-12-08",
+        source: "Recorded run on a 32 GB M1 Pro Mac, 2026-12-08, release-candidate build: controlled speed comparison",
+        note: "Preliminary: Manthan engine with the controlled settings (f16 KV, 1 request at a time, greedy), median engine-reported decode over 6 short prompts x 2 interleaved rounds.",
       },
     ],
     llamaArch: "gpt-oss", nativeContext: 131_072, supportsTools: true, supportsReasoning: true,
@@ -880,20 +886,6 @@ const CAMPAIGN_RUNS: Record<string, { runs: MacRunRecord[]; evidence: (current: 
       }),
       campaignRun({
         quant: "Q4_K_M", modelRevision: "3885219b6810b007914f3a7950a8d1b469d598a5", ctx: 40_960, decodeTokS: 21.0,
-        source: `${CAMPAIGN}: controlled speed comparison`, note: CAMPAIGN_BENCH_NOTE,
-      }),
-    ],
-    evidence: () => `Recorded runs on a 32 GB M1 Pro Mac, 2026-12-08, release-candidate build (see runs).`,
-  },
-  "gpt-oss-20b": {
-    runs: [
-      campaignRun({
-        quant: "MXFP4", modelRevision: "41e8a94d15d62070b36cf4553a0250717ecf46b8", ctx: 65_536,
-        source: `${CAMPAIGN}: product serve (manthan serve --offline --yes)`,
-        note: "Product serve, reasoning on: every check passes except OpenAI multi-turn, where the model refuses on policy grounds (model behaviour; the Anthropic surface passes); reasoning kept in its own field on both APIs; Claude Code and OpenCode two-turn tasks pass. Decode 43.3 tok/s (OpenAI stream, 142 tokens); recorded samples 40.2-42.4 tok/s.",
-      }),
-      campaignRun({
-        quant: "MXFP4", modelRevision: "41e8a94d15d62070b36cf4553a0250717ecf46b8", ctx: 40_960, decodeTokS: 41.8,
         source: `${CAMPAIGN}: controlled speed comparison`, note: CAMPAIGN_BENCH_NOTE,
       }),
     ],

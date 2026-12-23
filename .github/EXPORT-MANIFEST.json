@@ -4,10 +4,10 @@
     "name": "manthan-runtime-export",
     "version": "1.0.0"
   },
-  "version": "0.1.17",
+  "version": "0.1.18",
   "fileCount": 462,
-  "bytes": 5241226,
-  "treeSha256": "f10dd450a9fb7a8cea27a2e39d7f903501cfbef819cef3b2b3d4bef15ac18ab3",
+  "bytes": 5240645,
+  "treeSha256": "c4330c33850da60291a2e453e323eb5cc5aed946158aa2acb776658c56670bee",
   "files": [
     {
       "path": ".github/CODE_OF_CONDUCT.md",
@@ -107,9 +107,9 @@
     },
     {
       "path": "CHANGELOG.md",
-      "bytes": 11331,
+      "bytes": 11202,
       "mode": "644",
-      "sha256": "d6429c3614d568dcf24ff00f418b2e106401209a135d1c1371cadc1003fd4ccb"
+      "sha256": "f23673414f770bd2bcdeef05cdbf4efc218cfca3217ce56887ef9c1dd26ddd88"
     },
     {
       "path": "CONTRIBUTING.md",
@@ -1567,7 +1567,7 @@
       "path": "package.json",
       "bytes": 915,
       "mode": "644",
-      "sha256": "f8748d9147b5581e7a6dbae8d87ba23f9877be30a5e13ba01c69fb4a6417dc71"
+      "sha256": "0f904c42c5a2042c6141e1e7ee6973dc1578730e662fff0ad7d2c1cbda055e6b"
     },
     {
       "path": "patches/llama.cpp/b11146-required-tool-grammar.patch",
@@ -1591,7 +1591,7 @@
       "path": "sbom.cdx.json",
       "bytes": 4593,
       "mode": "644",
-      "sha256": "a948a672bf8e312b9cbe2e7cb19213c724c3b46477b57545839837ea713d6df4"
+      "sha256": "7fade9e2fd1f5ea6ba59381a1dc39e87fdfb17e67d76650858a1427a0f384ca3"
     },
     {
       "path": "scripts/build-llama-runtime.ts",
@@ -2195,9 +2195,9 @@
     },
     {
       "path": "shared/mac-catalog.ts",
-      "bytes": 59706,
+      "bytes": 59254,
       "mode": "644",
-      "sha256": "d6c5eaf42f5f1579b15efe783e01ba15e2f1d7b8240a59993d2752c95ebc7f32"
+      "sha256": "5fb401cd1a37b0007be4e8f283f8a7d6b978bf5b73ef69f86465d4bb021eb80b"
     },
     {
       "path": "shared/mac-hardware.test.ts",
