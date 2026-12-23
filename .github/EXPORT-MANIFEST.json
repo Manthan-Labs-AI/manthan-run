@@ -4,10 +4,10 @@
     "name": "manthan-runtime-export",
     "version": "1.0.0"
   },
-  "version": "0.1.15",
+  "version": "0.1.16",
   "fileCount": 462,
-  "bytes": 5235895,
-  "treeSha256": "666f0937def264245a0d4955430e900605b7b62988ad79e1f77562094bf70877",
+  "bytes": 5238135,
+  "treeSha256": "0aad3694d41ee250c9a9b23cb9b0d82315fbf32231e7fc912ac36c752b6a79fd",
   "files": [
     {
       "path": ".github/CODE_OF_CONDUCT.md",
@@ -107,9 +107,9 @@
     },
     {
       "path": "CHANGELOG.md",
-      "bytes": 10672,
+      "bytes": 10841,
       "mode": "644",
-      "sha256": "9b352f450b2ecda80b7827e2429b917c9d6015d8912d74630f929d32e225ffe8"
+      "sha256": "e7ec6f71f441329c17e582d7172a4acfcb8915b9841b25c035ecfd1915596818"
     },
     {
       "path": "CONTRIBUTING.md",
@@ -857,15 +857,15 @@
     },
     {
       "path": "apps/agent/src/local-server.test.ts",
-      "bytes": 18584,
+      "bytes": 19864,
       "mode": "644",
-      "sha256": "abbc9e750b278275389917ef5ba770a1e1992342d55f080928540c3a1196d494"
+      "sha256": "29e99eec587ea8c71b3aa9e5b40fcc459dd6be53d00ff3f08c41c810065b78b9"
     },
     {
       "path": "apps/agent/src/local-server.ts",
-      "bytes": 26358,
+      "bytes": 26634,
       "mode": "644",
-      "sha256": "36a9fcfc75764001cb5e1a634e3d0770bc100956e83d026e10f8407fd710a6ea"
+      "sha256": "181357fe7c9fa08e5a62d9777a9c52c774fb7d16a2c79be683a81721ead064d5"
     },
     {
       "path": "apps/agent/src/local-session-key.test.ts",
@@ -1337,9 +1337,9 @@
     },
     {
       "path": "docs/guides/clients/claude-code.md",
-      "bytes": 6544,
+      "bytes": 6804,
       "mode": "644",
-      "sha256": "559f1a2f6e92b3b0bfad81be49bfcf0accdd0a8d08096611bd0eb4f179e31e9d"
+      "sha256": "e72f710154ba9f808f7139b699d0efa488a0d5da28a427126fef5a284925b0ba"
     },
     {
       "path": "docs/guides/clients/opencode.md",
@@ -1567,7 +1567,7 @@
       "path": "package.json",
       "bytes": 915,
       "mode": "644",
-      "sha256": "085352ba166390492badf81bdda00a5ff63346fe163d2d556f222d89f18a35ec"
+      "sha256": "b1b44f77023daa89d98616ba1013f958212cfc10d9d3eb61c495856c96f1faeb"
     },
     {
       "path": "patches/llama.cpp/b11146-required-tool-grammar.patch",
@@ -1591,7 +1591,7 @@
       "path": "sbom.cdx.json",
       "bytes": 4593,
       "mode": "644",
-      "sha256": "2116d73f8d6a97d75c967221c3468eee022db16d1d8e49fa1bf15ea15bcae982"
+      "sha256": "900cb36f6bff0292a635cda04179c51e655702700a470a3a6ae1e0da808b461b"
     },
     {
       "path": "scripts/build-llama-runtime.ts",
@@ -1685,15 +1685,15 @@
     },
     {
       "path": "scripts/manthan-launch.test.ts",
-      "bytes": 42462,
+      "bytes": 42481,
       "mode": "644",
-      "sha256": "4e3e3a4f5c0cbe333552cd88d717585b6af769f162eb03c8bbc92381a30fce44"
+      "sha256": "d3336c9a138a9b94d7b30032f63418abf1afaac15583615d66b9be00a60a45ea"
     },
     {
       "path": "scripts/manthan-launch.ts",
-      "bytes": 50461,
+      "bytes": 50697,
       "mode": "644",
-      "sha256": "964a33a6c072f817b67d09006519b3094461a529769095f39587c5a2b1695477"
+      "sha256": "3b53cfa0ee9916bd439dff17792749df259ab4b4b52dae4a6bcfb2e3658f9c38"
     },
     {
       "path": "scripts/manthan-local-models.ts",

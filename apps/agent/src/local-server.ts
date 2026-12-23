@@ -180,7 +180,9 @@ export function formatLocalBanner(opts: { baseUrl: string; model: string; ctx: n
     `  export ANTHROPIC_AUTH_TOKEN=${token} ANTHROPIC_API_KEY=""`,
     `  export ANTHROPIC_MODEL=${model} ANTHROPIC_DEFAULT_OPUS_MODEL=${model} ANTHROPIC_DEFAULT_SONNET_MODEL=${model} \\`,
     `         ANTHROPIC_DEFAULT_HAIKU_MODEL=${model} ANTHROPIC_SMALL_FAST_MODEL=${model}`,
-    `  export CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS=1${opts.ctx ? ` CLAUDE_CODE_MAX_CONTEXT_TOKENS=${opts.ctx}` : ""}`,
+    // The Opus variable above makes Claude Code rewrite a saved "model": "opus" to "opus[1m]" in the person's own settings
+    // (2.1.355, 23 Dec 2026). The 1M opt-out stops that; the context size is the MAX_CONTEXT_TOKENS value either way.
+    `  export CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS=1 CLAUDE_CODE_DISABLE_1M_CONTEXT=1${opts.ctx ? ` CLAUDE_CODE_MAX_CONTEXT_TOKENS=${opts.ctx}` : ""}`,
     "",
     "OpenCode (opencode.json):",
     `  "provider": { "manthan-local": { "npm": "@ai-sdk/openai-compatible",`,

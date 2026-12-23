@@ -573,7 +573,7 @@ describe("hosted model facts from the console catalogue", () => {
   // Inline offers in the catalogue's shape (made-up names and figures). The real fixture is tested in apps/api.
   const offers = [
     { id: "std-model", displayName: "Standard Model", recommended: true, pairedWithId: null, rates: { currency: "INR", freshMicrosPerMtok: 5_450_000, cachedMicrosPerMtok: 280_000, outputMicrosPerMtok: 21_790_000 }, funding: { state: "payg" } },
-    { id: "std-model-fast", displayName: "Standard Model Fast", recommended: false, pairedWithId: "std-model", rates: { currency: "INR", freshMicrosPerMtok: 1_000_000, cachedMicrosPerMtok: null, outputMicrosPerMtok: 2_000_000 }, funding: { state: "payg" } },
+    { id: "std-model-fast", displayName: "Standard Model Fast", recommended: false, pairedWithId: "std-model", speedTier: "fast", rates: { currency: "INR", freshMicrosPerMtok: 1_000_000, cachedMicrosPerMtok: null, outputMicrosPerMtok: 2_000_000 }, funding: { state: "payg" } },
     { id: "other", displayName: "Other", recommended: false, pairedWithId: null, rates: null, funding: { state: "unavailable", reason: "Not in your plan." } },
   ];
   const hostedRow = (id: string) => ({ id, object: "model", owned_by: "manthan", execution_mode: "managed_inference", context_length: 262_144 });

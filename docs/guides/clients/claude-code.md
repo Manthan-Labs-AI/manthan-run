@@ -27,7 +27,7 @@ does not start a local model.
    export ANTHROPIC_AUTH_TOKEN=local ANTHROPIC_API_KEY=""
    export ANTHROPIC_MODEL=qwen3.5-4b ANTHROPIC_DEFAULT_OPUS_MODEL=qwen3.5-4b ANTHROPIC_DEFAULT_SONNET_MODEL=qwen3.5-4b \
           ANTHROPIC_DEFAULT_HAIKU_MODEL=qwen3.5-4b ANTHROPIC_SMALL_FAST_MODEL=qwen3.5-4b
-   export CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS=1 CLAUDE_CODE_MAX_CONTEXT_TOKENS=65536
+   export CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS=1 CLAUDE_CODE_DISABLE_1M_CONTEXT=1 CLAUDE_CODE_MAX_CONTEXT_TOKENS=65536
    claude
    ```
 
@@ -45,6 +45,7 @@ What the variables do:
 | `ANTHROPIC_AUTH_TOKEN=local`, `ANTHROPIC_API_KEY=""` | Any token works on loopback; an empty API key stops Claude Code from looking for an Anthropic login. With `serve --allow-remote` the token must be the key in `<data folder>/local-api-key`, and the printed block says so |
 | `ANTHROPIC_MODEL` and the `ANTHROPIC_DEFAULT_*_MODEL` / `ANTHROPIC_SMALL_FAST_MODEL` variables | Every model alias Claude Code uses (main, background, subagents) maps to the one loaded model |
 | `CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS=1` | Keeps request features the local route does not implement out of the requests |
+| `CLAUDE_CODE_DISABLE_1M_CONTEXT=1` | Stops Claude Code from changing a saved `opus` model to `opus[1m]` in your own settings, which it does when `ANTHROPIC_DEFAULT_OPUS_MODEL` is set. The context size below is not affected |
 | `CLAUDE_CODE_MAX_CONTEXT_TOKENS` | The context size the server loaded, so Claude Code plans its context use against the real limit. `serve` prints the value it chose; omitted when it has none |
 | `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` (optional) | Stops Claude Code's own non-essential network traffic, so the session stays local |
 

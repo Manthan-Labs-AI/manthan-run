@@ -175,6 +175,8 @@ export type HostedFacts = {
   name: string;
   recommended: boolean;
   pairedWithId: string | null;
+  /** The catalogue says this choice is faster than its pair. A pair can also be, say, the same model with a longer context. */
+  faster?: boolean;
   price: string;
   /** "unavailable" or "needs_setup" with its one-line reason; null when usable. */
   blocked: string | null;
@@ -229,6 +231,7 @@ export function hostedFactsFrom(body: unknown): Map<string, HostedFacts> {
       name: typeof o.displayName === "string" && o.displayName.trim() ? o.displayName.trim() : id,
       recommended: o.recommended === true,
       pairedWithId: typeof o.pairedWithId === "string" && o.pairedWithId.trim() ? o.pairedWithId.trim() : null,
+      faster: o.speedTier === "fast" || o.speedTier === "priority",
       price,
       blocked: state ? (reason ? `${state === "unavailable" ? "unavailable" : "needs setup"}: ${reason}` : state === "unavailable" ? "unavailable" : "needs setup") : null,
     });
@@ -333,7 +336,7 @@ export function menuOrder(models: LaunchModel[]): LaunchModel[] {
     if (a.available !== b.available) return a.available ? -1 : 1;
     return rank[a.access] - rank[b.access];
   });
-  // A faster variant sits right after its standard model (the pairing the console shows).
+  // A paired choice sits right after its standard model (the pairing the console shows).
   const out: LaunchModel[] = [];
   // A listed variant (baseModelId) sits under its model the same way.
   const paired = (m: LaunchModel) => (m.baseModelId ?? m.facts?.pairedWithId)?.toLowerCase() ?? null;
@@ -370,7 +373,7 @@ export function modelLine(m: LaunchModel, index: number, isDefault: boolean): st
   const line = `  ${String(index + 1).padStart(2)}. ${m.id}${state}  [${ACCESS_LABEL[m.access]}${ctx}]${variant}${isDefault ? "  (default)" : ""}`;
   const f = m.facts;
   if (!f) return line;
-  const name = `${f.name}${f.recommended ? ", recommended" : ""}${f.pairedWithId ? `, faster variant of ${f.pairedWithId}` : ""}`;
+  const name = `${f.name}${f.recommended ? ", recommended" : ""}${f.pairedWithId ? `, ${f.faster ? "faster " : ""}variant of ${f.pairedWithId}` : ""}`;
   return `${line}\n        ${name ? `${name}. ` : ""}${f.blocked ? `${f.blocked}. ` : ""}${f.price}.`;
 }
 

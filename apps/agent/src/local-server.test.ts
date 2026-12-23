@@ -448,6 +448,23 @@ describe("SseChannel", () => {
 });
 
 describe("banner", () => {
+  test("the Claude Code block does not make Claude Code change a saved opus model, with or without a known context", () => {
+    for (const ctx of [65_536, null]) {
+      const text = formatLocalBanner({ baseUrl: "http://127.0.0.1:11500", model: "m1", ctx, keyRequired: false });
+      expect(text).toContain("ANTHROPIC_DEFAULT_OPUS_MODEL=m1");
+      expect(text).toContain(`export CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS=1 CLAUDE_CODE_DISABLE_1M_CONTEXT=1${ctx ? " CLAUDE_CODE_MAX_CONTEXT_TOKENS=65536" : ""}\n`);
+    }
+  });
+
+  test("the public Claude Code guide shows the same block serve prints", () => {
+    // The guide is docs/ in the public repository and oss/public/docs/ here.
+    const guide = [join(import.meta.dir, "../../../docs/guides/clients/claude-code.md"), join(import.meta.dir, "../../../oss/public/docs/guides/clients/claude-code.md")].find((f) => existsSync(f))!;
+    const squash = (x: string) => x.replace(/\s+/g, " ").trim();
+    const banner = formatLocalBanner({ baseUrl: "http://127.0.0.1:11500", model: "qwen3.5-4b", ctx: 65_536, keyRequired: false });
+    const block = banner.slice(banner.indexOf("Claude Code:") + "Claude Code:".length, banner.indexOf("OpenCode ("));
+    expect(squash(readFileSync(guide, "utf8"))).toContain(squash(block));
+  });
+
   test("names the endpoints, the Claude Code variables and the OpenCode provider", () => {
     const text = formatLocalBanner({ baseUrl: "http://127.0.0.1:11500", model: "m1", ctx: 32768, keyRequired: false });
     expect(text).toContain("http://127.0.0.1:11500/v1/chat/completions");

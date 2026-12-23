@@ -11,7 +11,7 @@ those tags below.
 
 ## [Unreleased]
 
-## [0.1.15] - 2026-12-22
+## [0.1.16] - 2026-12-23
 
 ### Changed
 
@@ -22,7 +22,8 @@ those tags below.
 ### Fixed
 
 - `manthan launch` shows the price of each pinned variant, which can differ from its model's price.
-- `manthan launch claude` no longer causes Claude Code to change a saved `opus` model to `opus[1m]` in your settings.
+- `manthan launch claude`, and the Claude Code block that `manthan serve` prints, no longer cause Claude Code to change a saved `opus` model to `opus[1m]` in your settings.
+- `manthan launch` calls a paired model "faster" only when it is; a longer-context version is shown as a variant.
 - Debug dumps leave out inline image data.
 
 ## [0.1.14] - 2026-12-21

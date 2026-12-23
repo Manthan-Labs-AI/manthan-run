@@ -1,13 +1,13 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:ef0467b3-5df8-55d9-8c5b-0eacf5fdb4ff",
+  "serialNumber": "urn:uuid:f46a21bd-2c3f-59a7-8c11-ef4c1ddc55c5",
   "version": 1,
   "metadata": {
     "component": {
       "type": "application",
       "name": "manthan-run",
-      "version": "0.1.15",
+      "version": "0.1.16",
       "licenses": [
         {
           "expression": "Apache-2.0"
