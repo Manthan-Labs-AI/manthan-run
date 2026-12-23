@@ -24,7 +24,7 @@ current.
 
 | Version | Supported |
 |---|---|
-| `0.1.x` (latest: 0.1.14) | yes |
+| `0.1.x` (latest: 0.1.16) | yes |
 | unreleased `main` | best effort |
 
 ## Scope
