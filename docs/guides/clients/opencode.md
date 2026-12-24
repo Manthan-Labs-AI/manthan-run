@@ -90,7 +90,8 @@ opencode run --auto --model manthan-local/qwen3.5-4b "<task>"
   larger model from `manthan models` when your Mac has the memory.
 - There is no server-side compaction. A conversation that fills the context gets a context-length
   error.
-- OpenCode can make its own network requests independently of Manthan Run.
+- OpenCode can make its own network requests independently of Manthan Run; for
+  example, it downloads its model list when it starts.
 - See [API compatibility](../../reference/api-compatibility.md) for the route details and the full
   list of differences.
 

@@ -124,7 +124,11 @@ before any choice is saved, asks once:
 and remembers the answer. In scripts and CI nothing is asked and a bare `manthan` prints help.
 Connecting, switching modes, the Keychain and what a connected Mac shares are described in
 [connected mode](guides/connected-mode.md). A connected run never falls back to local inference,
-and local mode never sends anything to Manthan. There is no telemetry.
+and serving a model locally sends nothing to Manthan. There is no telemetry.
+
+That is the app's own screen. Its "Nothing leaves this Mac" means only that serving a model locally sends
+nothing to Manthan. Model downloads, updates and a coding tool you connect still use the network
+([network destinations](concepts/architecture.md#network-destinations)).
 
 ## Update
 

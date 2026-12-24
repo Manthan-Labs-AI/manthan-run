@@ -119,7 +119,8 @@ manthan models [--all] [--backend <b>] [--local]
 
 The catalog for this Mac: fit verdict for the memory free now, licence, size, and the backend
 each model would run on. `--all` adds the models that do not fit and the ones not offered in this
-build. On a connected Mac the list also comes from the workspace; `--local` keeps it on this Mac.
+build. With a saved connection the list also comes from the workspace, after `manthan mode local` too;
+`--local` keeps it on this Mac.
 
 ## backend
 
@@ -141,7 +142,8 @@ manthan status [--check]
 
 Mode, saved mode, workspace, where the key is stored (`keychain`, `file`, `missing` or `none`),
 version and update channel, then the same output as `manthan ps`. `--check` also asks Manthan
-whether the saved key is accepted (`ok`, `refused` or `unreachable`).
+whether the saved key is accepted (`ok`, `refused` or `unreachable`), after `manthan mode local` too.
+Without `--check`, or with no saved connection, it contacts nobody.
 
 ## connect
 

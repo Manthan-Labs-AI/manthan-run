@@ -24,7 +24,8 @@ want remote access.
 
 - **No account.** Local inference needs no sign-up, no key and no cloud subscription.
 - **Open source.** Apache-2.0, built in the open, with signed releases you can verify.
-- **No telemetry in local inference.** Local inference reports nothing and keeps your prompts on your Mac.
+- **No telemetry in local inference.** Local inference reports nothing to Manthan, and the model answers on your
+  Mac. A coding tool you connect to it has its own network use.
 - **Your hardware, anywhere.** Connect your Macs to a workspace and call them from any computer, with no
   inbound ports.
 - **No inference fees on hardware you own.** Requests served by your own machines are not charged.

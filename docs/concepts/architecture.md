@@ -151,12 +151,12 @@ folder only when asked, with one rename, and `--undo` reverses it.
 | This repository's GitHub releases (`github.com/Manthan-Labs-AI/manthan-run`) | Only when you run `manthan update` (or `install.sh`) | Both |
 | `github.com/astral-sh/python-build-standalone/releases/download/` | The first `serve --backend mlx`: the standalone Python of the MLX runtime, pinned by size and SHA-256 | Both |
 | `files.pythonhosted.org` | The first `serve --backend mlx`: the pinned MLX wheels, each checked by SHA-256 | Both |
-| The Manthan API host built into the binary | `manthan connect` (key check, install-code redemption), `manthan status --check`, `manthan launch` (model list; the client then talks to it), and the agent's connection in a connected `manthan run` | Connected only |
-| The workspace mirror on that host | `manthan update` on a connected Mac, only when GitHub cannot be reached; the request carries the workspace key | Connected only |
-| The workspace on that host | `manthan models` and `manthan doctor` on a connected Mac (unless `--local`) | Connected only |
+| The Manthan API host built into the binary | `manthan connect` (key check, install-code redemption), `manthan status --check`, `manthan launch` (model list; the client then talks to it), and the agent's connection in a connected `manthan run` | A saved connection. `status --check` and `launch` use it after `manthan mode local` too |
+| The workspace mirror on that host | `manthan update` with a saved connection, only when GitHub cannot be reached; the request carries the workspace key | A saved connection, after `manthan mode local` too |
+| The workspace on that host | `manthan models` and `manthan doctor` with a saved connection (unless `--local`) | A saved connection, after `manthan mode local` too |
 
 `--offline` (or `MANTHAN_OFFLINE=1`) turns off every download. There is no telemetry: no analytics
-or usage reporting service is contacted in either mode, and local mode sends nothing to any Manthan
-service. Claude Code, OpenCode and other clients make their own network requests, which Manthan
+or usage reporting service is contacted in either mode, and serving a model locally sends nothing to any
+Manthan service. Claude Code, OpenCode and other clients make their own network requests, which Manthan
 Run does not control. Building from source also uses the package registry (`bun install`) and
 GitHub for the pinned llama.cpp tag ([build](../build.md)).

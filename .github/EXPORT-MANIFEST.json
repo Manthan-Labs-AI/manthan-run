@@ -6,8 +6,8 @@
   },
   "version": "0.1.18",
   "fileCount": 462,
-  "bytes": 5240645,
-  "treeSha256": "b608cddb1e8306ec515f586dfe02213354118fa7f2e517f23d6750d872db59c4",
+  "bytes": 5242248,
+  "treeSha256": "62323db8aad5baf5420ed5e4ec09e2db58ac94e032e3631d9c95e3931b6e518d",
   "files": [
     {
       "path": ".github/CODE_OF_CONDUCT.md",
@@ -377,9 +377,9 @@
     },
     {
       "path": "README.md",
-      "bytes": 10176,
+      "bytes": 10246,
       "mode": "644",
-      "sha256": "0688491d138647a65cc50aef5abf5d95867eadcdbaa64d109600122a48a31916"
+      "sha256": "0832f4cae564092657df6e6a21bb11c7acf007821b952d3fe399a41decc78bf4"
     },
     {
       "path": "THIRD_PARTY_NOTICES.md",
@@ -1325,9 +1325,9 @@
     },
     {
       "path": "docs/concepts/architecture.md",
-      "bytes": 10643,
+      "bytes": 10811,
       "mode": "644",
-      "sha256": "9a8f18b2471c1ce8b821cd8abc0e4ac474508d517ba0fe9469f576eb49b353a5"
+      "sha256": "5a23d06d6034c3626c51a0b98d01e5ee789905e7c80698e17b5eb0aa8a146588"
     },
     {
       "path": "docs/concepts/backends.md",
@@ -1337,21 +1337,21 @@
     },
     {
       "path": "docs/guides/clients/claude-code.md",
-      "bytes": 7351,
+      "bytes": 7714,
       "mode": "644",
-      "sha256": "ab9cf621241b8331dfeebec635305a5e723a9c71f93c18db6fbd85916f905149"
+      "sha256": "4cd992ad6246ed160038ce71f07240e0ed5d2a7aaf08a28d056c7f8adba0a958"
     },
     {
       "path": "docs/guides/clients/opencode.md",
-      "bytes": 5375,
+      "bytes": 5434,
       "mode": "644",
-      "sha256": "82e9deef4f36a0a43b7ef6f2447351c79f88916217d47aba55183d804d0789d7"
+      "sha256": "9d552f2aca771ac8d2345c1065d48fb2c9aaa31140289622646061e87204ac76"
     },
     {
       "path": "docs/guides/connected-mode.md",
-      "bytes": 6182,
+      "bytes": 6705,
       "mode": "644",
-      "sha256": "cb37ad963d9829dcca68f19ffa571eb8ff92cab96d6e41c16c5be9e646e78c23"
+      "sha256": "fb6b57989ab00f68f5a52e62fb0c32df99211cdaea1691871b970eee5ccba2a6"
     },
     {
       "path": "docs/guides/hardware-and-models.md",
@@ -1373,9 +1373,9 @@
     },
     {
       "path": "docs/install.md",
-      "bytes": 17095,
+      "bytes": 17378,
       "mode": "644",
-      "sha256": "df484113cfc4b2150a04aa402f4a913a03668885471adc0f4625e4ad6db0b927"
+      "sha256": "cf1da43d139a4a03d9c2667664207039f7bb4e20cb4b1f2f28c3ee6a0f845028"
     },
     {
       "path": "docs/legal/CORRESPONDING-SOURCE.md",
@@ -1427,9 +1427,9 @@
     },
     {
       "path": "docs/reference/cli.md",
-      "bytes": 12991,
+      "bytes": 13128,
       "mode": "644",
-      "sha256": "01f016e1c4518a04b3a1e5a511cf6ebc881f196e535d93696632240843788794"
+      "sha256": "b5734a4d37a8ef5ca794a0191a7daa12cbea1cd62625a1cf777934d345d5989d"
     },
     {
       "path": "docs/research/CONTRIBUTING-RESEARCH.md",
