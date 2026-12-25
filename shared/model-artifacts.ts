@@ -236,6 +236,13 @@ const MODEL_LICENSES: Record<string, ModelLicense> = {
     scope: "manthan_licensee",
     source: "huggingface.co/zai-org/GLM-5.3 card (revision ba32f8c1, license: other, license_name glm-5.3) and LICENSE https://huggingface.co/zai-org/GLM-5.3/blob/main/LICENSE (MIT-style grant incl. sell and deploy; Model as a Service needs Z.AI security review only above USD 10B aggregate revenue in 12 months), read 2026-12-07",
   },
+  "glm-5.4": {
+    license: "GLM-5.4 License",
+    servedCheckpointVerified: false,
+    scope: "manthan_licensee",
+    termsUrl: "https://huggingface.co/zai-org/GLM-5.4/blob/main/LICENSE",
+    source: "huggingface.co/zai-org/GLM-5.4 card (revision e123c583, license: other) and LICENSE https://huggingface.co/zai-org/GLM-5.4/blob/main/LICENSE (MIT-style grant incl. sell and deploy; Model as a Service needs Z.AI security review only above USD 1B aggregate revenue in 12 months), read 2026-12-25",
+  },
   // Kimi K3.1 Pro: moonshotai/Kimi-K3.1-Pro (revision 80aff651, not gated): license other,
   // license_name kimi-k3.1-pro. The Kimi K3.1-Pro License is an MIT-style grant (use, copy, modify,
   // distribute, sublicense, sell; run, deploy) with the notice kept, plus: (2) a Model as a Service
