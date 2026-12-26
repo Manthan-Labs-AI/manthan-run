@@ -33,6 +33,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { statSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
+import { contextLabel, type Menu, type MenuItem, type MenuPrice, plainMenu } from "./launch-menu";
 import { claudeRemoteArgs, HOOK_TOKEN_ENV, OPENCODE_SERVER_PASSWORD_ENV, openCodeRemoteArgs } from "./remote/launch-remote";
 import { refusedRemoteClientArg } from "./remote/policy";
 
@@ -162,22 +163,29 @@ export type LaunchModel = {
   baseModelId?: string | null;
   /** What the variant pins (`manthan_weight_precision` "FP8", `manthan_revision` "Revision 1214", or a pinned `manthan_location` "India only"), shown in its menu line. */
   variantLabel?: string | null;
+  /** The only place a pinned variant is processed in ("India"), as the model list reports it. */
+  onlyIn?: string;
 };
 
 /**
  * What the console's model catalogue says about one hosted model (GET /v1/enterprise/models/catalog,
  * `hostedCatalogue.offers`), read here without copying any figure: the name, whether it is the
- * recommended coding model, its standard model when it is a faster variant, the published fresh, cached and output
+ * recommended coding model, its standard model when it is a faster variant, the published input, cached and output
  * price per million tokens, and the viewer's state when it is not usable. Speed is not shown in the CLI (ruling 20 Dec).
  */
 export type HostedFacts = {
-  /** "" for a pinned variant: its menu line already says what it pins and of which model. */
+  /** "" for a pinned variant: its menu row already says what it pins and of which model. */
   name: string;
+  /** Who makes the model ("Z.ai"), for searching. Absent: not reported. */
+  maker?: string | null;
   recommended: boolean;
   pairedWithId: string | null;
   /** The catalogue says this choice is faster than its pair. A pair can also be, say, the same model with a longer context. */
   faster?: boolean;
+  /** The price in words, or why there is none. */
   price: string;
+  /** The same published rates as exact labels, for the menu's columns. Absent or null: no published price. */
+  rates?: MenuPrice | null;
   /** "unavailable" or "needs_setup" with its one-line reason; null when usable. */
   blocked: string | null;
 };
@@ -199,14 +207,16 @@ const perMillion = (micros: unknown, sign: string): string | null =>
   typeof micros === "number" && Number.isSafeInteger(micros) && micros >= 0 ? perMillionLabel(micros, sign, sign === "$" ? "en-US" : "en-IN") : null;
 
 /** The published price of one catalogue record, or "Price not published". Only ever from that record's own rates. */
-function priceOf(rates: unknown): string {
+function priceOf(rates: unknown): { price: string; rates: MenuPrice | null } {
   const r = (rates ?? null) as Record<string, unknown> | null;
   const sign = r && typeof r.currency === "string" ? CURRENCY_SIGN[r.currency] : undefined;
-  const fresh = r && sign ? perMillion(r.freshMicrosPerMtok, sign) : null;
+  const uncached = r && sign ? perMillion(r.freshMicrosPerMtok, sign) : null;
   const output = r && sign ? perMillion(r.outputMicrosPerMtok, sign) : null;
   const cached = r && sign ? perMillion(r.cachedMicrosPerMtok, sign) : null;
-  // No separate cached price: cached input is charged at the fresh price.
-  return fresh && output ? `${fresh} fresh, ${cached ?? fresh} cached, ${output} output per 1M tokens` : "Price not published";
+  if (!uncached || !output) return { price: "Price not published", rates: null };
+  // No separate cached price: cached input is charged at the input price.
+  const labels = { input: uncached, cached: cached ?? uncached, output };
+  return { price: `${labels.input} input, ${labels.cached} cached input, ${labels.output} output per 1M tokens`, rates: labels };
 }
 
 /**
@@ -223,7 +233,6 @@ export function hostedFactsFrom(body: unknown): Map<string, HostedFacts> {
     const o = (raw ?? {}) as Record<string, unknown>;
     const id = typeof o.id === "string" ? o.id.trim() : "";
     if (!id) continue;
-    const price = priceOf(o.rates);
     const f = (o.funding ?? {}) as Record<string, unknown>;
     const state = f.state === "unavailable" || f.state === "needs_setup" ? f.state : null;
     const reason = typeof f.reason === "string" && f.reason.trim() ? f.reason.trim() : null;
@@ -232,7 +241,8 @@ export function hostedFactsFrom(body: unknown): Map<string, HostedFacts> {
       recommended: o.recommended === true,
       pairedWithId: typeof o.pairedWithId === "string" && o.pairedWithId.trim() ? o.pairedWithId.trim() : null,
       faster: o.speedTier === "fast" || o.speedTier === "priority",
-      price,
+      ...(typeof o.developer === "string" && o.developer.trim() ? { maker: o.developer.trim() } : {}),
+      ...priceOf(o.rates),
       blocked: state ? (reason ? `${state === "unavailable" ? "unavailable" : "needs setup"}: ${reason}` : state === "unavailable" ? "unavailable" : "needs setup") : null,
     });
   }
@@ -241,7 +251,7 @@ export function hostedFactsFrom(body: unknown): Map<string, HostedFacts> {
     const v = (raw ?? {}) as Record<string, unknown>;
     const id = typeof v.id === "string" ? v.id.trim().toLowerCase() : "";
     if (!id || out.has(id)) continue;
-    out.set(id, { name: "", recommended: false, pairedWithId: null, price: priceOf(v.rates), blocked: null });
+    out.set(id, { name: "", recommended: false, pairedWithId: null, ...priceOf(v.rates), blocked: null });
   }
   return out;
 }
@@ -290,6 +300,7 @@ export function classifyModels(body: unknown): LaunchModel[] {
         ? (typeof r.manthan_usage_weight === "number" ? "plan" : "payg")
         : "own";
     const modalities = Array.isArray(r.input_modalities) && r.input_modalities.every((m) => typeof m === "string") ? (r.input_modalities as string[]) : null;
+    const pinned = typeof r.manthan_location === "string" && r.manthan_location_pinned === true ? r.manthan_location : null;
     out.push({
       id,
       access,
@@ -300,7 +311,7 @@ export function classifyModels(body: unknown): LaunchModel[] {
       inputModalities: modalities,
       ...(Array.isArray(r.reasoning_efforts) && r.reasoning_efforts.every((x) => typeof x === "string") ? { reasoningEfforts: r.reasoning_efforts as string[] } : {}),
       ...(typeof r.manthan_base_model === "string" && r.manthan_base_model.trim() && r.manthan_base_model.trim().toLowerCase() !== id.toLowerCase()
-        ? { baseModelId: r.manthan_base_model.trim(), variantLabel: typeof r.manthan_weight_precision === "string" ? r.manthan_weight_precision.toUpperCase() : typeof r.manthan_revision === "string" ? r.manthan_revision : typeof r.manthan_location === "string" && r.manthan_location_pinned === true ? `${r.manthan_location} only` : null }
+        ? { baseModelId: r.manthan_base_model.trim(), variantLabel: typeof r.manthan_weight_precision === "string" ? r.manthan_weight_precision.toUpperCase() : typeof r.manthan_revision === "string" ? r.manthan_revision : pinned ? `${pinned} only` : null, ...(pinned ? { onlyIn: pinned } : {}) }
         : {}),
     });
   }
@@ -326,56 +337,181 @@ export function defaultModel(models: LaunchModel[]): LaunchModel | null {
   return ready.find((m) => m.access === "own") ?? ready.find((m) => m.access === "byok") ?? null;
 }
 
-/** The order the menu shows: the default first, then plan, own, provider key, pay-as-you-go. */
-export function menuOrder(models: LaunchModel[]): LaunchModel[] {
-  const rank: Record<ModelAccess, number> = { plan: 0, own: 1, byok: 2, payg: 3 };
+const SECTION_ORDER: ModelAccess[] = ["plan", "own", "byok", "payg"];
+const SECTIONS: Menu["sections"] = [
+  { title: "Included in your plan", notes: ["list prices per 1M tokens", "per 1M tokens", "per 1M"] },
+  { title: "Your machines", notes: [] },
+  { title: "Your provider key", notes: [] },
+  { title: "Pay as you go", notes: ["from your balance, per 1M tokens", "from balance, per 1M tokens", "per 1M tokens", "per 1M"] },
+];
+
+/** The model a row is an option of: what it pins, or the standard model the catalogue pairs it with. */
+const baseOf = (m: LaunchModel): string | null => (m.baseModelId ?? m.facts?.pairedWithId)?.toLowerCase() ?? null;
+
+type Placed = { model: LaunchModel; /** From the model down to this option; one entry for a model of its own. */ path: LaunchModel[] };
+
+/**
+ * Every model once, in menu order: how it is paid for (plan, own machines, provider key, pay-as-you-go), then the default,
+ * then ready ones, then the server's order. Options follow their model when both are paid for the same way.
+ */
+function placeModels(models: LaunchModel[]): Placed[] {
   const def = defaultModel(models);
-  const sorted = [...models].sort((a, b) => {
-    if (a === def) return -1;
-    if (b === def) return 1;
-    if (a.available !== b.available) return a.available ? -1 : 1;
-    return rank[a.access] - rank[b.access];
-  });
-  // A paired choice sits right after its standard model (the pairing the console shows).
-  const out: LaunchModel[] = [];
-  // A listed variant (baseModelId) sits under its model the same way.
-  const paired = (m: LaunchModel) => (m.baseModelId ?? m.facts?.pairedWithId)?.toLowerCase() ?? null;
-  const placed = new Set<LaunchModel>();
-  const place = (m: LaunchModel): void => {
-    if (placed.has(m)) return;
-    placed.add(m);
-    out.push(m);
-    // Nested to any depth (a revision pin of a faster variant sits under that variant).
-    for (const v of sorted) if (paired(v) === m.id.toLowerCase()) place(v);
+  const byId = new Map(models.map((m) => [m.id.toLowerCase(), m]));
+  const parent = (m: LaunchModel): LaunchModel | null => {
+    const p = byId.get(baseOf(m) ?? "");
+    return p && p !== m && p.access === m.access ? p : null;
   };
-  for (const m of sorted) {
-    const p = paired(m);
-    if (p && sorted.some((x) => x.id.toLowerCase() === p)) continue;
-    place(m);
+  // Speed and context choices first, then places, then the other pins.
+  const kind = (m: LaunchModel) => (!m.baseModelId ? 0 : m.onlyIn ? 1 : 2);
+  const sorted = [...models].sort((a, b) =>
+    SECTION_ORDER.indexOf(a.access) - SECTION_ORDER.indexOf(b.access)
+    || Number(b === def) - Number(a === def)
+    || Number(b.available) - Number(a.available)
+    || kind(a) - kind(b)
+    || (kind(a) === 1 ? a.onlyIn!.localeCompare(b.onlyIn!) : 0));
+  const out: Placed[] = [];
+  const placed = new Set<LaunchModel>();
+  const place = (model: LaunchModel, above: LaunchModel[]): void => {
+    if (placed.has(model)) return;
+    placed.add(model);
+    out.push({ model, path: [...above, model] });
+    // To any depth: a revision pin of a faster choice sits under that choice.
+    for (const v of sorted) if (parent(v) === model) place(v, [...above, model]);
+  };
+  // A model whose option is the default leads its section too.
+  const top = sorted.filter((m) => !parent(m));
+  const leads = (m: LaunchModel): boolean => {
+    for (let x = def, n = 0; x && n < models.length; x = parent(x), n++) if (x === m) return true;
+    return false;
+  };
+  for (const access of SECTION_ORDER) {
+    const own = top.filter((m) => m.access === access);
+    // Options whose model is paid for another way come last, side by side.
+    const rank = (m: LaunchModel): number => (leads(m) ? -2 : m.baseModelId ? models.findIndex((x) => x.id.toLowerCase() === baseOf(m)) : -1);
+    for (const m of own.sort((a, b) => rank(a) - rank(b))) place(m, []);
+    // Never drop a row: a pairing cycle has no top, so its rows become models of their own.
+    for (const m of sorted) if (m.access === access) place(m, []);
   }
-  // Never drop a row: anything left (a pairing cycle) keeps its sorted place at the end.
-  for (const m of sorted) place(m);
   return out;
 }
 
-/** The whole menu as printed (testable against a fixture): order, default marker and every line. */
-export function menuLines(models: LaunchModel[]): string[] {
-  const ordered = menuOrder(models);
-  const def = defaultModel(models);
-  return ordered.map((m, i) => modelLine(m, i, m === def));
+/** The models in menu order. */
+export const menuOrder = (models: LaunchModel[]): LaunchModel[] => placeModels(models).map((p) => p.model);
+
+const nameOf = (m: LaunchModel): string => m.facts?.name || m.id;
+
+/** A few plain words for what sets an option apart from the model above it. Never a guess: at worst its own name or id. */
+function optionLabel(m: LaunchModel, base: LaunchModel): string {
+  if (m.baseModelId) return m.variantLabel || m.id;
+  const [own, std] = [nameOf(m), nameOf(base)];
+  const extra = own.toLowerCase().startsWith(`${std.toLowerCase()} `) ? own.slice(std.length + 1).trim() : own;
+  return /^\d+[MK]$/i.test(extra) ? `${extra.toUpperCase()} context` : extra;
 }
 
-/** The menu line for one model. */
-export function modelLine(m: LaunchModel, index: number, isDefault: boolean): string {
-  const ctx = m.contextTokens ? `, ${Math.round(m.contextTokens / 1024)}K context` : "";
-  const state = m.available ? "" : " (starting)";
-  const variant = m.baseModelId ? `  ${m.variantLabel ? `${m.variantLabel} ` : ""}variant of ${m.baseModelId}` : "";
-  const line = `  ${String(index + 1).padStart(2)}. ${m.id}${state}  [${ACCESS_LABEL[m.access]}${ctx}]${variant}${isDefault ? "  (default)" : ""}`;
-  const f = m.facts;
-  if (!f) return line;
-  const name = `${f.name}${f.recommended ? ", recommended" : ""}${f.pairedWithId ? `, ${f.faster ? "faster " : ""}variant of ${f.pairedWithId}` : ""}`;
-  return `${line}\n        ${name ? `${name}. ` : ""}${f.blocked ? `${f.blocked}. ` : ""}${f.price}.`;
+/** Why a model cannot be started now, or null when it can. One rule for the menu, the numbered list and `--model`. */
+export function cannotStart(m: LaunchModel): { state: string; reason: string } | null {
+  if (m.available) return null;
+  const why = m.facts?.blocked;
+  if (why) return { state: /^needs setup/.test(why) ? "needs setup" : "unavailable", reason: `${why[0]!.toUpperCase()}${why.slice(1).replace(/\.$/, "")}` };
+  return m.access === "own"
+    ? { state: "starting", reason: "Starting: not ready yet, try again when it is" }
+    : { state: "unavailable", reason: "Unavailable right now, try again later" };
 }
+
+/** Reported facts the columns do not show, in plain words. */
+function notesOf(m: LaunchModel, base: LaunchModel | null): string[] {
+  const out: string[] = [];
+  if (m.onlyIn) out.push(`Processing location: ${m.onlyIn}`);
+  if (m.baseModelId && m.variantLabel && m.variantLabel !== `${m.onlyIn} only`) out.push(/^revision /i.test(m.variantLabel) ? `Fixed to revision ${m.variantLabel.slice(9)}` : `${m.variantLabel} precision`);
+  if (base && !m.baseModelId && m.facts?.faster) out.push("Same model, faster");
+  if (base && m.contextTokens && base.contextTokens && m.contextTokens > base.contextTokens) out.push(`Longer context than ${nameOf(base)}`);
+  // The maker, unless the name already says it.
+  const maker = m.facts?.maker;
+  if (maker && !nameOf(m).toLowerCase().includes(maker.split(/\s/)[0]!.toLowerCase())) out.push(`By ${maker}`);
+  if (m.inputModalities?.includes("image")) out.push("Reads images");
+  if (m.maxOutputTokens) out.push(`Up to ${contextLabel(m.maxOutputTokens)} output tokens`);
+  return out;
+}
+
+function menuItem({ model: m, path }: Placed, parent: number | null, models: LaunchModel[], yes: boolean): MenuItem {
+  const root = path[0]!;
+  const hosted = m.access === "plan" || m.access === "payg";
+  const context = contextLabel(m.contextTokens);
+  const rates = hosted ? (m.facts?.rates ?? null) : null;
+  const base = models.find((x) => x !== m && x.id.toLowerCase() === baseOf(m)) ?? null;
+  // An option whose model is not in this section stands alone: it keeps the model's name, and says what it pins.
+  const away = path.length === 1 && m.baseModelId ? base : null;
+  const missing = [...(context ? [] : ["Context size not reported"]), ...(hosted && !rates ? [m.facts?.price ?? "Price not available here"] : [])];
+  const notes = notesOf(m, base);
+  const cannot = cannotStart(m);
+  return {
+    id: m.id,
+    name: away ? nameOf(away) : nameOf(root),
+    option: away ? optionLabel(m, away) : path.length > 1 ? path.slice(1).map((x, i) => optionLabel(x, path[i]!)).join(", ") : m.baseModelId ? m.variantLabel || null : null,
+    parent,
+    section: SECTION_ORDER.indexOf(m.access),
+    context,
+    price: rates,
+    priced: hosted,
+    state: cannot?.state ?? null,
+    recommended: m.facts?.recommended === true,
+    // With a plan, pickModel asks after the menu; with --yes nothing is asked.
+    pays: m.access === "payg" && !yes && !hasPlan(models),
+    search: [m.facts?.maker, m.facts?.name].filter(Boolean).join(" "),
+    reason: cannot?.reason ?? null,
+    facts: [
+      ...(context ? [`${context} context`] : []),
+      ...(rates ? [`${rates.input} input`, `${rates.cached} cached`, `${rates.output} output per 1M tokens`] : []),
+      ...missing,
+    ],
+    notes: notes.length ? [...notes, ...missing] : [],
+    done: [m.access === "plan" ? "included in your plan" : m.access === "own" ? "your machines" : m.access === "byok" ? "your provider key" : rates ? `${rates.input} in, ${rates.output} out per 1M` : "pay as you go"],
+  };
+}
+
+/** Where the highlight starts without a default: the ready model with the lowest output price, else the first ready one. */
+function cheapestIndex(items: MenuItem[]): number {
+  const cost = (m: MenuItem): number => (m.parent !== null || m.state || !m.price ? NaN : Number(m.price.output.replace(/[^\d.]/g, "")));
+  return items.reduce<number | undefined>((best, m, i) => (cost(m) > 0 && (best === undefined || cost(m) < cost(items[best]!)) ? i : best), undefined)
+    ?? items.findIndex((m) => m.state === null && m.parent === null);
+}
+
+/** The model menu (scripts/launch-menu.ts draws it): items are in menuOrder's order. */
+export function modelMenu(models: LaunchModel[], client?: LaunchClient, yes = false): Menu {
+  const placed = placeModels(models);
+  const def = defaultModel(models);
+  let root = -1;
+  const items = placed.map((p, i) => {
+    if (p.path.length === 1) root = i;
+    return menuItem(p, p.path.length === 1 ? null : root, models, yes);
+  });
+  return {
+    title: "Choose a model",
+    aside: client ? CLIENT_LABEL[client] : "",
+    sections: SECTIONS,
+    items,
+    defaultIndex: placed.findIndex((p) => p.model === def),
+    startIndex: Math.max(0, cheapestIndex(items)),
+    searchable: true,
+    doneLabel: "Model",
+  };
+}
+
+/** The menu of coding tools, in the same look. */
+export function clientMenu(): Menu {
+  return {
+    title: "Start which coding tool?",
+    aside: "",
+    sections: [{ title: "", notes: [] }],
+    items: LAUNCH_CLIENTS.map((c) => ({ id: null, name: CLIENT_LABEL[c], option: null, parent: null, section: 0, context: null, price: null, priced: false, state: null, recommended: false, pays: false, search: "", reason: null, facts: [], notes: [], done: [] })),
+    defaultIndex: 0,
+    searchable: false,
+    doneLabel: "Tool ",
+  };
+}
+
+/** The numbered list as printed on a terminal that cannot draw the menu. */
+export const menuLines = (models: LaunchModel[], columns = 120): string[] => plainMenu(modelMenu(models), columns);
 
 /** `--model ID`: the listed model with that id (case-insensitive), or a refusal naming the list. */
 export function findModel(models: LaunchModel[], wanted: string): LaunchModel {
@@ -400,14 +536,28 @@ export async function fetchLaunchModels(opts: {
   /** The best-effort catalogue read's timeout (default CATALOGUE_TIMEOUT_MS). */
   catalogueTimeoutMs?: number;
 }): Promise<LaunchModel[]> {
-  const headers: Record<string, string> = { authorization: `Bearer ${opts.apiKey}`, "user-agent": "manthan-launch", accept: "application/json" };
-  if (opts.enterpriseId) headers["x-enterprise-id"] = opts.enterpriseId;
+  const headers = listHeaders(opts);
+  const models = await listModels({ apiBase: opts.apiBase, headers, fetchImpl: opts.fetchImpl, timeoutMs: opts.timeoutMs ?? 15_000 });
+  if (!models.some((m) => m.access === "plan" || m.access === "payg")) return models;
+  return withHostedFacts(models, await fetchHostedFacts({ apiBase: opts.apiBase, headers, fetchImpl: opts.fetchImpl, timeoutMs: opts.catalogueTimeoutMs ?? CATALOGUE_TIMEOUT_MS }));
+}
+
+const listHeaders = (opts: { apiKey: string; enterpriseId?: string }): Record<string, string> => ({
+  authorization: `Bearer ${opts.apiKey}`,
+  "user-agent": "manthan-launch",
+  accept: "application/json",
+  ...(opts.enterpriseId ? { "x-enterprise-id": opts.enterpriseId } : {}),
+});
+
+/** One read of GET /v1/models: which models this key can use now. It decides; the catalogue only adds facts. */
+async function listModels(opts: { apiBase: string; headers: Record<string, string>; fetchImpl?: typeof fetch; timeoutMs: number }): Promise<LaunchModel[]> {
+  const { headers } = opts;
   let res: Response;
   try {
     res = await (opts.fetchImpl ?? fetch)(`${opts.apiBase}/v1/models`, {
       headers,
       redirect: "error",
-      signal: AbortSignal.timeout(opts.timeoutMs ?? 15_000),
+      signal: AbortSignal.timeout(opts.timeoutMs),
     });
   } catch {
     throw new LaunchError(`Manthan (${opts.apiBase}) could not be reached to list your models. Check the network and try again.`, 69);
@@ -416,9 +566,7 @@ export async function fetchLaunchModels(opts: {
     throw new LaunchError("Manthan did not accept the saved key. Run `manthan connect` with a new install code or key, then try again.", 77);
   }
   if (!res.ok) throw new LaunchError(`Manthan answered ${res.status} when listing your models. Try again in a minute.`, 69);
-  const models = classifyModels(await res.json().catch(() => null));
-  if (!models.some((m) => m.access === "plan" || m.access === "payg")) return models;
-  return withHostedFacts(models, await fetchHostedFacts({ apiBase: opts.apiBase, headers, fetchImpl: opts.fetchImpl, timeoutMs: opts.catalogueTimeoutMs ?? CATALOGUE_TIMEOUT_MS }));
+  return classifyModels(await res.json().catch(() => null));
 }
 
 /** How long launch waits for the best-effort catalogue read before showing the plain menu. */
@@ -691,9 +839,8 @@ export function pickOpenCodeInstall(
   const fmt = (v: [number, number, number] | null) => (v ? v.join(".") : "unknown version");
   const others = versions.filter((c) => c.exe !== newest.exe).map((c) => `${fmt(c.v)} at ${c.exe}`).join("; ");
   const note =
-    `Several OpenCode installs found. Using the newest, OpenCode ${fmt(newest.v)} at ${newest.exe}` +
-    (first.exe !== newest.exe ? ` (an older one comes first on your PATH: ${fmt(first.v)} at ${first.exe})` : "") +
-    `. Others: ${others}. To avoid surprises when you run opencode yourself, remove the older install or run \`opencode upgrade\` with it.`;
+    `Using OpenCode ${fmt(newest.v)} at ${newest.exe}, the newest installed.\n` +
+    `Not used: ${others}${first.exe !== newest.exe ? " (first on your PATH)" : ""}.`;
   return { exe: newest.exe, note };
 }
 
@@ -791,8 +938,8 @@ function signalNumber(sig: NodeJS.Signals): number | null {
 // ---------------------------------------------------------------------------------------------
 
 export type LaunchIO = {
-  /** A numbered choice: the index picked, or null when the person cancels. */
-  choose(title: string, lines: string[], defaultIndex: number): Promise<number | null>;
+  /** Ask with a menu: the index of the item picked, or null when the person cancels. */
+  choose(menu: Menu): Promise<number | null>;
   confirm(question: string): Promise<boolean>;
   interactive: boolean;
   log(line: string): void;
@@ -813,6 +960,8 @@ export type LaunchContext = {
    * remoteLaunchInfo). Throws a LaunchError when the bridge is not running.
    */
   remote?: (client: LaunchClient) => RemoteLaunchInfo;
+  /** Each try of the read right before a start (default RECHECK_TIMEOUT_MS). */
+  recheckTimeoutMs?: number;
   /** The folder the client starts in (default: the current directory). */
   cwd?: string;
 };
@@ -834,7 +983,7 @@ export type RemoteLaunchInfo = {
 };
 
 /** Pick the model: `--model`, else the menu (interactive), else the default; pay-as-you-go needs an explicit act. */
-export async function pickModel(args: LaunchArgs, models: LaunchModel[], io: LaunchIO): Promise<LaunchModel> {
+export async function pickModel(args: LaunchArgs, models: LaunchModel[], io: LaunchIO, client?: LaunchClient): Promise<LaunchModel> {
   if (models.length === 0) {
     throw new LaunchError("Your key cannot use any model yet. In the console, choose a plan, add credit, connect a computer or add a provider key, then try again.");
   }
@@ -848,22 +997,60 @@ export async function pickModel(args: LaunchArgs, models: LaunchModel[], io: Lau
   };
   if (args.model) {
     const m = findModel(models, args.model);
+    // `--config` only prints a configuration, so a model that is not ready yet may be named there.
+    const cannot = args.config ? null : cannotStart(m);
+    if (cannot) throw new LaunchError(`${m.id} cannot be started. ${cannot.reason}. Nothing was started.`, 1);
     await confirmPayg(m, plan ? ", not part of your plan" : "");
     return m;
   }
   const def = defaultModel(models);
   if (io.interactive) {
     const ordered = menuOrder(models);
-    const defIndex = def ? ordered.indexOf(def) : -1;
-    const idx = await io.choose("Choose a model:", ordered.map((m, i) => modelLine(m, i, i === defIndex)), defIndex);
+    const idx = await io.choose(modelMenu(models, client, args.yes));
     if (idx === null) throw new LaunchError("Cancelled. Nothing was started.", 1);
     const m = ordered[idx]!;
-    // With a plan, a pay-as-you-go pick is confirmed; without one the menu label is the choice.
+    // With a plan, a pay-as-you-go pick is confirmed; without one the menu's heading says it, and the pick is the choice.
     if (plan) await confirmPayg(m, ", not part of your plan");
     return m;
   }
   if (def) return def;
+  if (models.every(cannotStart)) {
+    throw new LaunchError(`None of your models can be started now. Nothing was started.\n${models.map((m) => `  ${m.id}: ${cannotStart(m)!.reason}`).join("\n")}`, 1);
+  }
   throw new LaunchError(`Every model your key can use is pay-as-you-go (charged per use). Choose one with --model <id> --yes. Available:\n${models.map((m) => `  ${m.id}`).join("\n")}`);
+}
+
+/** How long the read right before a start may take; it is tried twice. */
+export const RECHECK_TIMEOUT_MS = 4_000;
+
+/**
+ * Right before a start that waited for a person (a menu or a question), the model list is read again: a permission, a plan
+ * or a machine can change while a menu is open. Only the exact id chosen, paid for the same way and still usable, starts;
+ * anything else stops here and names no replacement. When the list cannot be read nothing is started either: the coding
+ * tool needs the same address for every request, so a session would not work, and stopping costs one retry.
+ */
+async function recheck(chosen: LaunchModel, args: LaunchArgs, ctx: LaunchContext, models: LaunchModel[], io: LaunchIO): Promise<{ model: LaunchModel; models: LaunchModel[] }> {
+  const asked = io.interactive && (!args.model || (chosen.access === "payg" && !args.yes));
+  if (!asked) return { model: chosen, models };
+  const read = () => listModels({ apiBase: ctx.apiBase, headers: listHeaders(ctx), fetchImpl: ctx.fetchImpl, timeoutMs: ctx.recheckTimeoutMs ?? RECHECK_TIMEOUT_MS });
+  const refusedKey = (err: unknown) => err instanceof LaunchError && err.exitCode === 77;
+  let fresh: LaunchModel[];
+  try {
+    fresh = await read().catch((err: unknown) => {
+      if (refusedKey(err)) throw err;
+      return read();
+    });
+  } catch (err) {
+    if (refusedKey(err)) throw err;
+    throw new LaunchError(`Manthan could not confirm that ${chosen.id} is still available to you, so nothing was started. Check the network and try again.`, 69);
+  }
+  const stop = (why: string) => new LaunchError(`${why} Nothing was started. Run the same command again to choose.`, 1);
+  const now = fresh.find((m) => m.id === chosen.id);
+  if (!now) throw stop(`${chosen.id} is no longer available to you.`);
+  const cannot = cannotStart(now);
+  if (cannot) throw stop(`${chosen.id} cannot be started any more. ${cannot.reason}.`);
+  if (now.access !== chosen.access) throw stop(`${chosen.id} is now paid for another way: ${ACCESS_LABEL[now.access]}.`);
+  return { model: { ...now, ...(chosen.facts ? { facts: chosen.facts } : {}) }, models: fresh };
 }
 
 /** `manthan launch ...` after the key is known. Resolves with the client's exit code (0 for --config). */
@@ -871,7 +1058,7 @@ export async function launch(args: LaunchArgs, ctx: LaunchContext, io: LaunchIO)
   let client = args.client;
   if (!client) {
     if (!io.interactive) throw new LaunchError(`Name the client: manthan launch claude, or manthan launch opencode.`);
-    const idx = await io.choose("Start which coding tool?", LAUNCH_CLIENTS.map((c, i) => `  ${i + 1}. ${CLIENT_LABEL[c]}`), 0);
+    const idx = await io.choose(clientMenu());
     if (idx === null) throw new LaunchError("Cancelled. Nothing was started.", 1);
     client = LAUNCH_CLIENTS[idx]!;
   }
@@ -880,22 +1067,23 @@ export async function launch(args: LaunchArgs, ctx: LaunchContext, io: LaunchIO)
     const picked = pickOpenCodeInstall(resolveClientCandidates("opencode"), readClientVersion);
     if (picked) {
       exe = picked.exe;
-      if (picked.note) io.log(`[manthan] ${picked.note}`);
+      for (const l of picked.note?.split("\n") ?? []) io.log(`[manthan] ${l}`);
     }
   }
   if (!args.config && !exe) throw new LaunchError(installGuidance(client, ctx.platform ?? process.platform), 127);
   if (args.remote) return launchRemote(client, exe!, args, ctx, io);
 
-  const models = await fetchLaunchModels({ apiBase: ctx.apiBase, apiKey: ctx.apiKey, enterpriseId: ctx.enterpriseId, fetchImpl: ctx.fetchImpl });
-  const model = await pickModel(args, models, io);
+  const listed = await fetchLaunchModels({ apiBase: ctx.apiBase, apiKey: ctx.apiKey, enterpriseId: ctx.enterpriseId, fetchImpl: ctx.fetchImpl });
+  const picked = await pickModel(args, listed, io, client);
 
   if (client === "opencode" && args.config) {
-    io.log(JSON.stringify(openCodeConfig({ apiBase: ctx.apiBase, models, start: model, enterpriseId: ctx.enterpriseId }), null, 2));
+    io.log(JSON.stringify(openCodeConfig({ apiBase: ctx.apiBase, models: listed, start: picked, enterpriseId: ctx.enterpriseId }), null, 2));
     io.log(`\nThis configuration reads your key from ${OPENCODE_KEY_ENV}. Nothing was written; paste it into opencode.json yourself if you want it permanently.`);
     return 0;
   }
 
   const major = client === "opencode" ? (ctx.openCodeMajor ?? readOpenCodeMajor)(exe!) : null;
+  const { model, models } = await recheck(picked, args, ctx, listed, io);
   const env = client === "claude"
     ? claudeEnv({ apiBase: ctx.apiBase, apiKey: ctx.apiKey, model, enterpriseId: ctx.enterpriseId })
     : openCodeEnv({ apiBase: ctx.apiBase, apiKey: ctx.apiKey, models, start: model, enterpriseId: ctx.enterpriseId, major });
@@ -939,7 +1127,7 @@ async function launchRemote(client: LaunchClient, exe: string, args: LaunchArgs,
   }
   if (!info.claude) throw new LaunchError("Claude Code with --remote is experimental: start the bridge with `MANTHAN_REMOTE_CLAUDE=1 manthan remote` first.");
   const models = await fetchLaunchModels({ apiBase: ctx.apiBase, apiKey: ctx.apiKey, enterpriseId: ctx.enterpriseId, fetchImpl: ctx.fetchImpl });
-  const model = await pickModel(args, models, io);
+  const { model } = await recheck(await pickModel(args, models, io, client), args, ctx, models, io);
   const env = { ...claudeEnv({ apiBase: ctx.apiBase, apiKey: ctx.apiKey, model, enterpriseId: ctx.enterpriseId }), [HOOK_TOKEN_ENV]: info.claude.hookToken };
   const childArgs = claudeRemoteArgs(info.claude.hookUrl, info.claude.waitSec, args.passthrough);
   if (args.debug) {

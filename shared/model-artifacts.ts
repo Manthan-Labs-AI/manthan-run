@@ -91,6 +91,7 @@ export const MODEL_ARTIFACTS: readonly ModelArtifact[] = [
   gpu("nemotron-3.5-super-vl", "vllm", "nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4", "nvfp4", "ae1368329b1fc76b71534c5d04b87b35d9cc6e15"),
   gpu("glm-5.3-flash-selfhost", "vllm", "RedHatAI/GLM-5.3-Flash-NVFP4", "nvfp4", "4756632d3fdf88095feaa87974d41354b2afdca4"),
   gpu("deepseek-v4-flash-0731-selfhost", "vllm", "deepseek-ai/DeepSeek-V4-Flash-0731", "fp8", "7872f01b1d1fe23eabc4c98b48bffcef5a386062"),
+  gpu("nemotron-3-ultra-selfhost", "vllm", "nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B-NVFP4", "nvfp4", "02462641f13d3af838b904f48195b9bb8a1e4ebc"),
   gpu("qwen3.8-27b", "vllm", "Qwen/Qwen3.8-27B-FP8", "fp8", "c3a462cc3d38cf351f3b26cbd763469eeb74ef81"),
   gpu("qwen3.6-35b-a3b", "vllm", "Qwen/Qwen3.6-35B-A3B-FP8", "fp8", "c653bba46dfa06e9658dcc0b0dc87fe4685f14a2"),
   gpu("gemma-4-26b-a4b", "vllm", "google/gemma-4-26B-A4B-it", "bf16", "4d7ae4984b7db7de8f8457170b3f1a419ee76d52"),
@@ -197,6 +198,7 @@ const MODEL_LICENSES: Record<string, ModelLicense> = {
   "glm-5.3-flash-selfhost": { license: "MIT", scope: "manthan_licensee", source: "huggingface.co/RedHatAI/GLM-5.3-Flash-NVFP4 card, revision 4756632d (license: mit; MIT permits hosting as a service), read 2026-11-30" },
   // HF card and LICENSE at the pinned revision: MIT (weights and code), not gated. Self-host only.
   "deepseek-v4-flash-0731-selfhost": { license: "MIT", scope: "manthan_licensee", source: "huggingface.co/deepseek-ai/DeepSeek-V4-Flash-0731 card and LICENSE, revision 7872f01b (license: mit; MIT permits hosting as a service), read 2026-11-30" },
+  "nemotron-3-ultra-selfhost": { license: "OpenMDW-1.1", scope: "manthan_licensee", source: "huggingface.co/nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B-NVFP4 card at revision 02462641 (license: other, license_name openmdw-1.1, not gated; permits commercial use and hosting), read 2026-12-26" },
   // License records read 2026-12-07 from the official Hugging Face cards and LICENSE files.
   // DeepSeek V4.1 Flash: deepseek-ai/DeepSeek-V4.1-Flash (revision 314113f8, not gated) and its
   // -1017 build (revision 08c8657f, not gated): license: mit, LICENSE is the

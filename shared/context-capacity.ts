@@ -449,6 +449,28 @@ export const MODEL_MEMORY: Record<string, ModelMemory> = {
     nativeContext: 1_048_576,
     quant: "FP8 / FP4 mixed weights, FP8 KV",
   },
+  // nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B-NVFP4 @02462641 config.json: 108 layers = 48 Mamba-2,
+  // 48 MoE, 12 attention (2 KV heads x 128). Calculated, never started. overheadGiBPerGpu is the
+  // figure the two other B300 recipes needed.
+  "nemotron-3-ultra-selfhost": {
+    runtime: "vllm",
+    weightsGiB: 329,
+    weightsNote: "328.1 GiB NVFP4 safetensors at rev 02462641 (the unused MTP layer is counted)",
+    kvBytesPerToken: 12 * 2 * 128 * 2 * 1,
+    kvSplit: { kind: "gqa", kvHeads: 2 },
+    // Twice: with prefix caching a request holds its running state and one cached checkpoint.
+    fixedBytesPerRequest: 2 * mambaState(48, 256, 64, 128, 8, 4),
+    kvNote: "Estimate: 12 attention layers x 2 KV heads x 128 x K+V x FP8; 48 Mamba-2 layers keep a fixed fp32 state",
+    attentionHeads: 64,
+    gpuMemoryUtilization: 0.9,
+    overheadGiBPerGpu: 20,
+    recipeMaxRequests: 16,
+    configuredContext: 262_144,
+    configuredOnVramGb: 288,
+    families: ["blackwell_sm103"],
+    nativeContext: 262_144,
+    quant: "NVFP4 weights, FP8 KV",
+  },
 };
 
 export type ContextBasis = "validated" | "initialized" | "configured" | "estimate" | "not_supported" | "unknown";
@@ -695,6 +717,7 @@ export const REFERENCE_SHAPES: Array<GpuShape & { name: string }> = [
   { name: "2x 96 GB (RTX PRO 6000)", vramGb: 96, gpuCount: 2, sku: "rtx_pro_6000" },
   { name: "1x 288 GB (B300)", vramGb: 288, gpuCount: 1, sku: "b300" },
   { name: "4x 96 GB (RTX PRO 6000)", vramGb: 96, gpuCount: 4, sku: "rtx_pro_6000" },
+  { name: "2x 288 GB (B300)", vramGb: 288, gpuCount: 2, sku: "b300" },
 ];
 
 /** The smallest reference shape (by total memory) that serves this context, with its fit. null: none. */

@@ -36,6 +36,7 @@ import {
   isGptOss120bVllmModel,
   isLagunaS2VllmModel,
   isMinimaxM27Model,
+  isNemotronUltraSelfhostModel,
   isMistralSmall4VllmModel,
   isPuzzleVllmModel,
   isQwen3CoderNextVllmModel,
@@ -840,6 +841,37 @@ export const CERT_VLLM_PRESETS: Record<string, VllmPresetConfig & { ctxCap: numb
       "--block-size", "256",
       "--no-enable-flashinfer-autotune",
       "--gpu-memory-utilization", "0.92",
+      "--max-num-batched-tokens", "4096",
+    ],
+  },
+  // 2x B300 288GB, tensor parallel 2. NVIDIA's NVFP4 checkpoint (328 GiB), own vLLM 0.34 venv.
+  // Parsers, fp8 KV, expert parallel and 0.90 follow the model card's vLLM command. Changed from
+  // it: MTP speculative decoding is off (vLLM #69154, as GLM), and the Mamba state stays fp32 on
+  // the default backend because this machine has the memory (fp16 needs stochastic rounding).
+  // NOT YET STARTED on any machine.
+  "nemotron-3-ultra-selfhost": {
+    hfRepo: "nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B-NVFP4",
+    servedModelName: "nemotron-3-ultra-selfhost",
+    minVllm: "0.34.0",
+    toolParser: "qwen3_coder",
+    reasoningParser: "nemotron_v3",
+    ctxCap: 262_144,
+    env: {
+      // vLLM downloads 352 GB inside its engine process, so both limits match the 90 minute boot
+      // deadline (managed-gpu.ts LARGE_BOOT_DEADLINE_MS) instead of ending the download at 60.
+      VLLM_ENGINE_READY_TIMEOUT_S: "5400",
+      VLLM_READY_TIMEOUT_MS: "5400000",
+    },
+    extraArgs: [
+      "--revision", "02462641f13d3af838b904f48195b9bb8a1e4ebc",
+      // vLLM sizes this hybrid model's cache block to one Mamba state (about 16,600 tokens at TP 2),
+      // and without a finer unit a prompt shorter than a block never hits the prefix cache. 16 is
+      // vLLM's kernel block, which the block size is always a multiple of; 64 is not a divisor.
+      "--prefix-match-unit", "16",
+      "--enable-expert-parallel",
+      "--kv-cache-dtype", "fp8",
+      "--no-enable-flashinfer-autotune",
+      "--gpu-memory-utilization", "0.90",
       "--max-num-batched-tokens", "4096",
     ],
   },
@@ -1723,6 +1755,15 @@ export async function waitForVllmReady(
   );
 }
 
+/**
+ * Nemotron 3 Ultra self-host only: the repo .env sets VLLM_READY_TIMEOUT_MS to 60 minutes, which
+ * wins over the preset, so its longer preset limit is applied here. undefined: the usual limit.
+ */
+export function vllmReadyTimeoutOverrideMs(modelId: string, env: Record<string, string | undefined> = process.env): number | undefined {
+  if (!isNemotronUltraSelfhostModel(modelId)) return undefined;
+  return Math.max(Number(env.VLLM_READY_TIMEOUT_MS) || 0, Number(certVllmPreset(modelId)?.env?.VLLM_READY_TIMEOUT_MS) || 0);
+}
+
 /** Prompt tokens per warmup request, unless VLLM_WARMUP_TOKENS says otherwise. */
 const VLLM_WARMUP_TOKENS = 24_000;
 
@@ -2090,6 +2131,9 @@ export async function ensureVllmFullRuntime(
         `saw ${caps.gpus.length}. Use g4-standard-96 (2×96GB) or set VLLM_TENSOR_PARALLEL.`,
     );
   }
+  if (isNemotronUltraSelfhostModel(modelId) && caps.gpus.length < 2) {
+    throw new Error(`MODEL=${modelId} needs 2 GPUs of 288 GB (328 GiB of weights); saw ${caps.gpus.length}.`);
+  }
   const hfRepo = resolveVllmHfRepo(modelId, presetVllm.hfRepo, caps);
   const vllm = { ...presetVllm, hfRepo };
   const launch = resolveVllmLaunch();
@@ -2388,7 +2432,7 @@ export async function ensureVllmFullRuntime(
   // Measured download bytes for the pinned revision while vLLM fetches the weights.
   const stopDownloadReport = startModelDownloadReporter(vllm.hfRepo, { env: childEnv, revision: revisionFromArgs(args) });
   try {
-    await waitForVllmReady(llamaUrl, child);
+    await waitForVllmReady(llamaUrl, child, vllmReadyTimeoutOverrideMs(modelId));
     stopDownloadReport();
     await reportVllmServerFacts(llamaUrl);
     void reportFleetBootEvent("readiness", "Warming GPU kernels with test requests", { detail: { stage: "readiness" } });

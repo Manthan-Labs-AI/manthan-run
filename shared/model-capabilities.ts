@@ -108,6 +108,9 @@ export const MODEL_CAPABILITIES: Record<string, ModelCapabilities> = {
   // deepseek_v4 reasoning parser splits <think> server-side into `reasoning`. The agent
   // sends the client's effort mapped by deepseekV4SelfhostReasoningEffort.
   "deepseek-v4-flash-0731-selfhost": OPTIONAL("deepseek", "generic", 1_048_576, 262_144, 16_384),
+  // Self-host Nemotron 3 Ultra: thinking is optional (template kwarg enable_thinking); the
+  // nemotron_v3 parser splits it server-side. Effort mapping: nemotronUltraSelfhostReasoningEffort.
+  "nemotron-3-ultra-selfhost": OPTIONAL("deepseek", "generic", 262_144, 262_144, 16_384),
   "laguna-s-2.1": OPTIONAL("deepseek", "laguna", 262_144, 65_536, 16_384),
   "laguna-xs-2.1": OPTIONAL("deepseek", "laguna", 131_072, 65_536, 16_384),
   "qwen3.5-122b-a10b": NONE("qwen", 262_144, 65_536, 16_384),
@@ -351,6 +354,47 @@ export function inkling2TemplateReasoningEffort(
   }
 }
 
+/** Nemotron 3 Ultra self-host recipe (exact id). Not the hosted `nemotron-3-ultra-550b-a55b` id. */
+export function isNemotronUltraSelfhostModelRef(modelRef: string | null | undefined): boolean {
+  return normalizedModelRef(modelRef).replace(/-sharded$/, "") === "nemotron-3-ultra-selfhost";
+}
+
+/**
+ * Effort for the Nemotron 3 Ultra self-host recipe. The pinned chat_template.jinja has three
+ * states: thinking off (`enable_thinking` false), efficient thinking (`medium_effort` true) and
+ * full thinking (its default). It never reads `reasoning_effort`.
+ * - none / off: "none". minimal / low / medium: "medium", the least thinking it offers.
+ * - high / xhigh / max: "high". Unset, "adaptive", numbers, unknown words: undefined (its default, full).
+ */
+export function nemotronUltraSelfhostReasoningEffort(
+  clientEffort: string | null | undefined,
+): "none" | "medium" | "high" | undefined {
+  switch (String(clientEffort || "").trim().toLowerCase()) {
+    case "none":
+    case "off":
+      return "none";
+    case "minimal":
+    case "low":
+    case "medium":
+      return "medium";
+    case "high":
+    case "xhigh":
+    case "max":
+      return "high";
+    default:
+      return undefined;
+  }
+}
+
+/** The chat_template_kwargs that render that effort. Always explicit, so prompt and parser agree. */
+export function nemotronUltraSelfhostTemplateKwargs(
+  clientEffort: string | null | undefined,
+): { enable_thinking: boolean; medium_effort?: true } {
+  const effort = nemotronUltraSelfhostReasoningEffort(clientEffort);
+  if (effort === "none") return { enable_thinking: false };
+  return effort === "medium" ? { enable_thinking: true, medium_effort: true } : { enable_thinking: true };
+}
+
 /**
  * The reasoning levels a self-host recipe really renders, for transparency in the
  * catalog and the per-response header. `canDisable` is false when no request field
@@ -364,6 +408,9 @@ export function selfhostReasoningLevels(
   }
   if (isDeepseekV4Flash0731SelfhostModelRef(modelRef)) {
     return { levels: ["none", "low", "high", "max"], canDisable: true, defaultLevel: "high" };
+  }
+  if (isNemotronUltraSelfhostModelRef(modelRef)) {
+    return { levels: ["none", "medium", "high"], canDisable: true, defaultLevel: "high" };
   }
   return null;
 }
@@ -383,6 +430,9 @@ export function selfhostAppliedReasoningEffort(
   }
   if (isDeepseekV4Flash0731SelfhostModelRef(modelRef)) {
     return deepseekV4SelfhostReasoningEffort(clientEffort) ?? "high";
+  }
+  if (isNemotronUltraSelfhostModelRef(modelRef)) {
+    return nemotronUltraSelfhostReasoningEffort(clientEffort) ?? "high";
   }
   return null;
 }

@@ -15,7 +15,7 @@
  * From source: bun scripts/manthan-node.ts <command>
  */
 import { cmdLicenses } from "./manthan-notices";
-import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync, writeSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
 import { createServer } from "node:net";
@@ -131,6 +131,7 @@ import type { MacCatalogEntry, MacGgufBuild } from "../shared/mac-catalog-types"
 import { productText } from "../shared/product-text";
 import { cmdMigrate } from "./manthan-migrate";
 import { defaultModel, fetchLaunchModels, findModel, launch, LaunchError, parseLaunchArgs, type LaunchArgs, type LaunchIO } from "./manthan-launch";
+import { askLetter, runMenu } from "./launch-menu";
 import { cmdRemote, parseRemoteArgs, remoteLaunchInfo, RemoteError, remoteRelayOrigin } from "./manthan-remote";
 import { installIdentityStateDir, loadOrCreateInstallIdentity } from "../apps/agent/src/install-identity";
 import { describeStateDir } from "../shared/state-dir";
@@ -3248,7 +3249,8 @@ async function connectAccount(flags: ParsedCli, opts: { quietIntro?: boolean }):
 async function cmdLaunch(flags: ParsedCli): Promise<void> {
   const fail = (err: unknown): never => {
     if (err instanceof LaunchError || err instanceof AccountError) {
-      console.error(`[manthan] ${err.message}`);
+      // Not console.error: it colours the line red, even for a plain "Cancelled".
+      writeSync(2, `[manthan] ${err.message}\n`);
       process.exit(err.exitCode);
     }
     throw err;
@@ -3281,25 +3283,9 @@ async function cmdLaunch(flags: ParsedCli): Promise<void> {
   const io: LaunchIO = {
     interactive,
     log: (line) => console.log(line),
-    confirm: (q) => confirmYesNo(`${q} [y/N]`),
-    choose: async (title, lines, defaultIndex) => {
-      console.log(title);
-      for (const l of lines) console.log(l);
-      const rl = createInterface({ input, output });
-      try {
-        for (;;) {
-          const hint = defaultIndex >= 0 ? ` [${defaultIndex + 1}]` : "";
-          const a = (await rl.question(`Number${hint} (q to cancel): `)).trim();
-          if (/^q(uit)?$/i.test(a)) return null;
-          if (!a && defaultIndex >= 0) return defaultIndex;
-          const n = Number(a);
-          if (Number.isInteger(n) && n >= 1 && n <= lines.length) return n - 1;
-          console.log(`Type a number from 1 to ${lines.length}.`);
-        }
-      } finally {
-        rl.close();
-      }
-    },
+    // Only asked before paying from the balance: a letter that changes every time, not y.
+    confirm: (q) => askLetter(q, { input, output, env: process.env }),
+    choose: (menu) => runMenu(menu, { input, output, env: process.env }),
   };
   try {
     const code = await launch(args, {

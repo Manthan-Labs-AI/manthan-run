@@ -37,25 +37,53 @@ exits with code 127. It installs nothing.
 
 ## Models and charges
 
-The launcher lists the models your workspace key can use (the workspace's `GET /v1/models`) and
-labels each one:
+The launcher lists the models your workspace key can use (the workspace's `GET /v1/models`), grouped
+by how they are paid for:
 
-| Label | Meaning |
+| Section | Meaning |
 |---|---|
-| included in your plan | A hosted model included in your plan |
-| your organization's machines | Runs on machines of your organization |
-| your organization's provider key | Uses your organization's own provider key |
-| pay-as-you-go (charged per use) | A hosted model charged per use |
+| Included in your plan | A hosted model included in your plan |
+| Your machines | Runs on machines of your organization |
+| Your provider key | Uses your organization's own provider key |
+| Pay as you go | A hosted model charged per use, from your balance |
 
 A pay-as-you-go model is never chosen without an explicit act:
 
 - In the menu (terminal), the default model is never pay-as-you-go. Picking a pay-as-you-go model
-  when you have a plan asks for confirmation.
+  when you have a plan asks for confirmation: you press the letter shown.
 - With `--model <id>`, a pay-as-you-go model asks for confirmation in a terminal; without a
   terminal it is refused unless you add `--yes`.
 - Without a terminal and without `--model`, the launcher takes the default (your plan's default,
   else a model of your organization's machines, else your provider key). When every model is
   pay-as-you-go it refuses and lists them, so you choose with `--model <id> --yes`.
+
+### The model menu
+
+Each model is one line with its context and its prices per 1M tokens. A model with options (a faster
+version, processing in one country only, a fixed revision, a longer context) says how many: press
+Right to open them and Left to close them. Each option is its own model ID with its own price.
+Enter starts the highlighted row, and nothing else is ever started in its place. When none of the
+models is your default (no plan, machine or provider key), Enter only asks whether to start the
+highlighted model, with its ID and how it is paid for. After you have moved with the arrow, page, Home
+or End keys, one Enter starts it. Once you have typed anything, a search or a row's number, Enter asks
+again before a pay-as-you-go model starts. Models your plan covers start on Enter as before.
+
+Every question about starting a pay-as-you-go model shows a letter; press that letter to start it.
+The letter is new each time. Enter does nothing while the question is open, and any other key closes
+it. In a terminal that does not mark pasted text, a slowly arriving paste looks like typing: that it
+hits the letter by accident is very unlikely, not impossible. What comes in the same burst as your
+answer is dropped, so the rest of a paste is not typed into the coding tool.
+
+The lines below the list show the exact model ID of the highlighted row. A model that cannot be used
+now (still starting, not in your plan) can be highlighted to read why, but not started; `--model`
+refuses it with the same reason. Right before the start the launcher reads your model list once
+more: if the model you chose is gone, not usable or paid for another way, or the list cannot be read,
+nothing is started. A row's number followed by Enter also works, with the same question. All keys:
+[CLI reference](../reference/cli.md#launch).
+
+A terminal that cannot draw the menu (`TERM=dumb`, or a window narrower than 40 columns or shorter
+than 12 lines) gets a numbered list with every option and its model ID. With `NO_COLOR` set, the
+menu uses no colour codes.
 
 `--yes` can accept a chargeable model. Do not add it to scripts casually.
 

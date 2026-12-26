@@ -11,6 +11,8 @@ import {
   deepseekV4SelfhostReasoningEffort,
   glm53SelfhostTemplateReasoningEffort,
   inkling2TemplateReasoningEffort,
+  isNemotronUltraSelfhostModelRef,
+  nemotronUltraSelfhostReasoningEffort,
 } from "../../../shared/model-capabilities";
 
 export type InferenceRuntimeKind =
@@ -396,6 +398,24 @@ export function selfhostSendsReasoningEffortOnly(modelInput: string): boolean {
   return isGlm53FlashSelfhostModel(modelInput) || isDeepseekV4Flash0731SelfhostModel(modelInput);
 }
 
+/** Nemotron 3 Ultra self-host recipe (exact id; not the hosted `nemotron-3-ultra-550b-a55b` id). */
+export function isNemotronUltraSelfhostModel(modelInput: string): boolean {
+  return isNemotronUltraSelfhostModelRef(modelInput);
+}
+
+/**
+ * Same rule as GLM-5.3 self-host: vLLM's nemotron_v3 parser returns thinking on
+ * `delta.reasoning`, so on a tool-call or length-cut turn it is not copied into content.
+ */
+export function nemotronUltraSelfhostKeepsReasoningOutOfContent(input: {
+  modelId: string;
+  finishReason: string | null | undefined;
+  toolCallCount: number;
+}): boolean {
+  if (!isNemotronUltraSelfhostModel(input.modelId)) return false;
+  return input.toolCallCount > 0 || input.finishReason === "length";
+}
+
 /** GLM-5.3-Flash NVFP4 self-host recipe (exact id; not the `glm-5.3-flash` id). */
 export function isGlm53FlashSelfhostModel(modelInput: string): boolean {
   return String(modelInput || "").toLowerCase().replace(/-sharded$/i, "") === "glm-5.3-flash-selfhost";
@@ -452,6 +472,7 @@ export function agentReasoningEffortForJob(
   if (isDeepseekV4Flash0731SelfhostModel(modelId)) {
     return deepseekV4SelfhostReasoningEffort(jobEffort);
   }
+  if (isNemotronUltraSelfhostModel(modelId)) return nemotronUltraSelfhostReasoningEffort(jobEffort);
   if (isGptOssLocalReasoningModel(modelId)) return gptOssTemplateReasoningEffort(jobEffort);
   // Inkling 2: only a level its template renders; an unknown string makes it raise.
   if (isInkling2Model(modelId)) {
@@ -525,6 +546,8 @@ const G4_CERT_VLLM_ONLY_IDS = new Set([
   "glm-5.3-flash-selfhost",
   // DeepSeek-V4-Flash-0731 FP8/FP4 self-host (1x B300 288GB, pinned vLLM 0.34; not a Mac model).
   "deepseek-v4-flash-0731-selfhost",
+  // Nemotron 3 Ultra NVFP4 self-host (2x B300 288GB, pinned vLLM 0.34; not a Mac model).
+  "nemotron-3-ultra-selfhost",
   // Gemma 4 31B BF16 and FP8 (GPU-only ids; the Mac `gemma-4-31b` GGUF id is separate).
   "gemma-4-31b-bf16",
   "gemma-4-31b-fp8",

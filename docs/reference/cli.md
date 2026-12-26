@@ -176,6 +176,18 @@ Cloud models of your connected workspace only; it does not use a local server in
 `--token`, `--key`, `-k`) is refused. Exit codes: the client's own, 1 cancelled, 2 usage,
 69 unreachable, 77 key refused, 127 client missing. Details: [cloud launcher](../guides/launch.md).
 
+Without `--model`, a terminal shows the [model menu](../guides/launch.md#the-model-menu). Its keys:
+
+| Key | Effect |
+|---|---|
+| Up, Down, PageUp, PageDown, Home, End | Move |
+| Right, Left | Open or close the highlighted model's options |
+| Enter | Start the highlighted row. Enter only asks, and the letter shown on screen starts it, when you have no default model and have not moved yet, or when you have typed anything and the row is pay-as-you-go. A row that cannot be used shows its reason instead |
+| Letters | Search by name, model ID, maker or option |
+| A row's number | Move to that row. Other digits (`5.3`, `1214`) search |
+| Esc | Clear the search, then cancel |
+| `q` on an empty search, Ctrl+C | Cancel (`q` waits a moment, so you can still type `qwen`) |
+
 ## configure
 
 ```

@@ -11,6 +11,24 @@ those tags below.
 
 ## [Unreleased]
 
+## [0.1.21] - 2026-12-26
+
+### Changed
+
+- `manthan launch` has a new model menu: one line per model with its context and prices in columns, grouped by how it is
+  paid for, with a model's options (faster, one country only, a fixed revision) folded under it. Type to search, use the
+  arrow keys, and see the exact model ID of the highlighted row. The terminal is restored when you pick or cancel. Terminals
+  that cannot draw it (`TERM=dumb`, very narrow windows) get a numbered list, and `NO_COLOR` is respected.
+- `manthan launch` never starts a model that cannot be used: the menu, the numbered list and `--model` give the reason
+  instead. Without a default model, Enter in the menu only asks, until you have moved to a row.
+  Once you have typed a search or a number, Enter also asks before a pay-as-you-go model starts.
+  After you choose, the model list is read once more, and nothing starts if your choice is gone, not usable or paid for
+  another way, or if the list cannot be read. Every question about starting a pay-as-you-go model is answered with a letter
+  shown on screen, new each time, instead of `y`, so pasted text is very unlikely (not impossible) to accept it.
+  The rest of a paste that answered the menu is not typed into the coding tool.
+- `manthan launch` writes context sizes as the console does (262K, 1M) and says "input" and "cached input" for prices.
+- When several OpenCode installs are found, the notice is two short lines: the one used, and the others.
+
 ## [0.1.20] - 2026-12-26
 
 ### Changed

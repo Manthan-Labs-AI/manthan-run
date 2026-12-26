@@ -95,6 +95,8 @@ import {
   gptOssKeepsReasoningOutOfContent,
   glm53SelfhostKeepsReasoningOutOfContent,
   deepseekV4SelfhostKeepsReasoningOutOfContent,
+  isNemotronUltraSelfhostModel,
+  nemotronUltraSelfhostKeepsReasoningOutOfContent,
   agentReasoningEffortForJob,
   selfhostSendsReasoningEffortOnly,
   splitsHarmonyMarkersFromContent,
@@ -247,6 +249,7 @@ import {
   nemotronCallInsideThink,
   reshapeMessagesForNemotronCascadeTemplate,
 } from "../../../shared/nemotron-chat-template-messages";
+import { nemotronUltraSelfhostTemplateKwargs } from "../../../shared/model-capabilities";
 import {
   isOmniAudioContentDelta,
   OMNI_TEXT_ONLY_MODALITIES,
@@ -3388,10 +3391,12 @@ async function streamCompletion(
     reasoningEffort: opts?.reasoning_effort,
   });
   const nemotron = isNemotronCascadeTemplateModel(modelId);
+  // Nemotron 3 Ultra is published at the same sampling as Cascade 2.
+  const publishedSampling = nemotron || isNemotronUltraSelfhostModel(modelId);
   const temp =
     typeof opts?.temperature === "number" && Number.isFinite(opts.temperature)
       ? opts.temperature
-      : nemotron
+      : publishedSampling
         ? 1
         : 0.7;
   const body: Record<string, unknown> = {
@@ -3408,7 +3413,7 @@ async function streamCompletion(
     stream_options: { include_usage: true },
     // Cascade 2 is published at temperature 1 and top_p 0.95, with no
     // repeat penalty. A client temperature still wins.
-    ...(nemotron ? { top_p: 0.95 } : repetitionPenaltyFields()),
+    ...(publishedSampling ? { top_p: 0.95 } : repetitionPenaltyFields()),
     ...dryFields(),
     ...(stops.length ? { stop: stops } : {}),
   };
@@ -3520,6 +3525,12 @@ async function streamCompletion(
     // reasoning_effort alone (shared/model-capabilities.ts has the upstream evidence).
     if (selfhostSendsReasoningEffortOnly(modelId)) {
       delete body.chat_template_kwargs;
+      delete body.thinking_token_budget;
+    }
+    // Nemotron 3 Ultra self-host: its template reads enable_thinking and medium_effort only.
+    if (isNemotronUltraSelfhostModel(modelId)) {
+      body.chat_template_kwargs = nemotronUltraSelfhostTemplateKwargs(opts?.reasoning_effort);
+      delete body.reasoning_effort;
       delete body.thinking_token_budget;
     }
   }
@@ -4414,6 +4425,11 @@ async function streamCompletion(
     }) &&
     // DeepSeek-V4-Flash-0731 self-host (vLLM deepseek_v4 parser): same rule.
     !deepseekV4SelfhostKeepsReasoningOutOfContent({
+      modelId,
+      finishReason,
+      toolCallCount: toolCalls.length,
+    }) &&
+    !nemotronUltraSelfhostKeepsReasoningOutOfContent({
       modelId,
       finishReason,
       toolCallCount: toolCalls.length,

@@ -4,10 +4,10 @@
     "name": "manthan-runtime-export",
     "version": "1.0.0"
   },
-  "version": "0.1.20",
-  "fileCount": 462,
-  "bytes": 5247410,
-  "treeSha256": "75c821c7ad1e8899e0be25b38066a2df18b9b1f6c0d173d6e273c462417abc1c",
+  "version": "0.1.21",
+  "fileCount": 464,
+  "bytes": 5388790,
+  "treeSha256": "7eabf9f4b3b8480e1ade6d83b3cf6a38994c6a1b75e431d266cea3bd91187c8c",
   "files": [
     {
       "path": ".github/CODE_OF_CONDUCT.md",
@@ -107,9 +107,9 @@
     },
     {
       "path": "CHANGELOG.md",
-      "bytes": 12127,
+      "bytes": 13614,
       "mode": "644",
-      "sha256": "b75d860d518e6279bde7e4fe5437aac3d255eeb15a777520d42bdc0c8697367d"
+      "sha256": "70da4aa449b2a3835dafe4e6fc2253d47d406894d3ec5767213fcc661f7a689d"
     },
     {
       "path": "CONTRIBUTING.md",
@@ -479,9 +479,9 @@
     },
     {
       "path": "apps/agent/src/capabilities.ts",
-      "bytes": 31713,
+      "bytes": 32735,
       "mode": "644",
-      "sha256": "c2a23aed60409f90890ec5b50fa25de08684415c402fdabb1db56e0c442e9fe9"
+      "sha256": "c8f704e42f7a38faae45fd86d61665a8e55bec60241fb17685fb4b165ed7d84b"
     },
     {
       "path": "apps/agent/src/cloud-path-unchanged.e2e.test.ts",
@@ -641,9 +641,9 @@
     },
     {
       "path": "apps/agent/src/index.ts",
-      "bytes": 265034,
+      "bytes": 265834,
       "mode": "644",
-      "sha256": "27458ca49e98165816837117bea840195be35f76bd8d5b201dd800e36cd3e5e0"
+      "sha256": "adfe4087f63ea3609d115144f6ab83bdb855922abbb7fd17f853d89eb5fd8de5"
     },
     {
       "path": "apps/agent/src/inference-lane.test.ts",
@@ -1133,9 +1133,9 @@
     },
     {
       "path": "apps/agent/src/runtimes/vllm.ts",
-      "bytes": 92993,
+      "bytes": 95373,
       "mode": "644",
-      "sha256": "be33bf9f8a7254292317e5d82ea5e8e41d855109892546b317d5a6241884cd6b"
+      "sha256": "b040b8129362d6dfded5b0041e3d35d01e0fa555243f26d74975d3c6da096ed8"
     },
     {
       "path": "apps/agent/src/shard-role.ts",
@@ -1361,9 +1361,9 @@
     },
     {
       "path": "docs/guides/launch.md",
-      "bytes": 5805,
+      "bytes": 7872,
       "mode": "644",
-      "sha256": "5c9cdb8dfe77adc3c13a1260cf216a79785b3a697711c5ad331cafac64d1a2d7"
+      "sha256": "601976e05aae81933cf2cf102b77c6ef89d9a26eb662d4876d8b2011014ed2e5"
     },
     {
       "path": "docs/guides/remote-inference.md",
@@ -1427,9 +1427,9 @@
     },
     {
       "path": "docs/reference/cli.md",
-      "bytes": 13090,
+      "bytes": 13864,
       "mode": "644",
-      "sha256": "a8d33c72c7d7b8979542e0fde85ae08be632a534b6025b7ea1ad42425b07a5fd"
+      "sha256": "77528b91ca767f972849cd506440d317d5cc3250ab6ce6b778512b53773bbab2"
     },
     {
       "path": "docs/research/CONTRIBUTING-RESEARCH.md",
@@ -1567,7 +1567,7 @@
       "path": "package.json",
       "bytes": 915,
       "mode": "644",
-      "sha256": "648815c9a5b6e1a3f2489c2cfa31eb5c5905b295c5eea0aa3d915a2da5ea3835"
+      "sha256": "d3e3996f010d73eb3ce0ca638ae2b06ae869d7ad884b9f82aa767149db61f59d"
     },
     {
       "path": "patches/llama.cpp/b11146-required-tool-grammar.patch",
@@ -1591,7 +1591,7 @@
       "path": "sbom.cdx.json",
       "bytes": 4593,
       "mode": "644",
-      "sha256": "8903297d0c06ffc9ef035d67089b937155af2784775502d83e837eff57d1f691"
+      "sha256": "0e159f8c4a3b0c32330bc8841f358a886e6b00725affff2f2d12f4f709eafc51"
     },
     {
       "path": "scripts/build-llama-runtime.ts",
@@ -1622,6 +1622,18 @@
       "bytes": 1624,
       "mode": "644",
       "sha256": "96450591ea73dea152d36ba1b3a8fb5eba8111b9bd68b9d59c242875c6063ac5"
+    },
+    {
+      "path": "scripts/launch-menu.test.ts",
+      "bytes": 60520,
+      "mode": "644",
+      "sha256": "59bc7748dc91c35d69941a0926a6bf3d634560b5ad4d8da8d6e1f9d54cc7a95d"
+    },
+    {
+      "path": "scripts/launch-menu.ts",
+      "bytes": 50806,
+      "mode": "644",
+      "sha256": "ce44d1f03e1c1f6fc184b24e04534f2457c2e5f1ba23362b2ba7cbb22966fa45"
     },
     {
       "path": "scripts/llama-neutral-build.ts",
@@ -1685,15 +1697,15 @@
     },
     {
       "path": "scripts/manthan-launch.test.ts",
-      "bytes": 43361,
+      "bytes": 49412,
       "mode": "644",
-      "sha256": "7f77d80f71b50d6eaac0a936abe873c66354dce6be4488cfb347df85b69c9ee0"
+      "sha256": "011b2c31005649b21c6c768e5b7d375ff9250c540fbc399f265ef718f463b6f1"
     },
     {
       "path": "scripts/manthan-launch.ts",
-      "bytes": 51272,
+      "bytes": 62010,
       "mode": "644",
-      "sha256": "7cf943fb6752b4590db7eea72f31f905d40a28bf4ea900a5a95703568c72393b"
+      "sha256": "3a2e405a6dff1c06613f18a6bca1b232bd08f7f09eea0eb78c110ab21e70b725"
     },
     {
       "path": "scripts/manthan-local-models.ts",
@@ -1763,9 +1775,9 @@
     },
     {
       "path": "scripts/manthan-node.ts",
-      "bytes": 141274,
+      "bytes": 140897,
       "mode": "644",
-      "sha256": "91f0f67bde77c35eb17ecaead8f9e78e7c575e403b18dc5426893ab0cbf5fd37"
+      "sha256": "9037dd531515ffd5f8a0b338dc170169c8fb34ecfef77be07ce225dd336ebdfc"
     },
     {
       "path": "scripts/manthan-notices-bundle.ts",
@@ -2081,9 +2093,9 @@
     },
     {
       "path": "shared/context-capacity.ts",
-      "bytes": 35619,
+      "bytes": 36747,
       "mode": "644",
-      "sha256": "4395bd28213d6035b24476bd9d36e15e1879b41590df3d3f43a169a47a089b83"
+      "sha256": "38d98566ec2df13b6d6142b8754dbb3dcb8f6f3e234901d292516f5dbf507751"
     },
     {
       "path": "shared/context-overflow.ts",
@@ -2369,15 +2381,15 @@
     },
     {
       "path": "shared/model-artifacts.ts",
-      "bytes": 30543,
+      "bytes": 30982,
       "mode": "644",
-      "sha256": "4cd892ddd43be5ee6bf345e99f47218feb9435c8dd1336feef720abaed512316"
+      "sha256": "34ac0e953ab8d151bd1a49bbf5df89f09042200fe8a5d80f9c6831c2bbf09857"
     },
     {
       "path": "shared/model-capabilities.ts",
-      "bytes": 17431,
+      "bytes": 19689,
       "mode": "644",
-      "sha256": "031d3604fdf0b6c912a92bd42aa904f9e4a020dc2c32798837403c0c8d4ceafa"
+      "sha256": "ff25575bda035fa559af236c10368ffa6bfcb5829e974e1a2fab8cd57f064f63"
     },
     {
       "path": "shared/model-catalog-visibility.ts",
@@ -2387,9 +2399,9 @@
     },
     {
       "path": "shared/model-limits.ts",
-      "bytes": 42887,
+      "bytes": 43643,
       "mode": "644",
-      "sha256": "27951f9111b88bdb4a10a12b7b4a5ddf02bd55f8d0909af3482e2d97a2425ba7"
+      "sha256": "bc67c0a2f96f2bec3f224020bb91db9010103ab310b706b2475e3770f9ae6f2d"
     },
     {
       "path": "shared/model-modalities.ts",
@@ -2411,9 +2423,9 @@
     },
     {
       "path": "shared/model-recipes.ts",
-      "bytes": 15452,
+      "bytes": 15983,
       "mode": "644",
-      "sha256": "c2b0a29c25e40ccf120fc345e148aa2754b9f0455cd6fa97951b2c59be31b884"
+      "sha256": "6972a613a1c54d5c27a9ae26ea3dc21c8c945fc87730ecbb5f51a85b25796882"
     },
     {
       "path": "shared/nemotron-chat-template-messages.test.ts",

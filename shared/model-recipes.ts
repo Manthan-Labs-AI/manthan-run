@@ -169,6 +169,20 @@ export const FLEET_MODEL_RECIPES: readonly FleetModelRecipe[] = [
     sortOrder: 15,
   },
   {
+    // Self-host recipe: NVIDIA's NVFP4 checkpoint (328 GiB) on 2x B300 288GB, vLLM 0.34.0 (own
+    // venv). Not yet started on a machine: launch pages say so (shared/first-start-notice.ts).
+    // Distinct from the hosted `nemotron-3-ultra-550b-a55b` id.
+    id: "nemotron-3-ultra-selfhost",
+    label: "NVIDIA Nemotron 3 Ultra NVFP4 (self-host)",
+    runtimes: ["vllm"],
+    machineClasses: G4,
+    minGpus: 2,
+    minVramGb: 288,
+    defaultMachineIds: ["b300-576"],
+    pendingCertification: true,
+    sortOrder: 16,
+  },
+  {
     // Gemma 4 31B dense on GPU servers (vLLM). Separate ids from the Mac `gemma-4-31b`
     // (text-only QAT Q4_0 GGUF), which keeps its row, artifact and license unchanged: the
     // GPU checkpoints carry the vision tower, a different quantization and a hosting license.

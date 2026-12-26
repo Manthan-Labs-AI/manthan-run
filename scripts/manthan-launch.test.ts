@@ -32,7 +32,7 @@ import {
   type LaunchModel,
   hostedFactsFrom,
   fetchLaunchModels,
-  modelLine,
+  modelMenu,
   menuLines,
   CATALOGUE_TIMEOUT_MS,
   perMillionLabel,
@@ -79,7 +79,7 @@ function io(over: Partial<LaunchIO> & { picks?: number[]; answers?: boolean[] } 
   return {
     interactive: over.interactive ?? false,
     log: (l) => lines.push(l),
-    choose: async (_t, _lines, def) => (picks.length ? picks.shift()! : def),
+    choose: async (menu) => (picks.length ? picks.shift()! : menu.defaultIndex),
     confirm: async (q) => {
       asked.push(q);
       return answers.length ? answers.shift()! : false;
@@ -380,6 +380,85 @@ describe("launch", () => {
       rmSync(home, { recursive: true, force: true });
     }
   });
+  describe("a model that cannot start, or changed after it was chosen, starts nothing", () => {
+    type Row = Record<string, unknown> & { id: string };
+    const rows = (over: Record<string, Record<string, unknown> | null> = {}, plan = true): Row[] =>
+      modelsBody({ plan }).data.filter((r) => over[r.id] !== null).map((r) => ({ ...r, ...over[r.id] }));
+    /** One answer per read of /v1/models, the last one repeated; every request is recorded. */
+    const go = async (argv: string[], reads: (Row[] | number | "down")[], over: Parameters<typeof io>[0] = {}) => {
+      const calls: string[] = [];
+      const runs: Record<string, string>[] = [];
+      let n = 0;
+      const out = io({ interactive: true, ...over });
+      const fetchImpl = Object.assign(async (url: string | URL | Request, init?: RequestInit) => {
+        calls.push(`${init?.method ?? "GET"} ${new URL(String(url)).pathname}`);
+        if (!String(url).endsWith("/v1/models")) return new Response("{}", { status: 404 });
+        const answer = reads[Math.min(n++, reads.length - 1)]!;
+        if (answer === "down") throw new Error("offline");
+        return typeof answer === "number" ? new Response("{}", { status: answer }) : Response.json({ data: answer });
+      }, { preconnect: () => {} });
+      const error = await launch(parseLaunchArgs(argv), {
+        apiBase: BASE, apiKey: KEY, fetchImpl, resolve: () => "/bin/tool", openCodeMajor: () => 1, recheckTimeoutMs: 200,
+        run: async (_exe, _args, env) => (runs.push(env), 0),
+      }, out).then(() => null, (e: unknown) => e);
+      expect(calls.every((c) => c === "GET /v1/models" || c === "GET /v1/enterprise/models/catalog")).toBe(true);
+      if (error !== null) {
+        expect(error).toBeInstanceOf(LaunchError);
+        expect(runs).toEqual([]);
+        expect(out.lines).toEqual([]);
+      }
+      return { error: error instanceof LaunchError ? error : null, runs, out, lists: calls.filter((c) => c.endsWith("/v1/models")).length };
+    };
+    const at = (id: string, plan = true) => menuOrder(models(plan)).findIndex((m) => m.id === id);
+
+    for (const client of ["claude", "opencode"]) test(`--model on an unusable model is refused with its reason, before any question (${client})`, async () => {
+      for (const [id, reason] of [["qwen3-coder-30b", "Starting: not ready yet, try again when it is"], ["deepseek-v4-pro", "Unavailable right now, try again later"]] as const) {
+        for (const extra of [[], ["--yes"]]) for (const interactive of [true, false]) {
+          const r = await go([client, "--model", id, ...extra], [rows({ [id]: { available: false } })], { interactive, answers: [true] });
+          expect(r.error!.message).toBe(`${id} cannot be started. ${reason}. Nothing was started.`);
+          expect(r.out.asked).toEqual([]);
+        }
+      }
+    });
+    test("changed after the choice: gone, not usable, paid another way, or the key refused", async () => {
+      const cases: [Row[] | number, RegExp][] = [
+        [rows({ "glm-5.3-flash": null }), /glm-5\.3-flash is no longer available to you\. Nothing was started/],
+        [rows({ "glm-5.3-flash": { available: false } }), /glm-5\.3-flash cannot be started any more\. Unavailable right now/],
+        [rows({}, false), /glm-5\.3-flash is now paid for another way: pay-as-you-go \(charged per use\)\. Nothing was started/],
+        [[], /no longer available to you/],
+        [403, /did not accept the saved key/],
+      ];
+      for (const client of ["claude", "opencode"]) for (const [second, want] of cases) {
+        const r = await go([client], [rows(), second], { picks: [at("glm-5.3-flash")] });
+        expect(r.error!.message).toMatch(want);
+        expect(r.lists).toBe(2);
+      }
+    });
+    test("lost while a pay-as-you-go question was open: a yes starts nothing", async () => {
+      const r = await go(["claude", "--model", "deepseek-v4-pro"], [rows(), rows({ "deepseek-v4-pro": null })], { answers: [true] });
+      expect(r.out.asked).toHaveLength(1);
+      expect(r.error!.message).toContain("deepseek-v4-pro is no longer available to you");
+    });
+    test("the read is tried twice; when both fail nothing starts and the message says why", async () => {
+      const down = await go(["claude"], [rows(), "down"]);
+      expect(down.error!.message).toContain("could not confirm that glm-5.3-flash is still available to you, so nothing was started");
+      expect([down.error!.exitCode, down.lists]).toEqual([69, 3]);
+      const back = await go(["claude"], [rows(), 503, rows()]);
+      expect([back.error, back.runs.length, back.lists]).toEqual([null, 1, 3]);
+    });
+    test("still usable: the exact choice starts with the limits read last", async () => {
+      const r = await go(["claude"], [rows(), rows({ "glm-5.3-flash": { context_length: 131_072 } })], { picks: [at("glm-5.3-flash")] });
+      expect(r.runs[0]).toMatchObject({ ANTHROPIC_MODEL: "anthropic.manthan.glm-5.3-flash", CLAUDE_CODE_MAX_CONTEXT_TOKENS: "131072" });
+    });
+    test("nobody was asked anything: the list was read a moment ago and is not read again", async () => {
+      expect((await go(["claude", "--model", "glm-5.3-flash"], [rows()])).lists).toBe(1);
+      expect((await go(["claude"], [rows()], { interactive: false })).lists).toBe(1);
+    });
+    test("no model can start: every one is listed with its reason", async () => {
+      const r = await go(["claude"], [modelsBody().data.map((m) => ({ ...m, available: false }))], { interactive: false });
+      expect(r.error!.message).toMatch(/None of your models can be started now[\s\S]*qwen3-coder-30b: Starting/);
+    });
+  });
   test("no client named: a menu when interactive, a clear refusal otherwise", async () => {
     await expect(launch(parseLaunchArgs([]), { apiBase: BASE, apiKey: KEY }, io())).rejects.toThrow(/manthan launch claude/);
     const runs: string[] = [];
@@ -561,6 +640,8 @@ describe("several OpenCode installs (15 Dec 2026 bug: 1.19.6 first on PATH, 2.4.
     expect(r?.exe).toBe("/opt/homebrew/bin/opencode");
     expect(r?.note).toContain("OpenCode 2.4.3 at /opt/homebrew/bin/opencode");
     expect(r?.note).toContain("1.19.6 at /h/.opencode/bin/opencode");
+    expect(r?.note).toContain("(first on your PATH)");
+    expect(r!.note!.split("\n")).toHaveLength(2);
   });
   test("one install, or no readable version: the PATH-first install, no note (unchanged behaviour)", () => {
     expect(pickOpenCodeInstall(["/a/opencode"], () => "2.4.3")).toEqual({ exe: "/a/opencode", note: null });
@@ -589,10 +670,10 @@ describe("hosted model facts from the console catalogue", () => {
     { id: "other", displayName: "Other", recommended: false, pairedWithId: null, rates: null, funding: { state: "unavailable", reason: "Not in your plan." } },
   ];
   const hostedRow = (id: string) => ({ id, object: "model", owned_by: "manthan", execution_mode: "managed_inference", context_length: 262_144 });
-  test("name, recommended, pairing and fresh / cached / output price per 1M; no speed", () => {
+  test("name, recommended, pairing and input / cached / output price per 1M; no speed", () => {
     const f = hostedFactsFrom({ hostedCatalogue: { offers } });
-    expect(f.get("std-model")!.price).toBe("\u20b95.45 fresh, \u20b90.28 cached, \u20b921.79 output per 1M tokens");
-    expect(f.get("std-model-fast")!.price).toBe("\u20b91.00 fresh, \u20b91.00 cached, \u20b92.00 output per 1M tokens");
+    expect(f.get("std-model")!.price).toBe("\u20b95.45 input, \u20b90.28 cached input, \u20b921.79 output per 1M tokens");
+    expect(f.get("std-model-fast")!.price).toBe("\u20b91.00 input, \u20b91.00 cached input, \u20b92.00 output per 1M tokens");
     expect(f.get("other")!.price).toBe("Price not published");
     expect(f.get("other")!.blocked).toBe("unavailable: Not in your plan.");
     expect(JSON.stringify([...f.values()])).not.toMatch(/tok\/s|tokens\/s|speed/i);
@@ -600,18 +681,20 @@ describe("hosted model facts from the console catalogue", () => {
   });
   test("menu: the faster variant sits right after its standard model; lines carry the facts", () => {
     const models = withHostedFacts(classifyModels({ data: ["other", "std-model-fast", "std-model"].map(hostedRow) }), hostedFactsFrom({ offers }));
-    const lines = menuLines(models);
-    const at = (id: string) => lines.findIndex((l) => l.includes(`. ${id} `));
+    const { items } = modelMenu(models);
+    const at = (id: string) => items.findIndex((m) => m.id === id);
     expect(at("std-model-fast")).toBe(at("std-model") + 1);
-    expect(lines[at("std-model")]).toContain("Standard Model, recommended.");
-    expect(lines[at("std-model-fast")]).toContain("faster variant of std-model");
+    expect(items[at("std-model")]).toMatchObject({ name: "Standard Model", recommended: true, option: null });
+    expect(items[at("std-model-fast")]).toMatchObject({ parent: at("std-model"), option: "Fast", recommended: false });
+    expect(items[at("std-model-fast")]!.notes).toContain("Same model, faster");
+    expect(menuLines(models).filter((l) => l.includes("recommended"))).toHaveLength(1);
   });
   test("own machines are untouched; no catalogue leaves the menu as before", async () => {
     const own = classifyModels({ data: [{ id: "qwen3.5-9b", object: "model", owned_by: "org" }] });
     expect(withHostedFacts(own, hostedFactsFrom({ offers }))[0]!.facts).toBeUndefined();
     const models = await fetchLaunchModels({ apiBase: BASE, apiKey: KEY, fetchImpl: fakeFetch({ data: [hostedRow("std-model")] }) });
     expect(models[0]!.facts).toBeUndefined();
-    expect(modelLine(models[0]!, 0, false)).not.toContain("\n");
+    expect(modelMenu(models).items[0]).toMatchObject({ name: "std-model", price: null, facts: ["262K context", "Price not available here"] });
   });
   test("with the catalogue, fetchLaunchModels attaches the facts", async () => {
     const models = await fetchLaunchModels({ apiBase: BASE, apiKey: KEY, fetchImpl: fakeFetch({ data: [hostedRow("std-model")] }, {}, { hostedCatalogue: { offers } }) });
@@ -643,7 +726,7 @@ describe("hosted facts never change access, selection or prices of other rows (r
     expect(m1.available).toBe(true);
     expect(m1.facts?.blocked).toBeNull();
     expect(m1.facts?.name).toBe("Name m1");
-    expect(m1.facts?.price).toContain("\u20b91.00 fresh");
+    expect(m1.facts?.price).toContain("\u20b91.00 input");
     expect(menuLines(models).join("\n")).not.toContain("Not in your plan");
     expect(m2.access).toBe("payg");
     expect(m2.available).toBe(false);
@@ -657,7 +740,7 @@ describe("hosted facts never change access, selection or prices of other rows (r
     });
     expect(models.map((m) => m.id)).toEqual(["only-in-models", "both"]);
     expect(models[0]!.facts).toBeUndefined();
-    expect(models[1]!.facts?.price).toBe("\u20b93.00 fresh, \u20b93.00 cached, \u20b93.00 output per 1M tokens");
+    expect(models[1]!.facts?.price).toBe("\u20b93.00 input, \u20b93.00 cached input, \u20b93.00 output per 1M tokens");
     expect(menuLines(models).join("\n")).not.toMatch(/only-in-catalogue|9\.00|7\.00/);
   });
 

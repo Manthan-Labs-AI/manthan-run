@@ -610,6 +610,8 @@ const LIMITS: Record<string, ModelNativeLimits> = {
   "glm-5.3-flash-selfhost": { nativeContext: 1_048_576, defaultMaxOutput: 16_384, recommendMinContext: 32_768 },
   // max_position_embeddings 1,048,576 (YaRN x16 over 65,536) at revision 7872f01b.
   "deepseek-v4-flash-0731-selfhost": { nativeContext: 1_048_576, defaultMaxOutput: 16_384, recommendMinContext: 32_768 },
+  // max_position_embeddings 262,144 at revision 02462641 (the card's 1M mode needs an override we do not set).
+  "nemotron-3-ultra-selfhost": { nativeContext: 262_144, defaultMaxOutput: 16_384, recommendMinContext: 32_768 },
   "gpt-oss-120b": {
     nativeContext: 131_072,
     defaultMaxOutput: 16_384,
@@ -904,6 +906,7 @@ const MACHINE_TYPE_VRAM_GB: Record<string, number> = {
   "a100-80": 79,
   // B300 SXM6 AC: 288 GB HBM3e, ~268 GiB visible.
   "b300-288": 268,
+  "b300-576": 268, // ceiling uses best single GPU
 };
 
 /**
@@ -932,10 +935,16 @@ const MACHINE_TYPE_VRAM_GB: Record<string, number> = {
  *   10.9 GB of `mtp.*` shards 46-48 are dropped by vLLM's weight mapper while speculative
  *   decoding is off) and
  *   ~20 GB activations, CUDA graphs and margin = ~89 GB. The platform cap binds, as for GLM.
+ *
+ * nemotron-3-ultra-selfhost on b300-576 (pinned config.json, fp8 KV, MTP off), calculated only:
+ *   12 attention layers x 2 KV heads x 128 x K+V = 6,144 B per token, so 262,144 tokens = 1.5 GiB,
+ *   plus ~0.4 GiB fixed Mamba state per request. Budget 2 x (268 x 0.90 - 20) - 329 GiB weights =
+ *   ~113 GiB. The native window (262,144) binds, not memory.
  */
 const LAUNCH_SHAPE_MAX_CONTEXT: Record<string, Record<string, number>> = {
   "glm-5.3-flash-selfhost": { "b300-288": ABS_MAX_WORKER_CONTEXT },
   "deepseek-v4-flash-0731-selfhost": { "b300-288": ABS_MAX_WORKER_CONTEXT },
+  "nemotron-3-ultra-selfhost": { "b300-576": ABS_MAX_WORKER_CONTEXT },
 };
 
 /**
@@ -971,6 +980,7 @@ const LAUNCH_SHAPE_CONTEXT_MEASURED: Record<string, Record<string, number>> = {
  */
 export const RECORDED_SHAPE_GPUS: Readonly<Record<string, { skus: readonly GpuSkuId[]; gpuCount: number }>> = {
   "b300-288": { skus: ["b300"], gpuCount: 1 },
+  "b300-576": { skus: ["b300"], gpuCount: 2 },
   "l4-24": { skus: ["l4", "rtx_4090"], gpuCount: 1 },
   "g2-standard-4": { skus: ["l4"], gpuCount: 1 },
   "g2-standard-8": { skus: ["l4"], gpuCount: 1 },
