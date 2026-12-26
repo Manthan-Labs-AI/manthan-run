@@ -46,8 +46,8 @@ nothing extra.
 
 ```sh
 brew install minisign
-curl -fsSL https://github.com/Manthan-Labs-AI/manthan-run/raw/v0.1.21/install.sh -o manthan-install.sh
-sh manthan-install.sh --version 0.1.21
+curl -fsSL https://github.com/Manthan-Labs-AI/manthan-run/raw/v0.1.22/install.sh -o manthan-install.sh
+sh manthan-install.sh --version 0.1.22
 ```
 
 The installer verifies the signed release before it installs anything. See the
