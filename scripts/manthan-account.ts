@@ -296,7 +296,7 @@ export async function redeemInstallCode(opts: {
 export type SelectorChoice = "local" | "connect";
 
 export const SELECTOR_OPTIONS: { value: SelectorChoice; label: string; hint: string }[] = [
-  { value: "local", label: "Run locally", hint: "Nothing leaves this Mac. No account needed." },
+  { value: "local", label: "Run locally", hint: "The model runs on this Mac. No account needed." },
   { value: "connect", label: "Connect to Manthan Cloud", hint: "Use this Mac with your Manthan workspace." },
 ];
 
@@ -417,7 +417,7 @@ export type StatusFacts = {
 export function formatStatus(f: StatusFacts): string {
   const storage = { keychain: "macOS Keychain", file: "configuration file (0600)", none: "none", missing: "missing (the Keychain item is gone; run `manthan connect`)" }[f.keyStorage];
   const lines = [
-    `Mode           ${f.mode === "connected" ? "connected to Manthan Cloud" : "local (nothing leaves this Mac)"}${f.savedMode ? "" : f.mode === "local" ? " (default: no choice saved yet)" : ""}`,
+    `Mode           ${f.mode === "connected" ? "connected to Manthan Cloud" : "local (the model runs on this Mac)"}${f.savedMode ? "" : f.mode === "local" ? " (default: no choice saved yet)" : ""}`,
   ];
   if (f.apiHost) {
     lines.push(`Workspace      ${f.enterpriseId || "(not set)"} at ${f.apiHost}`);

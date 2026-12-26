@@ -117,7 +117,7 @@ and the client pages for [Claude Code](guides/clients/claude-code.md) and
 before any choice is saved, asks once:
 
 ```
-  › Run locally               Nothing leaves this Mac. No account needed.
+  › Run locally               The model runs on this Mac. No account needed.
     Connect to Manthan Cloud  Use this Mac with your Manthan workspace.
 ```
 
@@ -126,8 +126,7 @@ Connecting, switching modes, the Keychain and what a connected Mac shares are de
 [connected mode](guides/connected-mode.md). A connected run never falls back to local inference,
 and serving a model locally sends nothing to Manthan. There is no telemetry.
 
-That is the app's own screen. Its "Nothing leaves this Mac" means only that serving a model locally sends
-nothing to Manthan. Model downloads, updates and a coding tool you connect still use the network
+Serving a model locally sends nothing to Manthan. Model downloads, updates and a coding tool you connect still use the network
 ([network destinations](concepts/architecture.md#network-destinations)).
 
 ## Update

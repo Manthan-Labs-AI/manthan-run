@@ -39,7 +39,7 @@ export type RunModeResult =
   | { mode: "local" | "connected"; notice?: string }
   | { error: string; exitCode: 2 };
 
-export const NOTICE_NO_ACCOUNT = "[manthan] No account configured: running locally. Nothing leaves this Mac.";
+export const NOTICE_NO_ACCOUNT = "[manthan] No account configured: running locally. The model runs on this Mac.";
 export const NOTICE_EXPLICIT_LOCAL = "[manthan] Local mode (explicit): the connected account is not used.";
 export const ERROR_NO_CONNECTED_CONFIG = "No connected configuration. Run `manthan connect`.";
 export const ERROR_BOTH_FLAGS = "Use either --local or --connected, not both.";

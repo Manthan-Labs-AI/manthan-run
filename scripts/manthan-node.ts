@@ -1035,7 +1035,7 @@ No Xcode, Command Line Tools, Homebrew or Python needed.
 
 Two modes:
   Local       No account. The model serves an OpenAI-compatible and an Anthropic-compatible API
-              on this Mac (http://127.0.0.1:11500). Nothing leaves this Mac.
+              on this Mac (http://127.0.0.1:11500). Local serving sends nothing to Manthan.
   Connected   The Mac registers with Manthan using the connection set by \`manthan connect\`.
   The first \`manthan run\` in a terminal asks which mode you want and remembers it; scripts and
   servers run locally unless MANTHAN_API_HOST, MANTHAN_ENTERPRISE_ID and MANTHAN_API_KEY (or a
@@ -1799,13 +1799,13 @@ function applyServeFlagsToEnv(flags: ParsedCli): void {
 }
 
 /**
- * True when a command other than `run` behaves as local: asked for, or there is no usable
- * connected configuration. Such a command reads the built-in catalog and contacts nothing.
+ * True when a command other than `run` behaves as local: asked for, the saved choice is local mode
+ * (`manthan mode local` keeps the connection), or there is no usable connected configuration. Such a command reads the built-in catalog and contacts nothing.
  */
 function commandIsLocal(flags: ParsedCli): boolean {
   if (flags.local) return true;
   if (flags.connected) return false;
-  return configState() !== "valid";
+  return configState() !== "valid" || savedModeOf(CONFIG_PATH) === "local";
 }
 
 async function confirmYesNo(question: string): Promise<boolean> {
@@ -3382,7 +3382,7 @@ async function cmdMode(flags: ParsedCli): Promise<void> {
     process.exit(2);
   }
   saveModeChoice(want);
-  console.log(want === "local" ? "[manthan] Mode: local. Nothing leaves this Mac; the saved connection is kept." : "[manthan] Mode: connected to Manthan Cloud.");
+  console.log(want === "local" ? "[manthan] Mode: local. The model runs on this Mac; the saved connection is kept." : "[manthan] Mode: connected to Manthan Cloud.");
 }
 
 async function cmdSetup(flags: ParsedCli): Promise<void> {

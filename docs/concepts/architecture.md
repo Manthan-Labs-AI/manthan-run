@@ -153,7 +153,7 @@ folder only when asked, with one rename, and `--undo` reverses it.
 | `files.pythonhosted.org` | The first `serve --backend mlx`: the pinned MLX wheels, each checked by SHA-256 | Both |
 | The Manthan API host built into the binary | `manthan connect` (key check, install-code redemption), `manthan status --check`, `manthan launch` (model list; the client then talks to it), and the agent's connection in a connected `manthan run` | A saved connection. `status --check` and `launch` use it after `manthan mode local` too |
 | The workspace mirror on that host | `manthan update` with a saved connection, only when GitHub cannot be reached; the request carries the workspace key | A saved connection, after `manthan mode local` too |
-| The workspace on that host | `manthan models` and `manthan doctor` with a saved connection (unless `--local`) | A saved connection, after `manthan mode local` too |
+| The workspace on that host | `manthan models` and `manthan doctor` in connected mode (unless `--local`) | Connected only |
 
 `--offline` (or `MANTHAN_OFFLINE=1`) turns off every download. There is no telemetry: no analytics
 or usage reporting service is contacted in either mode, and serving a model locally sends nothing to any

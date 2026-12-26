@@ -92,7 +92,7 @@ afterAll(async () => {
 describe("local server: discovery routes", () => {
   test("the start banner names local mode and both client setups", () => {
     const out = child.output();
-    expect(out).toContain(`[manthan] Local mode: ${MODEL} is ready. Nothing leaves this machine.`);
+    expect(out).toContain(`[manthan] Local mode: ${MODEL} is ready. It runs on this machine; this server sends nothing to Manthan.`);
     expect(out).toContain(`export ANTHROPIC_BASE_URL=${base}`);
     expect(out).toContain(`"baseURL": "${base}/v1"`);
   });

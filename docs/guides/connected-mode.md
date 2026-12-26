@@ -11,12 +11,11 @@ share it with your team. Step by step: [remote inference quick start](remote-inf
 before any choice is saved, asks once and remembers the answer:
 
 ```
-  › Run locally               Nothing leaves this Mac. No account needed.
+  › Run locally               The model runs on this Mac. No account needed.
     Connect to Manthan Cloud  Use this Mac with your Manthan workspace.
 ```
 
-That is the app's own screen. Its "Nothing leaves this Mac" means only that serving a model locally sends
-nothing to Manthan. Model downloads, updates and a coding tool you connect still use the network
+Serving a model locally sends nothing to Manthan. Model downloads, updates and a coding tool you connect still use the network
 ([network destinations](../concepts/architecture.md#network-destinations)).
 
 ```sh
@@ -92,8 +91,8 @@ manthan run qwen3.5-9b --no-share # keep this Mac private to you
   stops (exit 77 for a refused key).
 - `--model`, `--ctx`, `--max-output`, `--sidecar` (an optional helper process) and `--debug` apply
   to a connected run; see the [CLI reference](../reference/cli.md#run).
-- With a saved connection, `manthan models` and `manthan doctor` also ask the workspace, after
-  `manthan mode local` too (add `--local` to keep them on this Mac).
+- In connected mode, `manthan models` and `manthan doctor` also ask the workspace (add `--local` to
+  keep them on this Mac).
 
 ## Inspect or disconnect
 
@@ -123,8 +122,7 @@ is covered separately in [cloud launcher](launch.md).
 ## What leaves the Mac
 
 Serving a model locally sends nothing to Manthan. The connection saved on this Mac is still used, after
-`manthan mode local` too, by `manthan models` and `manthan doctor` (unless you add `--local`),
-`manthan status --check` and `manthan launch`. In connected mode the Mac talks to the Manthan API host
+`manthan mode local` too, by `manthan status --check` and `manthan launch`. In connected mode the Mac talks to the Manthan API host
 built into the binary: the key check, install-code redemption, the agent's connection (registration
 and the requests the workspace sends), and the mirror fallback of `manthan update`. The full list
 is in [architecture](../concepts/architecture.md#network-destinations).

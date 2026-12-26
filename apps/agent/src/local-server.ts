@@ -170,7 +170,7 @@ export function formatLocalBanner(opts: { baseUrl: string; model: string; ctx: n
   const { baseUrl, model } = opts;
   const token = opts.keyRequired ? `<contents of ${tildePath(localApiKeyPath())}>` : "local";
   const lines = [
-    `[manthan] Local mode: ${model} is ready. Nothing leaves this machine.`,
+    `[manthan] Local mode: ${model} is ready. It runs on this machine; this server sends nothing to Manthan.`,
     `[manthan]   OpenAI API      ${baseUrl}/v1/chat/completions`,
     `[manthan]   Anthropic API   ${baseUrl}/v1/messages`,
     `[manthan]   Health          ${baseUrl}/health`,
@@ -180,6 +180,8 @@ export function formatLocalBanner(opts: { baseUrl: string; model: string; ctx: n
     // shell; the managed-by-host line makes Claude Code ignore the switches in the person's settings files (2.1.355, 23 Dec 2026).
     "  unset CLAUDE_CODE_USE_BEDROCK CLAUDE_CODE_USE_VERTEX CLAUDE_CODE_USE_FOUNDRY CLAUDE_CODE_USE_MANTLE CLAUDE_CODE_USE_ANTHROPIC_AWS CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD",
     "  export CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST=1",
+    // Without it Claude Code sends its own usage logs to Anthropic while it works with the local model (2.1.355, 24 Dec 2026).
+    "  export CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
     `  export ANTHROPIC_BASE_URL=${baseUrl}`,
     `  export ANTHROPIC_AUTH_TOKEN=${token} ANTHROPIC_API_KEY=""`,
     `  export ANTHROPIC_MODEL=${model} ANTHROPIC_DEFAULT_OPUS_MODEL=${model} ANTHROPIC_DEFAULT_SONNET_MODEL=${model} \\`,

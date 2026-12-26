@@ -203,7 +203,7 @@ describe("first-run selector and status", () => {
     expect(s).toContain("e1 at https://api.example");
     expect(s).toContain("macOS Keychain");
     const l = formatStatus({ mode: "local", keyStorage: "none", version: "0.2.0", updateChannel: "signed releases", configPath: "/x" });
-    expect(l).toContain("local (nothing leaves this Mac) (default: no choice saved yet)");
+    expect(l).toContain("local (the model runs on this Mac) (default: no choice saved yet)");
     expect(l).toContain("not connected");
   });
 });

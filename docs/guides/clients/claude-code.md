@@ -25,6 +25,7 @@ does not start a local model.
    ```sh
    unset CLAUDE_CODE_USE_BEDROCK CLAUDE_CODE_USE_VERTEX CLAUDE_CODE_USE_FOUNDRY CLAUDE_CODE_USE_MANTLE CLAUDE_CODE_USE_ANTHROPIC_AWS CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD
    export CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST=1
+   export CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
    export ANTHROPIC_BASE_URL=http://127.0.0.1:11500
    export ANTHROPIC_AUTH_TOKEN=local ANTHROPIC_API_KEY=""
    export ANTHROPIC_MODEL=qwen3.5-4b ANTHROPIC_DEFAULT_OPUS_MODEL=qwen3.5-4b ANTHROPIC_DEFAULT_SONNET_MODEL=qwen3.5-4b \
@@ -32,9 +33,6 @@ does not start a local model.
    export CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS=1 CLAUDE_CODE_DISABLE_1M_CONTEXT=1 CLAUDE_CODE_MAX_CONTEXT_TOKENS=65536
    claude
    ```
-
-   Optionally also `export CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`, which stops Claude Code's
-   own usage logs to Anthropic. The recorded runs below used it; `serve` does not print it.
 
 3. Check the setup with Claude Code's `/status`, then try a small task in a disposable folder.
    Review tool calls and file changes before you allow larger tasks.
@@ -50,11 +48,11 @@ What the variables do:
 | `CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS=1` | Keeps request features the local route does not implement out of the requests |
 | `CLAUDE_CODE_DISABLE_1M_CONTEXT=1` | Stops Claude Code from changing a saved `opus` model to `opus[1m]` in your own settings, which it does when `ANTHROPIC_DEFAULT_OPUS_MODEL` is set. The context size below is not affected |
 | `CLAUDE_CODE_MAX_CONTEXT_TOKENS` | The context size the server loaded, so Claude Code plans its context use against the real limit. `serve` prints the value it chose; omitted when it has none |
-| `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` (optional) | Stops Claude Code's own usage logs to Anthropic (checked with 2.1.355). Claude Code's documentation says it also turns off error reports, auto-updates, release notes and `/feedback`; run `claude update` yourself |
+| `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` | Stops Claude Code's own usage logs to Anthropic (checked with 2.1.355). Claude Code's documentation says it also turns off error reports, auto-updates, release notes and `/feedback`; run `claude update` yourself |
 
 Claude Code prints a one-line `unrecognized_model` notice for a model id it does not know; it is
 harmless. The model requests stay on this Mac, but Claude Code can still use the network,
-also with the setting above: it downloads its official plugin list when it starts, it sends a site's
+also with the block above: it downloads its official plugin list when it starts, it sends a site's
 name to Anthropic before it fetches a web page, and tools, plugins and MCP servers connect where they
 need to. Manthan Run does not control client traffic.
 

@@ -119,8 +119,7 @@ manthan models [--all] [--backend <b>] [--local]
 
 The catalog for this Mac: fit verdict for the memory free now, licence, size, and the backend
 each model would run on. `--all` adds the models that do not fit and the ones not offered in this
-build. With a saved connection the list also comes from the workspace, after `manthan mode local` too;
-`--local` keeps it on this Mac.
+build. In connected mode the list also comes from the workspace; `--local` keeps it on this Mac.
 
 ## backend
 

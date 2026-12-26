@@ -293,6 +293,7 @@ const MODEL_LICENSES: Record<string, ModelLicense> = {
     source: "huggingface.co/tencent/Hy4-flash card at revision 1e3e4005 (license: other, license_name tencent-hy-license, not gated) and LICENSE (Apache-2.0 terms plus section 10: Model as a Service needs a Tencent licence above USD 50M revenue in 12 months or 100M MAU; no territory limit), read 2026-12-21",
   },
   "nvidia-nemotron-3.5-super-vl": { license: "OpenMDW-1.1", scope: "manthan_licensee", servedCheckpointVerified: false, source: "huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4 card at revision ae136832 (license: other, license_name openmdw-1.1, not gated), read 2026-12-21" },
+  "nemotron-3-ultra-550b-a55b": { license: "OpenMDW-1.1", scope: "manthan_licensee", servedCheckpointVerified: false, source: "huggingface.co/nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B-NVFP4 card at revision 02462641 (license: other, license_name openmdw-1.1, not gated), read 2026-12-21" },
   "qwen2.5-3b": { license: "qwen-research", scope: "unsafe", source: `${RESEARCH} section 2 finding 6 (non-commercial)` },
   "iquest-coder-v1-14b-thinking": { license: null, scope: "unsafe", source: `${RESEARCH} section 2 finding 6 (GGUF repos declare no license)` },
   // Read 2026-11-26 from the Hugging Face cards (commercial use and hosting as a service: yes).

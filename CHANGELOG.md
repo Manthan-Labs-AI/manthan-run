@@ -11,6 +11,22 @@ those tags below.
 
 ## [Unreleased]
 
+## [0.1.20] - 2026-12-26
+
+### Changed
+
+- The Claude Code block that `manthan serve` prints, and `manthan launch claude`, set
+  `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`, so Claude Code does not send its own usage logs to Anthropic in that session.
+  It also skips its auto-update there; run `claude update` yourself.
+- Local mode messages say what Manthan Run does (the model runs on this Mac, local serving sends nothing to Manthan) instead
+  of "nothing leaves this Mac": a coding tool you connect has its own network use.
+- In OpenCode's model list, `manthan launch opencode` marks the models your plan includes "(in your plan)", beside the existing
+  "(pay-as-you-go)".
+
+### Fixed
+
+- `manthan models` and `manthan doctor` no longer contact the workspace after `manthan mode local`. The saved connection is kept.
+
 ## [0.1.19] - 2026-12-25
 
 - Maintenance release. No user-facing changes were recorded for this version.

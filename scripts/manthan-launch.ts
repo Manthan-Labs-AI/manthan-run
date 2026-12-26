@@ -476,6 +476,9 @@ export function claudeEnv(opts: { apiBase: string; apiKey: string; model: Launch
     CLAUDE_CODE_USE_MANTLE: "",
     CLAUDE_CODE_USE_ANTHROPIC_AWS: "",
     CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD: "",
+    // Claude Code's own usage logs to Anthropic stay off for this run. It also skips its auto-update, release notes and /feedback;
+    // model discovery is not affected (code.claude.com/docs/en/env-vars).
+    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
     CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY: "1",
     CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS: "1",
     // With ANTHROPIC_DEFAULT_OPUS_MODEL set, Claude Code rewrites a saved "model": "opus" to "opus[1m]" in the person's own
@@ -497,8 +500,10 @@ export function claudeEnv(opts: { apiBase: string; apiKey: string; model: Launch
 
 /** OpenCode compacts by each model's limit: the served context, and output capped as the console does. */
 function openCodeModelEntry(m: LaunchModel): Record<string, unknown> {
-  // Every model is selectable in OpenCode's /models; a pay-as-you-go one says so in its name.
-  const entry: Record<string, unknown> = { name: m.access === "payg" ? `${m.id} (pay-as-you-go)` : m.id };
+  // Every model is selectable in OpenCode's /models. A hosted one says in its name how it is paid, in the web setup
+  // scripts' words; the organization's own machines and provider key are neither, so they keep the plain id.
+  const paid = m.access === "plan" ? " (in your plan)" : m.access === "payg" ? " (pay-as-you-go)" : "";
+  const entry: Record<string, unknown> = { name: `${m.id}${paid}` };
   if (m.contextTokens) {
     const out = Math.min(m.contextTokens, m.maxOutputTokens ?? Math.min(32_768, Math.floor(m.contextTokens / 4)));
     entry.limit = { context: m.contextTokens, output: out };

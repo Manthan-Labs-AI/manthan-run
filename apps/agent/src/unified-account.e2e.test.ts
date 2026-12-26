@@ -6,6 +6,7 @@
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, statSync, truncateSync, writeFileSync, mkdirSync } from "node:fs";
+import { createServer } from "node:net";
 import { dirname, join } from "node:path";
 import { CLI_PATH, PUBLIC_BUILD_FLAGS, cliEnv, isolatedHome, type IsolatedHome } from "./testing/local-cli";
 
@@ -203,6 +204,56 @@ describe("connect, disconnect, mode, status", () => {
       h.cleanup();
     }
   }, 60_000);
+});
+
+describe("models and doctor follow the saved mode", () => {
+  /** Outbound traffic is blocked: a proxy on loopback records each address asked for and refuses it. */
+  async function blocked(run: (env: Record<string, string>, asked: string[]) => Promise<void>): Promise<void> {
+    const asked: string[] = [];
+    const proxy = createServer((sock) => {
+      sock.on("error", () => {});
+      sock.once("data", (d) => {
+        asked.push(d.toString().split(" ")[1] ?? "");
+        sock.end("HTTP/1.1 403 Forbidden\r\n\r\n");
+      });
+    });
+    await new Promise<void>((done) => proxy.listen(0, "127.0.0.1", () => done()));
+    const url = `http://127.0.0.1:${(proxy.address() as { port: number }).port}`;
+    try {
+      await run({ HTTPS_PROXY: url, HTTP_PROXY: url, NO_PROXY: "", MANTHAN_TEST_API_ORIGIN: "" }, asked);
+    } finally {
+      proxy.close();
+    }
+  }
+
+  for (const command of ["models", "doctor"]) {
+    test.if(process.platform === "darwin")(`${command}: local after \`mode local\` and with --local, the workspace in connected mode; settings unchanged`, async () => {
+      const h = isolatedHome();
+      try {
+        await blocked(async (env, asked) => {
+          const save = (mode?: string) => writeFileSync(h.configPath, `${JSON.stringify({ enterpriseId: "ent-1", apiHost: "api.example.test", apiKey: GOOD_KEY, ...(mode ? { mode } : {}) }, null, 2)}\n`, { mode: 0o600 });
+          for (const [mode, args, contacts] of [
+            ["local", [command], false],
+            ["local", [command, "--local"], false],
+            ["connected", [command, "--local"], false],
+            ["connected", [command], true],
+            [undefined, [command], true],
+          ] as const) {
+            save(mode);
+            const before = readFileSync(h.configPath, "utf8");
+            asked.length = 0;
+            const r = await cli(h, [...args], env);
+            expect(r.code).toBe(0);
+            expect([mode, args.join(" "), [...new Set(asked)]]).toEqual([mode, args.join(" "), contacts ? ["api.example.test:443"] : []]);
+            expect(readFileSync(h.configPath, "utf8")).toBe(before);
+            expect(r.out).not.toContain(GOOD_KEY);
+          }
+        });
+      } finally {
+        h.cleanup();
+      }
+    }, 120_000);
+  }
 });
 
 describe("bare manthan", () => {

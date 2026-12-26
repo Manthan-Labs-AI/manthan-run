@@ -179,6 +179,7 @@ describe("client environment", () => {
       CLAUDE_CODE_USE_MANTLE: "",
       CLAUDE_CODE_USE_ANTHROPIC_AWS: "",
       CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD: "",
+      CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
       CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY: "1",
       CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS: "1",
       CLAUDE_CODE_DISABLE_1M_CONTEXT: "1",
@@ -218,7 +219,15 @@ describe("client environment", () => {
     const cfg = JSON.parse(openCodeEnv({ apiBase: BASE, apiKey: KEY, models: ms, start, major: 1 }).OPENCODE_CONFIG_CONTENT!);
     expect(Object.keys(cfg.provider.manthan.models).sort()).toEqual([...listed].sort());
     expect(cfg.provider.manthan.models["deepseek-v4-pro"].name).toBe("deepseek-v4-pro (pay-as-you-go)");
-    expect(cfg.provider.manthan.models["glm-5.3-flash"].name).toBe("glm-5.3-flash");
+    expect(cfg.provider.manthan.models["glm-5.3-flash"].name).toBe("glm-5.3-flash (in your plan)");
+    // Own machines and the provider key are neither, so their names stay plain.
+    expect(cfg.provider.manthan.models["qwen3-coder-30b"].name).toBe("qwen3-coder-30b");
+    expect(cfg.provider.manthan.models["openai/gpt-5"].name).toBe("openai/gpt-5");
+    // Only the shown name changes: the id that is sent stays plain, and without a plan nothing claims one.
+    expect(cfg.model).toBe("manthan/glm-5.3-flash");
+    const noPlan = models(false);
+    const names = Object.values((openCodeConfig({ apiBase: BASE, models: noPlan, start: noPlan[0]! }).provider as any).manthan.models).map((m: any) => m.name);
+    expect(names.some((n: string) => n.includes("in your plan"))).toBe(false);
     // Claude Code lists the same models in /model from GET /v1/models (gateway discovery); the start model is the plan model.
     const env = claudeEnv({ apiBase: BASE, apiKey: KEY, model: start });
     expect(env.CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY).toBe("1");

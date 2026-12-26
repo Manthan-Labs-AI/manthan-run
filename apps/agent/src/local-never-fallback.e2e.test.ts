@@ -214,7 +214,7 @@ describe("local mode never dials the configured API", () => {
       MANTHAN_TEST_ENGINE_URL: mock.url,
     });
     await waitForLocalServer(child, servePort);
-    expect(child.output()).toContain("[manthan] No account configured: running locally. Nothing leaves this Mac.");
+    expect(child.output()).toContain("[manthan] No account configured: running locally. The model runs on this Mac.");
     expect(await child.stop(8000)).toBe(143);
   }, 60_000);
 });
