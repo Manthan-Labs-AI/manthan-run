@@ -35,7 +35,7 @@ first-run choice and then `manthan run`; everywhere else it prints help.
 | [`update`](#update) | `upgrade` | Install a newer signed release, check for one, or roll back |
 | [`migrate`](#migrate) | | Move the data folder from `~/.infer-pool` to `~/.manthan` |
 | `install` | | Copy this binary to `~/.local/bin/manthan` and print the `PATH` line to add |
-| `doctor` | | Support report as JSON: chip, memory, macOS, data folder and why, model-fit facts |
+| `doctor` | | Support report as JSON: chip, memory, macOS, data folder and why, model-fit facts. In connected mode it also asks the workspace; `--local` keeps it on this Mac |
 | `licenses` | `--licenses` | Print the third-party notices and licence texts built into this binary |
 | `version` | `--version`, `-V` | Print `manthan <version> (<sha256 prefix>) built <time> [<commit>] channel=public` |
 | `help` | `--help`, `-h` | Print the help. `-h` or `--help` after any command does the same |
@@ -88,7 +88,7 @@ requests; it never falls back to local mode (exit 77 when the key is refused).
 | `--connected` | Connected mode for this run; an error when no connection is saved |
 | `--model`, `--ctx`, `--max-output`, `--offline`, `--backend`, `--yes`, `--debug`, `--verbose` | As for `serve` |
 | `--port`, `--host`, `--allow-remote`, `--cors-origin`, `--quant`, `--allow-tight-memory` | Local mode only, as for `serve` |
-| `--no-share` | Connected mode: keep this Mac private to you (default: shared with your organisation) |
+| `--no-share` | Connected mode: keep this Mac private to you (default: shared with your workspace) |
 | `--sidecar` | Connected mode only: start the helper sidecar process. Ignored in local mode |
 
 Parsed but not for users (connected mode, Manthan development only): `--runtime <mlx|llamacpp>`
@@ -157,7 +157,7 @@ manthan connect [--code <install code>] [--key-stdin] [--enterprise-id <id>]
 | `--enterprise-id <id>`, `--org <id>`, `-o <id>` | The workspace id; needed with a key (also `MANTHAN_ENTERPRISE_ID`) |
 | `--yes`, `-y` | Never prompt (as in a script) |
 
-Without a flag, a terminal is asked for the Organisation ID (when none is saved) and then the
+Without a flag, a terminal is asked for the Workspace ID (when none is saved) and then the
 install code or key, hidden. `MANTHAN_API_KEY` with `MANTHAN_ENTERPRISE_ID` connects without
 prompts. The key is checked before it is saved to the Keychain. Exit codes: 0 connected, 2 nothing
 given or no workspace id, 69 unreachable, 77 refused. A release build sends the credential only to
@@ -194,7 +194,7 @@ Without `--model`, a terminal shows the [model menu](../guides/launch.md#the-mod
 manthan configure [--enterprise-id <id>] [--api <host>] [--api-key <key> | --key-stdin]
 ```
 
-The older connected-mode setup. In a terminal it asks for the Organisation ID, the API host and the
+The older connected-mode setup. In a terminal it asks for the Workspace ID, the API host and the
 key (hidden; Enter keeps a saved key). Without a terminal it takes them from the flags or from
 `MANTHAN_ENTERPRISE_ID`, `MANTHAN_API_HOST` and `MANTHAN_API_KEY`. It saves them without checking
 the key, and `--api-key` (`-k`, `--token`) puts the key in your shell history. Prefer

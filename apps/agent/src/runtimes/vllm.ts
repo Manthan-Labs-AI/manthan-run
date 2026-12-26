@@ -51,6 +51,7 @@ import {
   omniWantsFullPipeline,
 } from "./vllm-omni";
 import {
+  isLongLaunchContext,
   MIN_WORKER_CONTEXT,
   resolveWorkerContext,
   type WorkerContextResolution,
@@ -848,7 +849,8 @@ export const CERT_VLLM_PRESETS: Record<string, VllmPresetConfig & { ctxCap: numb
   // Parsers, fp8 KV, expert parallel and 0.90 follow the model card's vLLM command. Changed from
   // it: MTP speculative decoding is off (vLLM #69154, as GLM), and the Mamba state stays fp32 on
   // the default backend because this machine has the memory (fp16 needs stochastic rounding).
-  // NOT YET STARTED on any machine.
+  // 1,048,576 is a separate launch choice (shared/worker-context.ts): only the length and
+  // vllmLongContextEnv change, everything here stays. NOT YET STARTED on any machine at either size.
   "nemotron-3-ultra-selfhost": {
     hfRepo: "nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B-NVFP4",
     servedModelName: "nemotron-3-ultra-selfhost",
@@ -2074,7 +2076,18 @@ export function resolveMaxModelLenDetailed(
     // gpt-oss-20b on 1x L4) wins; else a launch context the capacity table accepts for this
     // model on this identified GPU is served as asked; else the generic VRAM rung.
     measuredCeiling: modelId ? workerServedCeiling(modelId, c, env, env.VLLM_MAX_MODEL_LEN, env.VLLM_TENSOR_PARALLEL) : null,
+    // Only the exact long launch context of this exact model may pass the shared maximum.
+    ...(isLongLaunchContext(modelId, launchContextFromEnv(env, "vllm")) ? { maxContext: launchContextFromEnv(env, "vllm") ?? undefined } : {}),
   });
+}
+
+/**
+ * What vLLM needs in its environment to serve a context above the checkpoint's own maximum
+ * (max_position_embeddings 262,144 here): it refuses the length otherwise. NVIDIA's model card gives
+ * exactly this variable with --max-model-len 1048576. Empty for every other model and context.
+ */
+export function vllmLongContextEnv(modelId: string | null | undefined, maxModelLen: number | null | undefined): Record<string, string> {
+  return isLongLaunchContext(modelId, maxModelLen) ? { VLLM_ALLOW_LONG_MAX_MODEL_LEN: "1" } : {};
 }
 
 /** The served-context ceiling for this worker (vLLM and SGLang; never the llama.cpp path). */
@@ -2333,6 +2346,7 @@ export async function ensureVllmFullRuntime(
             join(process.env.MODELS_DIR, "hf"),
         }
       : {}),
+    ...vllmLongContextEnv(modelId, maxModelLen),
   };
   ensureFlashinferCudaArchList(childEnv);
   // Preset env (e.g. DeepGEMM off on SM120 FP8) - do not clobber explicit user env.

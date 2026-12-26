@@ -59,7 +59,7 @@ manthan connect                 # once: install code or workspace key
 manthan launch claude           # or: manthan launch opencode
 ```
 
-Models labelled "your organization's machines" run on your connected Macs, with no inference fee.
+Models listed under "Your machines" run on your connected Macs, with no inference fee.
 See the [launcher guide](launch.md).
 
 ## 4. Several Macs, and your team

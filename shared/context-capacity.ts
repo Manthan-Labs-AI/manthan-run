@@ -47,12 +47,19 @@
  */
 
 import { GPU_SKUS, type GpuSkuId } from "./gpu-hardware";
+import { isLongLaunchContext, longLaunchContextFor } from "./worker-context";
 
-/** Context windows a customer may choose, smallest first. */
+/** Context windows a customer may choose for every model, smallest first. One model may have a longer one ({@link contextLadderFor}). */
 export const CONTEXT_LADDER = [8_192, 16_384, 32_768, 65_536, 131_072, 262_144] as const;
 
-/** The largest context a launch can request (gpu-gcp.ts clamps contextLimit here). */
+/** The largest context a launch can request (gpu-gcp.ts clamps contextLimit here), but for a model's own long context (worker-context.ts). */
 export const PLATFORM_MAX_LAUNCH_CONTEXT = 262_144;
+
+/** The context windows to compare for this model: the shared ladder, plus its own long context when it has one. */
+export function contextLadderFor(modelId: string): number[] {
+  const long = longLaunchContextFor(modelId);
+  return long == null ? [...CONTEXT_LADDER] : [...CONTEXT_LADDER, long];
+}
 
 /** Driver-reported memory per GPU (GiB), by the nominal size in GB. */
 export const USABLE_GIB_PER_GPU: Record<number, number> = { 22.5: 22.5, 24: 22.5, 48: 46.0, 80: 79.0, 94: 93.0, 96: 94.97, 141: 139.0, 180: 178.0, 268: 268, 288: 268 };
@@ -122,6 +129,8 @@ export type ModelMemory = {
   overheadGiBPerGpu?: number;
   /** The recipe's own request limit (--max-num-seqs / --max-running-requests), when it sets one. */
   recipeMaxRequests?: number;
+  /** Requests the engine admits at once at the model's long launch context (the agent's --max-num-seqs). */
+  longContextMaxRequests?: number;
   /** The context the serving recipe is sized for (agent vllm.ts / sglang.ts). */
   configuredContext: number;
   /** The smallest GPU memory (GB, one GPU) the recipe was sized on. */
@@ -465,9 +474,13 @@ export const MODEL_MEMORY: Record<string, ModelMemory> = {
     gpuMemoryUtilization: 0.9,
     overheadGiBPerGpu: 20,
     recipeMaxRequests: 16,
+    // At 1,048,576 tokens a request is 6 GiB of KV + 0.76 GiB of state, and the budget is about
+    // 113.4 GiB, so memory holds 16. The engine admits 4 (resolveVllmParallelSlots), so 4 is shown.
+    longContextMaxRequests: 4,
     configuredContext: 262_144,
     configuredOnVramGb: 288,
     families: ["blackwell_sm103"],
+    // The window without an override. 1,048,576 is the separate choice in worker-context.ts.
     nativeContext: 262_144,
     quant: "NVFP4 weights, FP8 KV",
   },
@@ -619,9 +632,10 @@ export function contextFits(
   const strictUnknown = strict && (!sku || (shape.gpuCount > 1 && sku.interconnect === "pcie"));
   const sizedFor = sizedOn(m, shape) && shape.gpuCount >= 1;
   const booted = Math.max(opts.initializedMax ?? 0, bootedMax(m, shape) ?? 0) || null;
-  return CONTEXT_LADDER.map((c): ContextFit => {
+  return contextLadderFor(modelId).map((c): ContextFit => {
+    const long = isLongLaunchContext(modelId, c);
     const memConc = memoryConcurrency(m, shape, c);
-    const conc = memConc == null ? null : Math.floor(Math.min(memConc, m.recipeMaxRequests ?? Number.POSITIVE_INFINITY) * 10) / 10;
+    const conc = memConc == null ? null : Math.floor(Math.min(memConc, (long ? m.longContextMaxRequests : undefined) ?? m.recipeMaxRequests ?? Number.POSITIVE_INFINITY) * 10) / 10;
     const fit = (basis: ContextBasis): ContextFit => ({
       contextTokens: c,
       basis,
@@ -630,10 +644,11 @@ export function contextFits(
       maxConcurrency: basis === "not_supported" || basis === "unknown" || conc == null || conc < 1 ? null : conc,
       label: LABEL[basis],
     });
-    // Native and platform limits apply whatever the evidence or the KV figure.
-    if (c > m.nativeContext || c > PLATFORM_MAX_LAUNCH_CONTEXT) return fit("not_supported");
+    // Native and platform limits apply whatever the evidence or the KV figure. The model's own long
+    // context is the documented exception to both, and to the shape row that records them.
+    if (!long && (c > m.nativeContext || c > PLATFORM_MAX_LAUNCH_CONTEXT)) return fit("not_supported");
     if (budget <= 0) return fit("not_supported");
-    if (opts.shapeCeiling != null && c > opts.shapeCeiling) return fit("not_supported");
+    if (opts.shapeCeiling != null && c > opts.shapeCeiling && !(long && opts.shapeCeiling > 0)) return fit("not_supported");
     if (strictUnknown) return fit("unknown");
     // Evidence beats arithmetic: measured inference, then a recorded boot on this shape.
     if (opts.validatedMax != null && c <= opts.validatedMax) return fit("validated");
@@ -665,7 +680,7 @@ export function ownMachineContextFits(
 ): { ok: true; confirmed: boolean } | { ok: false; maxTokens: number; reason: "native" | "memory" | "tensor_parallel" } {
   const m = MODEL_MEMORY[modelId];
   const native = m?.nativeContext ?? opts.nativeContext ?? null;
-  if (native != null && contextTokens > native) return { ok: false, maxTokens: native, reason: "native" };
+  if (native != null && contextTokens > native && !(m && isLongLaunchContext(modelId, contextTokens))) return { ok: false, maxTokens: native, reason: "native" };
   if (!m || !(shape.vramGb > 0) || !(shape.gpuCount > 0)) return { ok: true, confirmed: false };
   if (opts.validatedMax != null && contextTokens <= opts.validatedMax) return { ok: true, confirmed: true };
   const booted = bootedMax(m, shape);

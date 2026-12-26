@@ -11,6 +11,13 @@ those tags below.
 
 ## [Unreleased]
 
+## [0.1.22] - 2026-12-26
+
+### Changed
+
+- Messages and guides say "workspace" where they said "organisation", as the Manthan console does. Commands, flags, exit codes and
+  JSON fields are unchanged.
+
 ## [0.1.21] - 2026-12-26
 
 ### Changed

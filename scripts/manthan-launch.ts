@@ -277,8 +277,8 @@ export function withHostedFacts(models: LaunchModel[], facts: Map<string, Hosted
 export const ACCESS_LABEL: Record<ModelAccess, string> = {
   plan: "included in your plan",
   payg: "pay-as-you-go (charged per use)",
-  own: "your organization's machines",
-  byok: "your organization's provider key",
+  own: "your workspace's machines",
+  byok: "your workspace's provider key",
 };
 
 const positiveInt = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.floor(v) : null);

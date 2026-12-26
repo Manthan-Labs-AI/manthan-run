@@ -122,6 +122,8 @@ describe("plan and pay-as-you-go", () => {
     expect(byId(ms, "openai/gpt-5").access).toBe("byok");
     expect(ACCESS_LABEL.plan).toBe("included in your plan");
     expect(ACCESS_LABEL.payg).toBe("pay-as-you-go (charged per use)");
+    // The console says "workspace" too.
+    expect([ACCESS_LABEL.own, ACCESS_LABEL.byok]).toEqual(["your workspace's machines", "your workspace's provider key"]);
   });
   test("the default is never pay-as-you-go: a plan model with a plan, else the org's own models", () => {
     expect(defaultModel(models(true))!.id).toBe("glm-5.3-flash");

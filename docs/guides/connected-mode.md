@@ -40,7 +40,7 @@ environment, which connects on the first `manthan run` without a question:
 manthan connect
 ```
 
-In a terminal, `manthan connect` asks for the Organisation ID (when none is saved), then for an
+In a terminal, `manthan connect` asks for the Workspace ID (when none is saved), then for an
 install code or workspace key, typed hidden. Create either in the Manthan console. With an install
 code the workspace comes from the code.
 
@@ -71,7 +71,7 @@ the Keychain the next time a connected `manthan run` starts.
 A release build sends the credential only to the Manthan API host built into the binary, over
 HTTPS, with no redirects; any other address is refused before a request is made.
 
-`manthan configure` (alias `config`) is the older setup command: it asks for the organisation id,
+`manthan configure` (alias `config`) is the older setup command: it asks for the workspace id,
 the API host and the key, and writes them without checking the key first. It also accepts the key
 as a command-line argument (`--api-key`), which shell history keeps. Prefer `manthan connect`. See
 the [CLI reference](../reference/cli.md#configure).

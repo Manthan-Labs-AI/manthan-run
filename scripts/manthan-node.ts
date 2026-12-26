@@ -4,7 +4,7 @@
  *
  *   manthan serve         # local mode: serve a model on this machine, no account
  *   manthan pull / rm / ps # local model files and the running local server
- *   manthan configure     # connected mode: organisation id, API host, API key
+ *   manthan configure     # connected mode: workspace id, API host, API key
  *   manthan run           # no account: local mode; configured: connect to Manthan
  *   manthan models        # list recipes that fit this Mac
  *   manthan update        # latest Manthan CLI and llama server

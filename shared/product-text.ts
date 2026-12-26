@@ -53,7 +53,7 @@ export type ProductText = {
 export const NEUTRAL_PRODUCT_TEXT: ProductText = {
   help: ({ configPath }) => ({
     configureLine:
-      "  manthan configure   Older setup: writes the organisation id, API host and key without checking them\n                      (prefer `manthan connect`)",
+      "  manthan configure   Older setup: writes the workspace id, API host and key without checking them\n                      (prefer `manthan connect`)",
     connectLines: "",
     firstTime: `First time: install with install.sh or build from source (see the README), then
 \`manthan pull qwen3.5-4b\` and \`manthan serve qwen3.5-4b\`.
@@ -62,14 +62,14 @@ Config file (connected mode only): ${configPath}
 Connected mode is optional and needs a Manthan workspace. Local mode needs no account.
 To use this Mac from other computers or share it with your team: \`manthan connect --code <install code>\`
 (create the code in the Manthan console), then \`manthan run\`.`,
-    noShareLine: "  --no-share             Connected mode: keep this Mac private to you (default: shared with your organisation)",
+    noShareLine: "  --no-share             Connected mode: keep this Mac private to you (default: shared with your workspace)",
     researchLines: "",
     connectedExamples: "  manthan connect --code <install code>\n  manthan run --no-share\n  manthan status --check\n  manthan launch claude\n",
     configureExample: "",
   }),
   configure: {
     intro: "Connected mode only. Use your Manthan account API key.\n",
-    orgLabel: "Organisation ID",
+    orgLabel: "Workspace ID",
     apiKeyPrompt: "Account API key",
     apiKeyRequired: "Account API key is required.",
     apiKeyFlagRequired: "Non-interactive configure needs --api-key (your account API key).",

@@ -22,7 +22,7 @@
 
 import { bestContext, contextFits, MODEL_MEMORY, ownMachineContextFits, type GpuShape } from "./context-capacity";
 import { GPU_SKUS, gpuSkuFromName, type GpuSkuId } from "./gpu-hardware";
-import { ABS_MAX_WORKER_CONTEXT, MIN_WORKER_CONTEXT, vramContextCeiling, type WorkerContextResolution, type WorkerEnv } from "./worker-context";
+import { ABS_MAX_WORKER_CONTEXT, isLongLaunchContext, MIN_WORKER_CONTEXT, vramContextCeiling, type WorkerContextResolution, type WorkerEnv } from "./worker-context";
 
 export type ServedContextBasis = "recorded" | "capacity" | "vram";
 
@@ -46,6 +46,13 @@ export function servedContextCeiling(opts: {
   recorded?: number | null;
   requested?: number | null;
 }): ServedContextCeiling {
+  // A model's long launch context (worker-context.ts) is its own explicit choice: it is served only
+  // when asked for exactly, on an identified GPU whose memory holds it. Without that the recorded row stays.
+  if (isLongLaunchContext(opts.modelId, opts.requested) && opts.shape?.sku && opts.shape.vramGb > 0 && opts.shape.gpuCount > 0) {
+    const long = Math.floor(opts.requested!);
+    const model = String(opts.modelId).trim().toLowerCase().replace(/-sharded$/i, "");
+    if (ownMachineContextFits(model, opts.shape, long).ok) return { ceiling: long, basis: "capacity" };
+  }
   if (opts.recorded != null && opts.recorded >= MIN_WORKER_CONTEXT) {
     return { ceiling: Math.min(ABS_MAX_WORKER_CONTEXT, Math.floor(opts.recorded)), basis: "recorded" };
   }

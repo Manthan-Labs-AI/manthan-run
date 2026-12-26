@@ -43,8 +43,8 @@ by how they are paid for:
 | Section | Meaning |
 |---|---|
 | Included in your plan | A hosted model included in your plan |
-| Your machines | Runs on machines of your organization |
-| Your provider key | Uses your organization's own provider key |
+| Your machines | Runs on machines of your workspace |
+| Your provider key | Uses your workspace's own provider key |
 | Pay as you go | A hosted model charged per use, from your balance |
 
 A pay-as-you-go model is never chosen without an explicit act:
@@ -54,7 +54,7 @@ A pay-as-you-go model is never chosen without an explicit act:
 - With `--model <id>`, a pay-as-you-go model asks for confirmation in a terminal; without a
   terminal it is refused unless you add `--yes`.
 - Without a terminal and without `--model`, the launcher takes the default (your plan's default,
-  else a model of your organization's machines, else your provider key). When every model is
+  else a model on your workspace's machines, else your provider key). When every model is
   pay-as-you-go it refuses and lists them, so you choose with `--model <id> --yes`.
 
 ### The model menu
@@ -123,6 +123,11 @@ refused.
 The key is set only in the client's environment: never in its arguments, never printed. The
 launcher sends the key only to the Manthan API host built into the binary, over HTTPS, with no
 redirects. The client tools have their own network and telemetry behaviour.
+
+With `claude -p`, Claude Code 2.1.358 prints a notice that `CLAUDE_CODE_DISABLE_1M_CONTEXT` is set but its
+200K limit is not enforced for an `anthropic.manthan...` model. It is harmless: the launcher sets that variable so
+that Claude Code does not change a saved `opus` model to `opus[1m]` in your settings, and the context size comes
+from the model you chose.
 
 ## Exit codes
 

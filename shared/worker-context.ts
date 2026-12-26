@@ -11,6 +11,60 @@ export const ABS_MAX_WORKER_CONTEXT = 262_144;
 export const MIN_WORKER_CONTEXT = 2_048;
 
 /**
+ * One explicit context above {@link ABS_MAX_WORKER_CONTEXT}, by exact model id. It is a separate
+ * choice, never a default and never a range: only this exact value is accepted for this model, and
+ * every other model keeps the shared maximum.
+ *
+ * nemotron-3-ultra-selfhost: NVIDIA's model card, "To use up to 1M, set
+ * VLLM_ALLOW_LONG_MAX_MODEL_LEN=1 and --max-model-len 1048576".
+ */
+const LONG_LAUNCH_CONTEXT: Readonly<Record<string, number>> = { "nemotron-3-ultra-selfhost": 1_048_576 };
+
+/** This model's long launch context, or null (every other model). */
+export function longLaunchContextFor(modelId: string | null | undefined): number | null {
+  return LONG_LAUNCH_CONTEXT[String(modelId ?? "").trim().toLowerCase().replace(/^manthan\//, "").replace(/-sharded$/, "")] ?? null;
+}
+
+/** Whether `contextTokens` is exactly this model's long launch context. */
+export function isLongLaunchContext(modelId: string | null | undefined, contextTokens: number | null | undefined): boolean {
+  const long = longLaunchContextFor(modelId);
+  return long != null && contextTokens === long;
+}
+
+/** A launch context as a machine of this model is sent it: its long context as asked, anything else up to the shared maximum. */
+export function clampLaunchContext(modelId: string | null | undefined, contextTokens: number): number {
+  const n = Math.floor(contextTokens);
+  return isLongLaunchContext(modelId, n) ? n : Math.min(ABS_MAX_WORKER_CONTEXT, n);
+}
+
+/**
+ * A stored launch context. A row keeps no model, so a long context is kept as it is, for the
+ * reader to apply only to the model it belongs to ({@link clampLaunchContext}).
+ */
+export function clampStoredLaunchContext(contextTokens: number): number {
+  const n = Math.floor(contextTokens);
+  return Object.values(LONG_LAUNCH_CONTEXT).includes(n) ? n : Math.min(ABS_MAX_WORKER_CONTEXT, n);
+}
+
+/**
+ * A stored launch context for a machine that boots this model: null when it is another model's long
+ * context, so the machine starts on its own model's default and never on a context chosen for another.
+ */
+export function storedLaunchContextFor(modelId: string | null | undefined, stored: number | null | undefined): number | null {
+  if (stored == null || !Number.isFinite(stored)) return null;
+  const n = Math.floor(stored);
+  return n > ABS_MAX_WORKER_CONTEXT && !isLongLaunchContext(modelId, n) ? null : n;
+}
+
+/** First answer wait on a machine serving a long launch context. A cold prompt near 1M tokens is read for minutes before the first token. */
+export const LONG_CONTEXT_FIRST_OUTPUT_MS = 30 * 60_000;
+
+/** The least time to wait for the first output of this model at this served context: 0 (no change) unless it is the model's long launch context. */
+export function longContextFirstOutputMs(modelId: string | null | undefined, servedContext: number | null | undefined): number {
+  return isLongLaunchContext(modelId, servedContext) ? LONG_CONTEXT_FIRST_OUTPUT_MS : 0;
+}
+
+/**
  * Environment variables as read here. `process.env` satisfies it, and it needs no Node
  * types, so the console (browser build) can import this module.
  */
@@ -68,11 +122,11 @@ export type WorkerContextResolution = {
   clamp_reason?: string;
 };
 
-function parseCtx(raw: string | undefined | null): number | null {
+function parseCtx(raw: string | undefined | null, max: number): number | null {
   if (raw == null || !String(raw).trim()) return null;
   const n = Number(String(raw).trim());
   if (!Number.isFinite(n) || n < MIN_WORKER_CONTEXT) return null;
-  return Math.min(ABS_MAX_WORKER_CONTEXT, Math.floor(n));
+  return Math.min(max, Math.floor(n));
 }
 
 /**
@@ -107,7 +161,10 @@ export function resolveWorkerContext(opts: {
    * down, for that model only. null keeps {@link vramContextCeiling}.
    */
   measuredCeiling?: number | null;
+  /** The most any context may be. Default {@link ABS_MAX_WORKER_CONTEXT}; only a model's own long launch context raises it. */
+  maxContext?: number;
 }): WorkerContextResolution {
+  const absMax = Math.max(ABS_MAX_WORKER_CONTEXT, opts.maxContext ?? 0);
   const env = opts.env;
   const runtime = opts.runtime ?? "vllm";
   const vram = opts.vramMaxGb ?? 0;
@@ -118,22 +175,24 @@ export function resolveWorkerContext(opts: {
 
   const measured =
     opts.measuredCeiling != null && opts.measuredCeiling >= MIN_WORKER_CONTEXT
-      ? Math.min(ABS_MAX_WORKER_CONTEXT, Math.floor(opts.measuredCeiling))
+      ? Math.min(absMax, Math.floor(opts.measuredCeiling))
       : null;
   const ceiling = useVramCeiling
     ? measured ?? vramContextCeiling(vram)
-    : ABS_MAX_WORKER_CONTEXT;
+    : absMax;
 
   const admin = parseCtx(
     opts.desired != null ? String(opts.desired) : undefined,
+    absMax,
   );
-  const envSglang = parseCtx(env.SGLANG_MAX_MODEL_LEN || env.SGLANG_CONTEXT_LENGTH);
-  const envVllm = parseCtx(env.VLLM_MAX_MODEL_LEN);
-  const envLlama = parseCtx(env.LLAMA_CTX || env.MANTHAN_CONTEXT_LIMIT);
+  const envSglang = parseCtx(env.SGLANG_MAX_MODEL_LEN || env.SGLANG_CONTEXT_LENGTH, absMax);
+  const envVllm = parseCtx(env.VLLM_MAX_MODEL_LEN, absMax);
+  const envLlama = parseCtx(env.LLAMA_CTX || env.MANTHAN_CONTEXT_LIMIT, absMax);
   const modelRec = parseCtx(
     opts.modelRecommendedContext != null
       ? String(opts.modelRecommendedContext)
       : undefined,
+    absMax,
   );
 
   let requested: number;
@@ -165,7 +224,7 @@ export function resolveWorkerContext(opts: {
 
   const effective = Math.max(
     MIN_WORKER_CONTEXT,
-    Math.min(requested, ceiling, ABS_MAX_WORKER_CONTEXT),
+    Math.min(requested, ceiling, absMax),
   );
   const clamped = effective < requested;
   const clamp_reason = clamped

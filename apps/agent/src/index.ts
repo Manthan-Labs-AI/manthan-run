@@ -258,6 +258,7 @@ import {
 } from "../../../shared/strip-multimodal-messages";
 import { mediaKindOf, wireContent } from "../../../shared/media-content";
 import { modelAcceptsInput } from "../../../shared/model-modalities";
+import { isLongLaunchContext } from "../../../shared/worker-context";
 import {
   buildToolCallingContext,
   createToolStreamAdapter,
@@ -3705,6 +3706,9 @@ async function streamCompletion(
       headers: { "Content-Type": "application/json" },
       signal,
       body: payload,
+      // Bun ends a silent fetch after 5 minutes. A cold prompt on a long launch context can be read for
+      // longer before the first token; the job's own cancel and the API's limits still end it.
+      ...(isLongLaunchContext(modelId, codingCtxTokens()) ? { timeout: false } : {}),
     });
     if (res.status !== 503) break;
     const text = await res.text().catch(() => "");

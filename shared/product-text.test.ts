@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { manthanError } from "./manthan-cli-errors";
 import { NEUTRAL_PRODUCT_TEXT, productText, resolveProductText, type ProductText } from "./product-text";
 
 // Built from parts, so this public file does not itself carry the phrases the export scanner refuses.
@@ -60,6 +61,8 @@ describe("product text", () => {
       expect(t.errorActions[code]).not.toContain("manthan configure");
     }
     expect(t.errorActions.AUTH_FAILED).toContain("manthan connect");
+    // Customers read "workspace", as in the console, never "organisation".
+    expect(JSON.stringify([t, t.help({ configPath: "/cfg", apiHost: "host.example" }), manthanError("AUTH_FAILED").title])).not.toMatch(/organi[sz]ation/i);
     expect(t.errorActions.CONFIG_MISSING).toContain("manthan connect");
     expect(t.machineCredential.missing).toContain("manthan connect");
     expect(t.machineCredential.placeholder).toContain("manthan connect");

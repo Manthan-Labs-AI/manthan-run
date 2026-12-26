@@ -64,7 +64,7 @@ const CATALOG: Record<
     action: "Run `./manthan models` and pick one listed for this machine.",
   },
   AUTH_FAILED: {
-    title: "Sign-in or organization access failed.",
+    title: "Sign-in or workspace access failed.",
     action: "Run `./manthan configure` and paste a valid account API key.",
   },
   API_UNREACHABLE: {
