@@ -5,8 +5,8 @@ model you choose. Install `manthan` from the signed release first ([installation
 
 ```sh
 brew install minisign
-curl -fsSL https://github.com/Manthan-Labs-AI/manthan-run/raw/v0.1.23/install.sh -o manthan-install.sh
-sh manthan-install.sh --version 0.1.23
+curl -fsSL https://github.com/Manthan-Labs-AI/manthan-run/raw/v0.1.24/install.sh -o manthan-install.sh
+sh manthan-install.sh --version 0.1.24
 manthan --version
 ```
 

@@ -7,7 +7,7 @@
   "version": "0.1.24",
   "fileCount": 464,
   "bytes": 5443487,
-  "treeSha256": "59cb2e88d3f3c391623f2bacc7801510fc470a2e6801a9e4efb8d331ad7c921f",
+  "treeSha256": "f893494d0c67a14300926ac2f29ddc343de338c16b04cbc5eb2f53c88c2c0588",
   "files": [
     {
       "path": ".github/CODE_OF_CONDUCT.md",
@@ -49,7 +49,7 @@
       "path": ".github/SECURITY.md",
       "bytes": 5030,
       "mode": "644",
-      "sha256": "426fe6623593a3d12114971296d52b89c74bd2fe728d54ec0391f29cc1e01915"
+      "sha256": "cd216ebe970a0c4035f8b351b090b3426a66782b559498b8bb8b3aa5b7ff1cbd"
     },
     {
       "path": ".github/dependabot.yml",
@@ -379,7 +379,7 @@
       "path": "README.md",
       "bytes": 10246,
       "mode": "644",
-      "sha256": "4baf15077a1864d535ea8c734959230c4cd78289bb64da4bb3663e54786574f7"
+      "sha256": "bcd56464398dda57a94ca522701c9c36763818e879a33f8f75872d96a1848ce9"
     },
     {
       "path": "THIRD_PARTY_NOTICES.md",
@@ -1375,7 +1375,7 @@
       "path": "docs/install.md",
       "bytes": 17305,
       "mode": "644",
-      "sha256": "1514687e08de8414b8af6d86d2a46920e23371dabd91f4150c235f7675479ec1"
+      "sha256": "9c0645bc1804462ddbbf377682a2bed5f5192ca95867dbe0a9e9dad8a57ae66b"
     },
     {
       "path": "docs/legal/CORRESPONDING-SOURCE.md",
@@ -1417,7 +1417,7 @@
       "path": "docs/quickstart.md",
       "bytes": 2252,
       "mode": "644",
-      "sha256": "e0f44543ca99d2bc7df269754e3e2b2fa004f47cadd67e7c42389497025208ab"
+      "sha256": "be90c2ead435a01a51d534af07f64069579fb8e6b1f1003d4e3e596eacf6f801"
     },
     {
       "path": "docs/reference/api-compatibility.md",
@@ -1429,7 +1429,7 @@
       "path": "docs/reference/cli.md",
       "bytes": 13997,
       "mode": "644",
-      "sha256": "adf2ae6244f3c1fe83d8e0274ca0ca4dd38c97bbd659c1fece63f4b913fb7872"
+      "sha256": "b8f7ce81fe4dae1a276407e5661d2738aef25f7faf1aad8f1ee665952d50be49"
     },
     {
       "path": "docs/research/CONTRIBUTING-RESEARCH.md",
