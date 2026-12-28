@@ -230,8 +230,7 @@ const MODEL_LICENSES: Record<string, ModelLicense> = {
   // The GLM-5.3 License is an MIT-style grant (use, copy, modify, distribute, sublicense, sell; run,
   // deploy, fine-tune) with the notice kept. One added condition: a licensee running a Model as a
   // Service business whose aggregate revenue with affiliates exceeds USD 10 billion in any 12
-  // consecutive months must pass Z.AI's security review before commercial use. Manthan is far
-  // below that threshold, so commercial hosting is permitted. Re-review if that ever changes.
+  // consecutive months must pass Z.AI's security review before commercial use.
   "glm-5.3": {
     license: "GLM-5.3 License",
     servedCheckpointVerified: true,
@@ -251,9 +250,7 @@ const MODEL_LICENSES: Record<string, ModelLicense> = {
   // business whose aggregate revenue with affiliates exceeds USD 20 million in any 12 consecutive
   // months needs a separate agreement with Moonshot AI before commercial use; (3) a product with
   // more than 100 million monthly active users or more than USD 20 million monthly revenue must
-  // display "Kimi K3.1-Pro" prominently. Manthan is below both thresholds today, so commercial
-  // hosting is permitted. Operator note: re-review this record before Manthan's aggregate revenue
-  // approaches USD 20 million in 12 months.
+  // display "Kimi K3.1-Pro" prominently.
   "kimi-k3.1-pro": {
     license: "Kimi K3.1-Pro License",
     servedCheckpointVerified: true, // the primary lists hugging_face_id moonshotai/Kimi-K3.1-Pro

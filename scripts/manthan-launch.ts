@@ -171,7 +171,7 @@ export type LaunchModel = {
  * What the console's model catalogue says about one hosted model (GET /v1/enterprise/models/catalog,
  * `hostedCatalogue.offers`), read here without copying any figure: the name, whether it is the
  * recommended coding model, its standard model when it is a faster variant, the published input, cached and output
- * price per million tokens, and the viewer's state when it is not usable. Speed is not shown in the CLI (ruling 20 Dec).
+ * price per million tokens, and the viewer's state when it is not usable. Speed is only ever the option's own current test.
  */
 export type HostedFacts = {
   /** "" for a pinned variant: its menu row already says what it pins and of which model. */
@@ -180,8 +180,12 @@ export type HostedFacts = {
   maker?: string | null;
   recommended: boolean;
   pairedWithId: string | null;
-  /** The catalogue says this choice is faster than its pair. A pair can also be, say, the same model with a longer context. */
-  faster?: boolean;
+  /** Its own dated test. Absent: nothing current to show, and nothing is said about it. */
+  measured?: Measured;
+  /** Reasons by default, when the feed says so. */
+  reasons?: true;
+  /** What the example coding requests cost at its published rates. */
+  example?: { micros: number; text: string };
   /** The price in words, or why there is none. */
   price: string;
   /** The same published rates as exact labels, for the menu's columns. Absent or null: no published price. */
@@ -189,6 +193,10 @@ export type HostedFacts = {
   /** "unavailable" or "needs_setup" with its one-line reason; null when usable. */
   blocked: string | null;
 };
+
+/** `tokPerSec` is not rounded; `text` is how it reads ("140 tok/s"); `day` is the date of the test ("23 Dec 2026"). */
+/** `test`: the reasoning mode and output cap it was measured with; null when not reported. Only equal tests are compared. */
+export type Measured = { tokPerSec: number; text: string; day: string; /** Null unless the feed says "on" or "off". */ reasoning: "on" | "off" | null; test: string | null };
 
 const CURRENCY_SIGN: Record<string, string> = { INR: "\u20b9", USD: "$" };
 /**
@@ -207,7 +215,7 @@ const perMillion = (micros: unknown, sign: string): string | null =>
   typeof micros === "number" && Number.isSafeInteger(micros) && micros >= 0 ? perMillionLabel(micros, sign, sign === "$" ? "en-US" : "en-IN") : null;
 
 /** The published price of one catalogue record, or "Price not published". Only ever from that record's own rates. */
-function priceOf(rates: unknown): { price: string; rates: MenuPrice | null } {
+function priceOf(rates: unknown): { price: string; rates: MenuPrice | null; example?: { micros: number; text: string } } {
   const r = (rates ?? null) as Record<string, unknown> | null;
   const sign = r && typeof r.currency === "string" ? CURRENCY_SIGN[r.currency] : undefined;
   const uncached = r && sign ? perMillion(r.freshMicrosPerMtok, sign) : null;
@@ -216,9 +224,44 @@ function priceOf(rates: unknown): { price: string; rates: MenuPrice | null } {
   if (!uncached || !output) return { price: "Price not published", rates: null };
   // No separate cached price: cached input is charged at the input price.
   const labels = { input: uncached, cached: cached ?? uncached, output };
-  return { price: `${labels.input} input, ${labels.cached} cached input, ${labels.output} output per 1M tokens`, rates: labels };
+  return { price: `${labels.input} input, ${labels.cached} cached input, ${labels.output} output per 1M tokens`, rates: labels, example: exampleOf(r!, sign!) };
 }
 
+/** The one example used to compare prices (the console's coding example): tokens of one request. */
+export const EXAMPLE_REQUEST = { fresh: 7_000, cached: 61_000, output: 1_000 };
+const EXAMPLE_TEXT = "Each request uses 7K new input, 61K cached input and 1K output tokens";
+/** Said under the example of a model or option that reasons by default. */
+const REASONS_TEXT = "This estimate assumes 1,000 output tokens per request. With reasoning on, extra tokens can increase the cost and change which option is cheapest.";
+/** The feed says it reasons by default: the record itself, else the mode its own speed test ran in. */
+const reasonsByDefault = (o: Record<string, unknown>): { reasons?: true } => {
+  const mode = (o.capabilities as { reasoning?: unknown } | null | undefined)?.reasoning ?? (o.speed as { reasoning?: unknown } | null | undefined)?.reasoning;
+  return mode === "on" ? { reasons: true } : {};
+};
+/** What 100 example requests cost: multiplied first, rounded once. `micros` is one request, to compare. */
+function exampleOf(r: Record<string, unknown>, sign: string): { micros: number; text: string } {
+  const fresh = Number(r.freshMicrosPerMtok);
+  const cached = typeof r.cachedMicrosPerMtok === "number" ? r.cachedMicrosPerMtok : fresh;
+  const tokens = EXAMPLE_REQUEST.fresh * fresh + EXAMPLE_REQUEST.cached * cached + EXAMPLE_REQUEST.output * Number(r.outputMicrosPerMtok);
+  const hundred = Math.round((tokens * 100) / 10_000_000_000) / 100;
+  return { micros: tokens / 1_000_000, text: `${sign}${hundred.toLocaleString(sign === "$" ? "en-US" : "en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` };
+}
+
+/** Fast means both, unrounded, for every model: this much in an option's own current test, and this many times the model's
+ *  ordinary id in an equal one. Never from an id, a name or a price. */
+export const FAST_FROM_TOK_PER_SEC = 100;
+export const FAST_FROM_TIMES_STANDARD = 1.5;
+/** The edges of the catalogue's speed ranges: a speed is never rounded up across one (shared shownSpeed). */
+const SPEED_EDGES = [50, 100, 150, 200, 300];
+/** An option's own test under 90 days old where an answer finished; else undefined. */
+function measuredOf(speed: unknown, now = Date.now()): Measured | undefined {
+  const s = (speed ?? {}) as Record<string, unknown>;
+  const v = typeof s.exactDecodeTokPerSec === "number" ? s.exactDecodeTokPerSec : s.medianDecodeTokPerSec;
+  const days = typeof s.measuredOn === "string" ? (now - Date.parse(`${s.measuredOn}T00:00:00Z`)) / 86_400_000 : NaN;
+  if (typeof v !== "number" || !(v > 0) || !(Number(s.requests) > 0) || s.completedCount === 0 || !(days >= 0 && days < 90)) return undefined;
+  const whole = Math.round(v);
+  const day = new Date(`${s.measuredOn}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  return { tokPerSec: v, text: `${SPEED_EDGES.some((e) => e > v && e <= whole) ? Math.floor(v * 10) / 10 : whole} tok/s`, day, reasoning: s.reasoning === "on" || s.reasoning === "off" ? s.reasoning : null, test: typeof s.reasoning === "string" && s.reasoning && Number(s.outputCapTokens) > 0 ? `${s.reasoning} ${s.outputCapTokens}` : null };
+}
 /**
  * The catalogue's offers (signed-in `hostedCatalogue`, or the public shape) and its pinned variants (signed-in
  * `hostedVariantLayer`, public `variantLayer`) as facts by model id. A variant can cost more than its model, so it only
@@ -229,6 +272,8 @@ export function hostedFactsFrom(body: unknown): Map<string, HostedFacts> {
   const b = (body ?? {}) as Record<string, unknown>;
   const cat = (b.hostedCatalogue ?? b) as Record<string, unknown>;
   const offers = Array.isArray(cat.offers) ? cat.offers : [];
+  const layer = (b.hostedVariantLayer ?? b.variantLayer ?? cat.variantLayer ?? {}) as Record<string, unknown>;
+  const measured = (speed: unknown) => { const m = measuredOf(speed); return m ? { measured: m } : {}; };
   for (const raw of offers) {
     const o = (raw ?? {}) as Record<string, unknown>;
     const id = typeof o.id === "string" ? o.id.trim() : "";
@@ -240,18 +285,18 @@ export function hostedFactsFrom(body: unknown): Map<string, HostedFacts> {
       name: typeof o.displayName === "string" && o.displayName.trim() ? o.displayName.trim() : id,
       recommended: o.recommended === true,
       pairedWithId: typeof o.pairedWithId === "string" && o.pairedWithId.trim() ? o.pairedWithId.trim() : null,
-      faster: o.speedTier === "fast" || o.speedTier === "priority",
+      ...measured(o.speed),
+      ...reasonsByDefault(o),
       ...(typeof o.developer === "string" && o.developer.trim() ? { maker: o.developer.trim() } : {}),
       ...priceOf(o.rates),
       blocked: state ? (reason ? `${state === "unavailable" ? "unavailable" : "needs setup"}: ${reason}` : state === "unavailable" ? "unavailable" : "needs setup") : null,
     });
   }
-  const layer = (b.hostedVariantLayer ?? b.variantLayer ?? cat.variantLayer ?? {}) as Record<string, unknown>;
   for (const raw of Array.isArray(layer.variants) ? layer.variants : []) {
     const v = (raw ?? {}) as Record<string, unknown>;
     const id = typeof v.id === "string" ? v.id.trim().toLowerCase() : "";
     if (!id || out.has(id)) continue;
-    out.set(id, { name: "", recommended: false, pairedWithId: null, ...priceOf(v.rates), blocked: null });
+    out.set(id, { name: "", recommended: false, pairedWithId: null, ...measured(v.speed), ...reasonsByDefault(v), ...priceOf(v.rates), blocked: null });
   }
   return out;
 }
@@ -348,64 +393,106 @@ const SECTIONS: Menu["sections"] = [
 /** The model a row is an option of: what it pins, or the standard model the catalogue pairs it with. */
 const baseOf = (m: LaunchModel): string | null => (m.baseModelId ?? m.facts?.pairedWithId)?.toLowerCase() ?? null;
 
-type Placed = { model: LaunchModel; /** From the model down to this option; one entry for a model of its own. */ path: LaunchModel[] };
+type Placed = { model: LaunchModel; /** The first of the options it stands with; null for the first, and for a model that comes in one way. */ under: LaunchModel | null; hidden: boolean };
+
+/** A row and the models it is an option of, up to the model itself. */
+function chainOf(m: LaunchModel, byId: Map<string, LaunchModel>): LaunchModel[] {
+  const out = [m];
+  for (let x = byId.get(baseOf(m) ?? ""); x && !out.includes(x); x = byId.get(baseOf(x) ?? "")) out.push(x);
+  return out;
+}
+/** The model a row belongs to: the last one up, or the listed name of one that is not in this list. */
+function modelOf(m: LaunchModel, byId: Map<string, LaunchModel>): string {
+  const top = chainOf(m, byId).at(-1)!;
+  const above = baseOf(top);
+  return above && !byId.has(above) ? above : top.id.toLowerCase();
+}
+const indexById = (models: LaunchModel[]) => new Map(models.map((m) => [m.id.toLowerCase(), m]));
 
 /**
  * Every model once, in menu order: how it is paid for (plan, own machines, provider key, pay-as-you-go), then the default,
- * then ready ones, then the server's order. Options follow their model when both are paid for the same way.
+ * then ready ones, then the server's order. What is paid for the same way and is the same model stands together, by the cost
+ * of the example request; an unknown cost comes last.
  */
 function placeModels(models: LaunchModel[]): Placed[] {
   const def = defaultModel(models);
-  const byId = new Map(models.map((m) => [m.id.toLowerCase(), m]));
-  const parent = (m: LaunchModel): LaunchModel | null => {
-    const p = byId.get(baseOf(m) ?? "");
-    return p && p !== m && p.access === m.access ? p : null;
-  };
-  // Speed and context choices first, then places, then the other pins.
-  const kind = (m: LaunchModel) => (!m.baseModelId ? 0 : m.onlyIn ? 1 : 2);
-  const sorted = [...models].sort((a, b) =>
-    SECTION_ORDER.indexOf(a.access) - SECTION_ORDER.indexOf(b.access)
-    || Number(b === def) - Number(a === def)
-    || Number(b.available) - Number(a.available)
-    || kind(a) - kind(b)
-    || (kind(a) === 1 ? a.onlyIn!.localeCompare(b.onlyIn!) : 0));
-  const out: Placed[] = [];
-  const placed = new Set<LaunchModel>();
-  const place = (model: LaunchModel, above: LaunchModel[]): void => {
-    if (placed.has(model)) return;
-    placed.add(model);
-    out.push({ model, path: [...above, model] });
-    // To any depth: a revision pin of a faster choice sits under that choice.
-    for (const v of sorted) if (parent(v) === model) place(v, [...above, model]);
-  };
-  // A model whose option is the default leads its section too.
-  const top = sorted.filter((m) => !parent(m));
-  const leads = (m: LaunchModel): boolean => {
-    for (let x = def, n = 0; x && n < models.length; x = parent(x), n++) if (x === m) return true;
-    return false;
-  };
-  for (const access of SECTION_ORDER) {
-    const own = top.filter((m) => m.access === access);
-    // Options whose model is paid for another way come last, side by side.
-    const rank = (m: LaunchModel): number => (leads(m) ? -2 : m.baseModelId ? models.findIndex((x) => x.id.toLowerCase() === baseOf(m)) : -1);
-    for (const m of own.sort((a, b) => rank(a) - rank(b))) place(m, []);
-    // Never drop a row: a pairing cycle has no top, so its rows become models of their own.
-    for (const m of sorted) if (m.access === access) place(m, []);
+  const byId = indexById(models);
+  const model = (m: LaunchModel) => modelOf(m, byId);
+  // The model itself, then its other speeds and contexts, then places, then the other pins.
+  const kind = (m: LaunchModel) => (m.id.toLowerCase() === model(m) ? 0 : !m.baseModelId ? 1 : m.onlyIn ? 2 : 3);
+  const depth = (m: LaunchModel) => chainOf(m, byId).length;
+  // Versions are not offered while browsing (28 Dec 2026). The exact id, `--model` and a search for it still find one, and
+  // it is listed when it is the default or when the model it fixes is not in this list.
+  const hidden = (m: LaunchModel) => Boolean(revisionOf(m, byId)) && m !== def && byId.has(baseOf(m) ?? "");
+  const families = new Map<string, LaunchModel[]>();
+  for (const m of models) {
+    // Options stand under their model. A row of its own: a fixed revision, and what is paid for another way than its model.
+    const own = revisionOf(m, byId) || !models.some((x) => x.access === m.access && x.id.toLowerCase() === model(m));
+    const key = `${m.access} ${model(m)}${own ? ` ${m.id}` : ""}`;
+    families.set(key, [...(families.get(key) ?? []), m]);
   }
-  return out;
+  for (const f of families.values()) f.sort((a, b) => kind(a) - kind(b) || depth(a) - depth(b) || (kind(a) === 2 ? a.onlyIn!.localeCompare(b.onlyIn!) : 0) || (a.id < b.id ? -1 : 1)); // never the order the rows came in
+  // A row whose model is paid for another way comes last, in its models' order; rows of one such model by cost, then id.
+  const rank = (f: LaunchModel[]): number => (def && f.includes(def) ? -2 : f[0]!.id.toLowerCase() === model(f[0]!) ? -1 : models.findIndex((x) => x.id.toLowerCase() === model(f[0]!)));
+  const sameModel = (a: LaunchModel, b: LaunchModel) => (model(a) === model(b) && rank([a]) >= 0 ? costOf(a) - costOf(b) || (a.id < b.id ? -1 : 1) : 0);
+  return [...families.values()]
+    .sort((a, b) => SECTION_ORDER.indexOf(a[0]!.access) - SECTION_ORDER.indexOf(b[0]!.access) || rank(a) - rank(b) || Number(b.some((m) => m.available)) - Number(a.some((m) => m.available)) || sameModel(a[0]!, b[0]!) || models.indexOf(a[0]!) - models.indexOf(b[0]!))
+    .map((f) => [...f].sort((a, b) => costOf(a) - costOf(b) || f.indexOf(a) - f.indexOf(b)))
+    .flatMap((f) => f.map((m, i) => ({ model: m, under: i ? f[0]! : null, hidden: hidden(m) })))
+    .sort((a, b) => Number(a.hidden) - Number(b.hidden));
 }
+
+const costOf = (m: LaunchModel): number => m.facts?.example?.micros ?? Number.MAX_VALUE;
 
 /** The models in menu order. */
 export const menuOrder = (models: LaunchModel[]): LaunchModel[] => placeModels(models).map((p) => p.model);
 
 const nameOf = (m: LaunchModel): string => m.facts?.name || m.id;
 
-/** A few plain words for what sets an option apart from the model above it. Never a guess: at worst its own name or id. */
-function optionLabel(m: LaunchModel, base: LaunchModel): string {
-  if (m.baseModelId) return m.variantLabel || m.id;
-  const [own, std] = [nameOf(m), nameOf(base)];
-  const extra = own.toLowerCase().startsWith(`${std.toLowerCase()} `) ? own.slice(std.length + 1).trim() : own;
-  return /^\d+[MK]$/i.test(extra) ? `${extra.toUpperCase()} context` : extra;
+/** The revision a row, or the option it belongs to, is fixed to ("Revision 1214"); null for every other row. */
+const ownRevision = (m: LaunchModel): string | null => (m.baseModelId && /^revision /i.test(m.variantLabel ?? "") ? m.variantLabel! : null);
+const revisionOf = (m: LaunchModel, byId: Map<string, LaunchModel>): string | null => chainOf(m, byId).map(ownRevision).find(Boolean) ?? null;
+
+/** How many times faster than `base`, the model's ordinary id, an option measured; null unless both have equal current tests. */
+function timesStandard(m: LaunchModel, base: LaunchModel | undefined): number | null {
+  const [own, std] = [m.facts?.measured, base?.facts?.measured];
+  // 1e-9: 122.1 is 1.5 times 81.4, whatever the binary fractions say (as in shared fastTimes, which the console uses).
+  return own?.test && std?.test === own.test ? own.tokPerSec / std.tokPerSec + 1e-9 : null;
+}
+/** "Standard" for the measured ordinary id and only for it; "Fast" for an option that earns it against that id; else no word. */
+function speedWord(m: LaunchModel, base: LaunchModel | undefined): string | null {
+  if (m === base) return m.facts?.measured ? "Standard" : null;
+  return (m.facts?.measured?.tokPerSec ?? 0) >= FAST_FROM_TOK_PER_SEC && (timesStandard(m, base) ?? 0) >= FAST_FROM_TIMES_STANDARD ? "Fast" : null;
+}
+
+/**
+ * What each of one model's options is called, however it is paid for: its measured speed, its place, then any other pin.
+ * The context is named only where two would read the same, and the exact id where even that is not enough.
+ */
+function optionLabels(all: LaunchModel[], byId: Map<string, LaunchModel>): Map<LaunchModel, string> {
+  const itself = (m: LaunchModel) => m.id.toLowerCase() === modelOf(m, byId);
+  const context = (m: LaunchModel) => `${contextLabel(m.contextTokens) ?? "unknown"} context`;
+  const placed = all.some((m) => m.onlyIn);
+  const model = all.find(itself);
+  const labels = new Map(all.map((m) => {
+    const precision = chainOf(m, byId).map((x) => (x.baseModelId && !x.onlyIn && !ownRevision(x) ? x.variantLabel : null)).find(Boolean);
+    const parts = [revisionOf(m, byId) ? null : speedWord(m, model), m.onlyIn ? `${m.onlyIn} only` : null, revisionOf(m, byId), precision].filter(Boolean);
+    return [m, parts.join(", ") || (model && m !== model && context(m) === context(model) ? m.id : placed && (!model || m === model) ? "Any location" : context(m))];
+  }));
+  // The model itself keeps the shorter name.
+  const same = (m: LaunchModel) => all.filter((x) => labels.get(x) === labels.get(m));
+  for (const m of all) if (!itself(m) && same(m).some((x) => context(x) !== context(m)) && !labels.get(m)!.includes(context(m))) labels.set(m, `${labels.get(m)}, ${context(m)}`);
+  for (const m of all) if (!itself(m) && same(m).length > 1) labels.set(m, m.id);
+  return labels;
+}
+
+/** The most options a model shows before "All options". */
+const SHORT_LIST = 4;
+/** The short list: what the row stands for, the cheapest, the cheapest measured as Fast, the cheapest tied to a place, then by cost. */
+function shortList(options: LaunchModel[], lead: LaunchModel, base: LaunchModel | undefined): Set<LaunchModel> {
+  const ready = options.filter((m) => m.available);
+  const first = [lead, ready[0], ready.find((m) => speedWord(m, base) === "Fast"), ready.find((m) => m.onlyIn), ...ready, ...options];
+  return new Set([...new Set(first.filter((m) => m !== undefined))].slice(0, SHORT_LIST));
 }
 
 /** Why a model cannot be started now, or null when it can. One rule for the menu, the numbered list and `--model`. */
@@ -418,37 +505,55 @@ export function cannotStart(m: LaunchModel): { state: string; reason: string } |
     : { state: "unavailable", reason: "Unavailable right now, try again later" };
 }
 
+/** A place a request may only run in, in full. */
+const onlyInText = (place: string): string => `If ${place} is unavailable, the request stops. We do not send it to another country.`;
+
 /** Reported facts the columns do not show, in plain words. */
-function notesOf(m: LaunchModel, base: LaunchModel | null): string[] {
-  const out: string[] = [];
-  if (m.onlyIn) out.push(`Processing location: ${m.onlyIn}`);
-  if (m.baseModelId && m.variantLabel && m.variantLabel !== `${m.onlyIn} only`) out.push(/^revision /i.test(m.variantLabel) ? `Fixed to revision ${m.variantLabel.slice(9)}` : `${m.variantLabel} precision`);
-  if (base && !m.baseModelId && m.facts?.faster) out.push("Same model, faster");
-  if (base && m.contextTokens && base.contextTokens && m.contextTokens > base.contextTokens) out.push(`Longer context than ${nameOf(base)}`);
+function notesOf(m: LaunchModel, name: string, byId: Map<string, LaunchModel>): string[] {
+  const precision = m.baseModelId && !m.onlyIn && !ownRevision(m) ? m.variantLabel : null;
+  const out: string[] = [...(m.onlyIn ? [`Location: ${m.onlyIn} only`] : []), ...[revisionOf(m, byId)].filter((x) => x !== null), ...(precision ? [`Precision: ${precision}`] : [])];
   // The maker, unless the name already says it.
   const maker = m.facts?.maker;
-  if (maker && !nameOf(m).toLowerCase().includes(maker.split(/\s/)[0]!.toLowerCase())) out.push(`By ${maker}`);
+  if (maker && !name.toLowerCase().includes(maker.split(/\s/)[0]!.toLowerCase())) out.push(`By ${maker}`);
   if (m.inputModalities?.includes("image")) out.push("Reads images");
   if (m.maxOutputTokens) out.push(`Up to ${contextLabel(m.maxOutputTokens)} output tokens`);
   return out;
 }
 
-function menuItem({ model: m, path }: Placed, parent: number | null, models: LaunchModel[], yes: boolean): MenuItem {
-  const root = path[0]!;
+type Own = { parent: number | null; lead: LaunchModel; /** The model's ordinary id, when it is listed. */ base: LaunchModel | undefined; leadLabel: string | undefined; /** Null for a model that comes in one way. */ label: string | null; alone: boolean; best: boolean; rest: boolean };
+
+function menuItem({ model: m, under, hidden }: Placed, own: Own, byId: Map<string, LaunchModel>, models: LaunchModel[], yes: boolean): MenuItem {
   const hosted = m.access === "plan" || m.access === "payg";
   const context = contextLabel(m.contextTokens);
   const rates = hosted ? (m.facts?.rates ?? null) : null;
-  const base = models.find((x) => x !== m && x.id.toLowerCase() === baseOf(m)) ?? null;
-  // An option whose model is not in this section stands alone: it keeps the model's name, and says what it pins.
-  const away = path.length === 1 && m.baseModelId ? base : null;
+  const chain = chainOf(m, byId);
+  const top = chain.at(-1)!;
+  // The model itself can be paid for another way, or not be listed: the row still carries its name, and says what it pins.
+  const name = top.baseModelId && !byId.has(baseOf(top)!) ? top.baseModelId : nameOf(top);
   const missing = [...(context ? [] : ["Context size not reported"]), ...(hosted && !rates ? [m.facts?.price ?? "Price not available here"] : [])];
-  const notes = notesOf(m, base);
+  const measured = m.facts?.measured;
+  const example = hosted ? m.facts?.example : undefined;
+  const lead = own.lead.facts?.example;
+  const times = example && lead ? Math.round((example.micros / lead.micros) * 10) / 10 : 1;
+  const cost = example ? [`100 example coding requests: about ${example.text}`, EXAMPLE_TEXT] : [];
+  const more = example && m.facts?.reasons ? [REASONS_TEXT] : [];
+  const said = [
+    ...(example && lead && m !== own.lead ? [`About ${times === 1 ? "the same cost" : `${times}x the cost`} ${times === 1 ? "as" : "of"} ${name}${own.leadLabel ? `, ${own.leadLabel}` : ""}`] : []),
+    ...(measured ? [`${measured.text} in our test on ${measured.day}, ${measured.reasoning ? `reasoning ${measured.reasoning}, ` : ""}not a guarantee`] : []),
+    // Rounded down: never more than it measured. Output speed only; the wait before the first word is not part of it.
+    ...(!revisionOf(m, byId) && speedWord(m, own.base) === "Fast" ? [`Fast: ${Math.floor(timesStandard(m, own.base)! * 10) / 10}x the output speed of Standard in the same test`] : []),
+  ];
+  const notes = [...cost, ...more, ...said, ...notesOf(m, name, byId)];
+  const only = m.onlyIn ? [onlyInText(m.onlyIn)] : [];
   const cannot = cannotStart(m);
   return {
     id: m.id,
-    name: away ? nameOf(away) : nameOf(root),
-    option: away ? optionLabel(m, away) : path.length > 1 ? path.slice(1).map((x, i) => optionLabel(x, path[i]!)).join(", ") : m.baseModelId ? m.variantLabel || null : null,
-    parent,
+    name,
+    option: m === top && !top.baseModelId ? null : own.label,
+    line: own.alone || own.label === null ? null : { label: own.label, speed: measured?.text ?? null, cost: example?.text ?? null, best: own.best },
+    lead: m === own.lead,
+    ...(own.rest ? { rest: true as const } : {}),
+    parent: own.parent,
     section: SECTION_ORDER.indexOf(m.access),
     context,
     price: rates,
@@ -457,34 +562,56 @@ function menuItem({ model: m, path }: Placed, parent: number | null, models: Lau
     recommended: m.facts?.recommended === true,
     // With a plan, pickModel asks after the menu; with --yes nothing is asked.
     pays: m.access === "payg" && !yes && !hasPlan(models),
-    search: [m.facts?.maker, m.facts?.name].filter(Boolean).join(" "),
+    search: [...new Set([m.facts?.maker, m.facts?.name, m.variantLabel, under ? null : top.facts?.maker])].filter(Boolean).join(" "),
     reason: cannot?.reason ?? null,
+    // In a small window the end is cut: the prices and the country promise come before the comparison.
     facts: [
+      ...cost,
       ...(context ? [`${context} context`] : []),
       ...(rates ? [`${rates.input} input`, `${rates.cached} cached`, `${rates.output} output per 1M tokens`] : []),
+      ...only,
+      ...more,
+      ...said,
       ...missing,
     ],
-    notes: notes.length ? [...notes, ...missing] : [],
+    notes: notes.length || only.length ? [...notes, ...only, ...missing] : [],
     done: [m.access === "plan" ? "included in your plan" : m.access === "own" ? "your machines" : m.access === "byok" ? "your provider key" : rates ? `${rates.input} in, ${rates.output} out per 1M` : "pay as you go"],
+    ...(hidden ? { hidden: true as const } : {}),
   };
 }
 
 /** Where the highlight starts without a default: the ready model with the lowest output price, else the first ready one. */
 function cheapestIndex(items: MenuItem[]): number {
-  const cost = (m: MenuItem): number => (m.parent !== null || m.state || !m.price ? NaN : Number(m.price.output.replace(/[^\d.]/g, "")));
+  const cost = (m: MenuItem): number => (!m.lead || m.hidden || m.state || !m.price ? NaN : Number(m.price.output.replace(/[^\d.]/g, "")));
   return items.reduce<number | undefined>((best, m, i) => (cost(m) > 0 && (best === undefined || cost(m) < cost(items[best]!)) ? i : best), undefined)
-    ?? items.findIndex((m) => m.state === null && m.parent === null);
+    ?? items.findIndex((m) => m.state === null && m.lead && !m.hidden);
 }
 
 /** The model menu (scripts/launch-menu.ts draws it): items are in menuOrder's order. */
 export function modelMenu(models: LaunchModel[], client?: LaunchClient, yes = false): Menu {
   const placed = placeModels(models);
+  const byId = indexById(models);
   const def = defaultModel(models);
-  let root = -1;
-  const items = placed.map((p, i) => {
-    if (p.path.length === 1) root = i;
-    return menuItem(p, p.path.length === 1 ? null : root, models, yes);
-  });
+  const items: MenuItem[] = [];
+  for (let i = 0; i < placed.length;) {
+    let end = i + 1;
+    while (placed[end]?.under) end++;
+    const family = placed.slice(i, end);
+    const options = family.map((p) => p.model);
+    const model = modelOf(options[0]!, byId);
+    const group = models.filter((m) => modelOf(m, byId) === model && (family[0]!.hidden || !revisionOf(m, byId) || options.includes(m)));
+    const labels = optionLabels(group, byId);
+    // Its row stands for the default, else the model itself, else the cheapest.
+    const lead = options.find((m) => m === def) ?? options.find((m) => m.id.toLowerCase() === model) ?? options[0]!;
+    const base = group.find((m) => m.id.toLowerCase() === model);
+    const short = shortList(options, lead, base);
+    // Recommended is the model itself, when it can start, whatever the prices are; not beside a default or the catalogue's own mark.
+    const best = options.includes(def!) || options.some((m) => m.facts?.recommended) ? null : (options.find((m) => m.available && m.id.toLowerCase() === model) ?? null);
+    family.forEach((p, n) => items.push(menuItem(p, {
+      parent: n ? i : null, lead, base, leadLabel: labels.get(lead), label: group.length > 1 || p.model.baseModelId ? labels.get(p.model)! : null, alone: options.length < 2, best: p.model === best, rest: !short.has(p.model),
+    }, byId, models, yes)));
+    i = end;
+  }
   return {
     title: "Choose a model",
     aside: client ? CLIENT_LABEL[client] : "",
@@ -503,7 +630,7 @@ export function clientMenu(): Menu {
     title: "Start which coding tool?",
     aside: "",
     sections: [{ title: "", notes: [] }],
-    items: LAUNCH_CLIENTS.map((c) => ({ id: null, name: CLIENT_LABEL[c], option: null, parent: null, section: 0, context: null, price: null, priced: false, state: null, recommended: false, pays: false, search: "", reason: null, facts: [], notes: [], done: [] })),
+    items: LAUNCH_CLIENTS.map((c) => ({ id: null, name: CLIENT_LABEL[c], option: null, parent: null, section: 0, context: null, price: null, priced: false, state: null, recommended: false, pays: false, search: "", reason: null, facts: [], notes: [], done: [], line: null, lead: true })),
     defaultIndex: 0,
     searchable: false,
     doneLabel: "Tool ",

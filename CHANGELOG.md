@@ -11,6 +11,18 @@ those tags below.
 
 ## [Unreleased]
 
+## [0.1.24] - 2026-12-28
+
+### Changed
+
+- `manthan launch` shows each hosted model once. A model that comes in more than one way opens with Right into its options,
+  cheapest first for one example: name, measured speed, context and what 100 example coding requests cost. Each option is one finished choice
+  with its own model ID. At most four are listed; "All options" shows the rest.
+- "Fast" in the menu now means at least 100 output tokens per second and at least 1.5 times the speed of the model's ordinary ID
+  in the same kind of test, for every model.
+- Model IDs fixed to one revision are no longer listed; a search or `--model` still finds them. Every model ID and `--model`
+  work as before.
+
 ## [0.1.23] - 2026-12-27
 
 - Maintenance release. No user-facing changes were recorded for this version.

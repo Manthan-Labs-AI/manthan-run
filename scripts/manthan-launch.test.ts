@@ -672,23 +672,23 @@ describe("hosted model facts from the console catalogue", () => {
     { id: "other", displayName: "Other", recommended: false, pairedWithId: null, rates: null, funding: { state: "unavailable", reason: "Not in your plan." } },
   ];
   const hostedRow = (id: string) => ({ id, object: "model", owned_by: "manthan", execution_mode: "managed_inference", context_length: 262_144 });
-  test("name, recommended, pairing and input / cached / output price per 1M; no speed", () => {
+  test("name, recommended, pairing and input / cached / output price per 1M; no measured speed unless the catalogue has one", () => {
     const f = hostedFactsFrom({ hostedCatalogue: { offers } });
     expect(f.get("std-model")!.price).toBe("\u20b95.45 input, \u20b90.28 cached input, \u20b921.79 output per 1M tokens");
     expect(f.get("std-model-fast")!.price).toBe("\u20b91.00 input, \u20b91.00 cached input, \u20b92.00 output per 1M tokens");
     expect(f.get("other")!.price).toBe("Price not published");
     expect(f.get("other")!.blocked).toBe("unavailable: Not in your plan.");
-    expect(JSON.stringify([...f.values()])).not.toMatch(/tok\/s|tokens\/s|speed/i);
+    expect(JSON.stringify([...f.values()])).not.toMatch(/tok\/s|tokens\/s|measured/i);
+    expect(f.get("std-model")!.example!.text).toBe("\u20b97.70");
     expect(hostedFactsFrom({ offers }).size).toBe(3);
   });
-  test("menu: the faster variant sits right after its standard model; lines carry the facts", () => {
+  test("menu: a model and its option stand together, cheapest first; a tier alone never makes one Fast", () => {
     const models = withHostedFacts(classifyModels({ data: ["other", "std-model-fast", "std-model"].map(hostedRow) }), hostedFactsFrom({ offers }));
     const { items } = modelMenu(models);
     const at = (id: string) => items.findIndex((m) => m.id === id);
-    expect(at("std-model-fast")).toBe(at("std-model") + 1);
-    expect(items[at("std-model")]).toMatchObject({ name: "Standard Model", recommended: true, option: null });
-    expect(items[at("std-model-fast")]).toMatchObject({ parent: at("std-model"), option: "Fast", recommended: false });
-    expect(items[at("std-model-fast")]!.notes).toContain("Same model, faster");
+    expect(at("std-model")).toBe(at("std-model-fast") + 1);
+    expect(items[at("std-model")]).toMatchObject({ name: "Standard Model", recommended: true, option: null, lead: true });
+    expect(items[at("std-model-fast")]).toMatchObject({ parent: null, name: "Standard Model", option: "std-model-fast", lead: false, recommended: false });
     expect(menuLines(models).filter((l) => l.includes("recommended"))).toHaveLength(1);
   });
   test("own machines are untouched; no catalogue leaves the menu as before", async () => {

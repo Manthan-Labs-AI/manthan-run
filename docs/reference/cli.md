@@ -181,11 +181,11 @@ Without `--model`, a terminal shows the [model menu](../guides/launch.md#the-mod
 | Key | Effect |
 |---|---|
 | Up, Down, PageUp, PageDown, Home, End | Move |
-| Right, Left | Open or close the highlighted model's options |
+| Right, Left | Open the highlighted model's options, cheapest first for the menu's example, or close them |
 | Enter | Start the highlighted row. Enter only asks, and the letter shown on screen starts it, when you have no default model and have not moved yet, or when you have typed anything and the row is pay-as-you-go. A row that cannot be used shows its reason instead |
 | Letters | Search by name, model ID, maker or option |
 | A row's number | Move to that row. Other digits (`5.3`, `1214`) search |
-| Esc | Clear the search, then cancel |
+| Esc | Close the options, clear the search, then cancel |
 | `q` on an empty search, Ctrl+C | Cancel (`q` waits a moment, so you can still type `qwen`) |
 
 ## configure

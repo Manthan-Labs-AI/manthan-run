@@ -14,17 +14,17 @@ import {
 } from "./launch-menu";
 import { classifyModels, clientMenu, hostedFactsFrom, launch, modelMenu, parseLaunchArgs, withHostedFacts, type LaunchIO, type LaunchModel } from "./manthan-launch";
 
-type Offer = { id: string; name: string; maker: string; context: number; rates: [number, number, number]; pair?: string; fast?: boolean; plan?: boolean; images?: boolean; recommended?: boolean };
+type Offer = { id: string; name: string; maker: string; context: number; rates: [number, number, number]; pair?: string; fast?: boolean; plan?: boolean; images?: boolean; speed?: number };
 const OFFERS: Offer[] = [
-  { id: "deepseek-v4.1-flash", name: "DeepSeek V4.1 Flash", maker: "DeepSeek", context: 1_048_568, rates: [5.45, 0.28, 21.79], plan: true },
+  { id: "deepseek-v4.1-flash", name: "DeepSeek V4.1 Flash", maker: "DeepSeek", context: 1_048_568, rates: [5.45, 0.28, 21.79], plan: true, speed: 81.7 },
   { id: "deepseek-v4-pro", name: "DeepSeek V4 Pro", maker: "DeepSeek", context: 1_048_576, rates: [132.77, 10.22, 265.53], plan: true },
-  { id: "deepseek-v4.1-flash-fast", name: "DeepSeek V4.1 Flash Fast", maker: "DeepSeek", context: 1_048_568, rates: [25.43, 2.55, 99.87], pair: "deepseek-v4.1-flash", fast: true, plan: true },
+  { id: "deepseek-v4.1-flash-fast", name: "DeepSeek V4.1 Flash Fast", maker: "DeepSeek", context: 1_048_568, rates: [25.43, 2.55, 99.87], pair: "deepseek-v4.1-flash", fast: true, plan: true, speed: 139.8 },
   { id: "ergo-1.0", name: "Amazon Ergo 1.0", maker: "Amazon", context: 1_048_576, rates: [72.63, 1.82, 136.19], plan: true },
   { id: "gemma-4-26b-a4b-it", name: "Gemma 4 26B-A4B", maker: "Google", context: 262_144, rates: [7.36, 7.36, 35.72], images: true },
   { id: "gemma-4-31b-it", name: "Gemma 4 31B", maker: "Google", context: 262_144, rates: [21.01, 21.01, 50.63], images: true },
   { id: "glm-5.3", name: "GLM-5.3", maker: "Z.ai", context: 1_048_576, rates: [57.45, 12.77, 255.32], plan: true },
-  { id: "glm-5.3-flash", name: "GLM-5.3 Flash", maker: "Z.ai", context: 262_144, rates: [10.65, 2.13, 35.08], plan: true },
-  { id: "glm-5.3-flash-1m", name: "GLM-5.3 Flash 1M", maker: "Z.ai", context: 1_048_576, rates: [15.76, 3.16, 52.52], pair: "glm-5.3-flash" },
+  { id: "glm-5.3-flash", name: "GLM-5.3 Flash", maker: "Z.ai", context: 262_144, rates: [10.65, 2.13, 35.08], plan: true, speed: 323.5 },
+  { id: "glm-5.3-flash-1m", name: "GLM-5.3 Flash 1M", maker: "Z.ai", context: 1_048_576, rates: [15.76, 3.16, 52.52], pair: "glm-5.3-flash", speed: 153.4 },
   { id: "glm-5.4", name: "GLM-5.4", maker: "Z.ai", context: 1_000_000, rates: [121.54, 22.57, 381.97] },
   { id: "hy4-flash", name: "Hy4 Flash", maker: "Tencent", context: 1_048_576, rates: [7.36, 0.32, 29.52] },
   { id: "kimi-k3.1-pro", name: "Kimi K3.1 Pro", maker: "Moonshot AI", context: 1_048_576, rates: [27.24, 18.16, 817.1], plan: true, images: true },
@@ -32,17 +32,19 @@ const OFFERS: Offer[] = [
   { id: "qwen4-35b-a3b", name: "Qwen4 35B-A3B", maker: "Alibaba Qwen", context: 1_048_576, rates: [6.68, 1.12, 37.82] },
 ];
 const only = (place: string) => ({ manthan_location: place, manthan_location_pinned: true });
-const PINS: { id: string; base: string; pin: Record<string, unknown>; label: string; context: number; rates: [number, number, number] }[] = [
+const PINS: { id: string; base: string; pin: Record<string, unknown>; label: string; context: number; rates: [number, number, number]; speed?: number }[] = [
   { id: "deepseek-v4-pro-us", base: "deepseek-v4-pro", pin: only("United States"), label: "United States only", context: 1_048_576, rates: [132.77, 10.22, 265.53] },
-  { id: "deepseek-v4.1-flash-1214", base: "deepseek-v4.1-flash", pin: { manthan_revision: "Revision 1214" }, label: "Revision 1214", context: 1_048_568, rates: [10.3, 0.32, 30.88] },
+  { id: "deepseek-v4.1-flash-1214", base: "deepseek-v4.1-flash", pin: { manthan_revision: "Revision 1214" }, label: "Revision 1214", context: 1_048_568, rates: [10.3, 0.32, 30.88], speed: 76.4 },
   { id: "deepseek-v4.1-flash-us", base: "deepseek-v4.1-flash", pin: only("United States"), label: "United States only", context: 1_048_568, rates: [10.3, 0.32, 30.88] },
-  { id: "deepseek-v4.1-flash-india", base: "deepseek-v4.1-flash", pin: only("India"), label: "India only", context: 262_144, rates: [9.21, 0.37, 63.83] },
+  { id: "deepseek-v4.1-flash-india", base: "deepseek-v4.1-flash", pin: only("India"), label: "India only", context: 262_144, rates: [9.21, 0.37, 63.83], speed: 222.5 },
   { id: "glm-5.3-us", base: "glm-5.3", pin: only("United States"), label: "United States only", context: 1_048_576, rates: [57.45, 12.77, 255.32] },
   // A made-up row: no precision is on the live list. It keeps the label and the exact id tested.
   { id: "glm-5.3:fp8", base: "glm-5.3", pin: { manthan_weight_precision: "fp8" }, label: "FP8", context: 1_048_576, rates: [57.45, 12.77, 255.32] },
-  { id: "glm-5.3-flash-india", base: "glm-5.3-flash", pin: only("India"), label: "India only", context: 262_144, rates: [10.65, 2.13, 35.08] },
+  { id: "glm-5.3-flash-india", base: "glm-5.3-flash", pin: only("India"), label: "India only", context: 262_144, rates: [10.65, 2.13, 35.08], speed: 326.9 },
 ];
 const micros = ([i, c, o]: [number, number, number], currency = "INR") => ({ currency, freshMicrosPerMtok: Math.round(i * 1e6), cachedMicrosPerMtok: Math.round(c * 1e6), outputMicrosPerMtok: Math.round(o * 1e6) });
+/** An option's own test, today. India's runs with reasoning on, as in the feed, so it is not compared with its model's. */
+const tested = (n: number | undefined, over: Record<string, unknown> = {}) => (n === undefined ? null : { medianDecodeTokPerSec: Math.round(n), exactDecodeTokPerSec: n, requests: 10, completedCount: 10, measuredOn: new Date().toISOString().slice(0, 10), reasoning: "off", outputCapTokens: 16_000, ...over });
 const label = (n: number) => `\u20b9${n.toFixed(2)}`;
 
 function models(opts: { plan?: boolean; own?: boolean; blocked?: boolean; recommended?: string } = {}): LaunchModel[] {
@@ -52,8 +54,8 @@ function models(opts: { plan?: boolean; own?: boolean; blocked?: boolean; recomm
     ...PINS.map((p) => ({ ...hosted, id: p.id, context_length: p.context, manthan_base_model: p.base, input_modalities: ["text"], ...p.pin })),
     ...(opts.own ? [{ id: "qwen3-coder-30b", owned_by: "org", context_length: 131_072 }, { id: "llama3.1-8b", owned_by: "org", available: false }, { id: "openai/gpt-5", owned_by: "manthan-hybrid" }] : []),
   ];
-  const offers = OFFERS.map((o) => ({ id: o.id, displayName: o.name, developer: o.maker, recommended: o.id === opts.recommended, pairedWithId: o.pair ?? null, speedTier: o.fast ? "fast" : "standard", rates: micros(o.rates), funding: opts.blocked && o.id === "glm-5.4" ? { state: "unavailable", reason: "Not in your plan." } : { state: "payg" } }));
-  return withHostedFacts(classifyModels({ data }), hostedFactsFrom({ hostedCatalogue: { offers }, hostedVariantLayer: { variants: PINS.map((p) => ({ id: p.id, rates: micros(p.rates) })) } }));
+  const offers = OFFERS.map((o) => ({ id: o.id, displayName: o.name, developer: o.maker, recommended: o.id === opts.recommended, pairedWithId: o.pair ?? null, speedTier: o.fast ? "fast" : "standard", rates: micros(o.rates), speed: tested(o.speed), funding: opts.blocked && o.id === "glm-5.4" ? { state: "unavailable", reason: "Not in your plan." } : { state: "payg" } }));
+  return withHostedFacts(classifyModels({ data }), hostedFactsFrom({ hostedCatalogue: { offers }, hostedVariantLayer: { variants: PINS.map((p) => ({ id: p.id, rates: micros(p.rates), speed: tested(p.speed, p.id === "deepseek-v4.1-flash-india" ? { reasoning: "on" } : {}) })) } }));
 }
 const PAYG = modelMenu(models(), "opencode");
 const PLAN = modelMenu(models({ plan: true, own: true, blocked: true }), "claude");
@@ -82,21 +84,28 @@ function press(menu: Menu, typed: string, from: MenuState = firstState(menu), si
 /** The letter on screen now. */
 const letterOn = (text: string) => [...text.matchAll(/\s([a-z]) to start/g)].at(-1)?.[1] ?? "";
 const escape = (menu: Menu, state: MenuState) => step(menu, state, { name: "escape" });
-const shownIds = (menu: Menu, state: MenuState) => visibleRows(menu, state).map((r) => menu.items[r.item]!.id);
+const shownIds = (menu: Menu, state: MenuState) => visibleRows(menu, state).filter((r) => r.line < 0).map((r) => menu.items[r.item]!.id);
+/** The option lines on show with their titles, as text. */
+const optionLines = (menu: Menu, state: MenuState, size = WIDE) => {
+  const lines = strip(render(menu, state, size, MONO)).split("\n").map((l) => l.replace("❯", " "));
+  const from = lines.findIndex((l) => /^ +((Speed|Context) +)*(100 example coding requests|100 requests|Per 100)$/.test(l));
+  const to = lines.findIndex((l, n) => n > from && (/^ *\d+ {2}/.test(l) || !l.trim() || l.includes("───")));
+  return from < 0 ? [] : lines.slice(from, to).map((l) => l.trim().replace(/ {2,}/g, "  "));
+};
 
 describe("rows", () => {
-  test("every model once, whatever the plan; one row per model at first, options fold under it", () => {
+  test("every model once, whatever the plan; one row per model and way of paying", () => {
     for (const [list, menu] of [[models(), PAYG], [models({ plan: true, own: true, blocked: true }), PLAN]] as const) {
       expect(menu.items.map((m) => m.id!).sort()).toEqual(list.map((m) => m.id).sort());
-      const open = menu.items.flatMap((m, i) => (m.parent === null ? [i] : []));
-      expect(shownIds(menu, { ...firstState(menu), open })).toEqual(menu.items.map((m) => m.id));
+      const heads = menu.items.filter((m) => m.parent === null && !m.hidden);
+      expect(visibleRows(menu, firstState(menu)).map((r) => r.root)).toEqual(heads.map((m) => menu.items.indexOf(m)));
     }
     expect(shownIds(PAYG, firstState(PAYG))).toEqual(OFFERS.filter((o) => !o.pair).map((o) => o.id));
   });
   test("options carry short plain labels in a steady order", () => {
     const options = (id: string) => PAYG.items.filter((m) => m.parent !== null && PAYG.items[m.parent]!.id === id).map((m) => m.option);
-    expect(options("deepseek-v4.1-flash")).toEqual(["Fast", "India only", "United States only", "Revision 1214"]);
-    expect(options("glm-5.3-flash")).toEqual(["1M context", "India only"]);
+    expect(options("deepseek-v4.1-flash")).toEqual(["United States only", "India only", "Fast"]);
+    expect(options("glm-5.3-flash")).toEqual(["India only", "1M context"]);
     expect(options("glm-5.3")).toEqual(["United States only", "FP8"]);
   });
   test("price and context of every row are its own, exactly as published", () => {
@@ -125,11 +134,13 @@ describe("rows", () => {
     expect(price(PAYG.items[firstState(PAYG).cursor]!)).toBe(lowest);
     expect(render(PAYG, firstState(PAYG), WIDE, MONO)).not.toContain("default");
   });
-  test("a default that is an option starts with its model open", () => {
+  test("a default that is an option is what its model's row shows and starts", () => {
     const list = classifyModels({ data: [{ id: "a", owned_by: "org", available: false }, { id: "a-x", owned_by: "org", manthan_base_model: "a", manthan_revision: "Revision 7" }] });
     const menu = modelMenu(list);
     expect(menu.items[menu.defaultIndex]!.id).toBe("a-x");
-    expect(shownIds(menu, firstState(menu))).toEqual(["a", "a-x"]);
+    expect(shownIds(menu, firstState(menu)).sort()).toEqual(["a", "a-x"]);
+    expect(strip(render(menu, firstState(menu), WIDE, MONO))).toMatch(/❯ +1 +a +Revision 7 · default/);
+    expect(press(menu, "<enter>").id).toBe("a-x");
   });
   test("recommended only when the catalogue says so", () => {
     expect(render(PAYG, firstState(PAYG), WIDE, MONO)).not.toContain("recommended");
@@ -148,15 +159,18 @@ describe("the detail area", () => {
   };
   test("always the exact id; what the columns do not say, only from reported facts", () => {
     expect(detail(PAYG, "")).toContain("deepseek-v4.1-flash\n");
-    expect(detail(PAYG, "india")).toContain("Processing location: India");
-    expect(detail(PAYG, "fast")).toContain("Same model, faster");
-    expect(detail(PAYG, "1214")).toContain("Fixed to revision 1214");
+    expect(detail(PAYG, "india")).toContain("Location: India only");
+    expect(detail(PAYG, "india")).toContain("If India is unavailable, the request stops. We do not send it to another country.");
+    expect(detail(PAYG, "fast")).toContain("100 example coding requests: about \u20b943.34");
+    expect(detail(PAYG, "fast")).toMatch(/140 tok\/s in our test on \d+ \w{3,4} \d{4}, reasoning off, not a guarantee/);
+    expect(detail(PAYG, "1214")).toMatch(/· Revision 1214 +deepseek-v4\.1-flash-1214\n[\s\S]*Revision 1214\b/);
     const both = modelMenu(classifyModels({ data: [{ id: "a", execution_mode: "managed_inference" }, { id: "a-x", execution_mode: "managed_inference", manthan_base_model: "a", manthan_revision: "Revision 7", ...only("India") }] }));
-    expect(both.items[1]!.notes.slice(0, 2)).toEqual(["Processing location: India", "Fixed to revision 7"]);
-    expect(detail(PAYG, "fp8")).toContain("FP8 precision");
-    expect(detail(PAYG, "glm 1m")).toContain("Longer context than GLM-5.3 Flash · By Z.ai");
-    expect(detail(PAYG, "gemma")).toContain("By Google · Reads images");
-    expect(detail(PAYG, "")).not.toContain("\u20b9");
+    expect(both.items.find((m) => m.id === "a-x")!.notes.slice(0, 4)).toEqual(["Location: India only", "Revision 7", "If India is unavailable, the request stops. We do not send it to another country.", "Context size not reported"]);
+    expect(detail(PAYG, "fp8")).toContain("Precision: FP8");
+    expect(detail(PAYG, "glm 1m")).toContain("By Z.ai");
+    expect(detail(PAYG, "gemma").replace(/\n +/g, " · ")).toContain("By Google · Reads images");
+    expect(detail(PAYG, "").match(/\u20b9[\d.]+/g)).toEqual(["\u20b97.70"]);
+    expect(detail(PAYG, "<right>")).toContain("\u20b95.45 input");
   });
   test("the context is the one usable under the key's plan, not the model's largest", () => {
     // GET /v1/models answers for the key (a plan capped at 262K); the catalogue still knows the model's 1M window.
@@ -197,32 +211,36 @@ describe("keys", () => {
     expect(press(PAYG, "<pgdn><pgdn><pgdn>").id).toBe("qwen4-35b-a3b");
     expect(press(PAYG, "<end><pgup><pgup><pgup>").id).toBe("deepseek-v4.1-flash");
   });
-  test("Right opens the options, Left closes them; Enter starts the highlighted row", () => {
+  test("Right opens a model's options, Left and Esc close them; Enter starts the highlighted one", () => {
     expect(press(PLAN, "<enter>").done).toBe(PLAN.defaultIndex);
     expect(press(PLAN, "<right><enter>").done).toBe(PLAN.defaultIndex);
-    expect(press(PAYG, "<right><down><enter>").id).toBe("deepseek-v4.1-flash-fast");
-    expect(press(PAYG, "<right><right><down><enter>").id).toBe("deepseek-v4.1-flash-india");
-    const closed = press(PAYG, "<right><down><down><left>");
-    expect(closed.id).toBe("deepseek-v4.1-flash");
-    expect(shownIds(PAYG, closed.state)).toEqual(shownIds(PAYG, firstState(PAYG)));
+    expect(press(PAYG, "<right><down><enter>").id).toBe("deepseek-v4.1-flash-us");
+    expect(press(PAYG, "<right><down><down><enter>").id).toBe("deepseek-v4.1-flash-india");
+    expect(press(PAYG, "<right><down><down><down><enter>").id).toBe("deepseek-v4.1-flash-fast");
+    expect(press(PAYG, "<right><down><right><right><enter>").id).toBe("deepseek-v4.1-flash-us");
+    // Closed, the row stands for the model again: an option is never started from a line that does not show it.
+    for (const state of [press(PAYG, "<right><down><left>").state, escape(PAYG, press(PAYG, "<right><down>").state).state]) {
+      expect(PAYG.items[state.cursor]!.id).toBe("deepseek-v4.1-flash");
+      expect(visibleRows(PAYG, state)).toEqual(visibleRows(PAYG, firstState(PAYG)));
+    }
     expect(press(PAYG, "<down><down><right>").state.open).toEqual([]);
   });
-  test("every model can be reached with the arrows and with a search for its id", () => {
+  test("every item is reached by opening and moving, and by a search for its id", () => {
     for (const [, menu] of MENUS.slice(0, 2)) {
-      let state = firstState(menu);
+      const every = { ...firstState(menu), open: menu.items.map((_, i) => i), chosen: true };
       const seen = new Set<string>();
-      for (let i = 0; i < menu.items.length; i++) {
-        seen.add(menu.items[state.cursor]!.id!);
-        state = press(menu, "<right><down>", state).state;
-        // Right on an open model steps in by itself: come back up when that skipped a row.
-        for (const id of shownIds(menu, state)) seen.add(id!);
+      let state = press(menu, "<home>", every).state;
+      for (const row of visibleRows(menu, every)) {
+        expect([state.cursor, state.line]).toEqual([row.item, row.line]);
+        if (menu.items[row.item]!.state === null) {
+          const got = press(menu, "<enter>", state);
+          expect(got.done).toBe(row.item);
+          seen.add(got.id!);
+        }
+        state = press(menu, "<down>", state).state;
       }
-      expect(seen.size).toBe(menu.items.length);
-      for (const m of menu.items) {
-        const found = press(menu, m.id!).state;
-        const rows = visibleRows(menu, found).filter((r) => r.match).map((r) => menu.items[r.item]!.id);
-        expect(rows.includes(m.id) || rows.includes(menu.items[m.parent ?? 0]!.id)).toBe(true);
-      }
+      expect([...seen].sort()).toEqual(menu.items.filter((m) => !m.hidden && m.state === null).map((m) => m.id!).sort());
+      for (const m of menu.items) expect(press(menu, m.id!).id).toBe(m.id);
     }
   });
   test("Esc clears the search, then cancels; Ctrl+C cancels at once", () => {
@@ -238,12 +256,292 @@ describe("keys", () => {
     const cleared = escape(PAYG, press(PAYG, "1214").state).state;
     expect(PAYG.items[cleared.cursor]!.id).toBe("deepseek-v4.1-flash-1214");
     expect(shownIds(PAYG, cleared)).toContain("deepseek-v4.1-flash-1214");
+    // An option stands among its model's opened options, still highlighted and still what Enter starts.
+    const fast = escape(PAYG, press(PAYG, "fast").state).state;
+    expect(optionLines(PAYG, fast)).toHaveLength(5);
+    expect(press(PAYG, "<enter><yes>", fast).id).toBe("deepseek-v4.1-flash-fast");
+    expect(press(PAYG, "<up><enter><yes>", fast).id).toBe("deepseek-v4.1-flash-india");
   });
   test("terminal bytes: both arrow forms, Alt and unknown sequences, a lone Esc held back, wide characters", () => {
     expect(decodeKeys("\x1b[A\x1bOB\x1b[1;5C\x1b[3~\x1b[I").keys).toEqual([{ name: "up" }, { name: "down" }, { name: "right" }]);
     expect(decodeKeys("a\x1b")).toEqual({ keys: [{ name: "char", char: "a" }], rest: "\x1b" });
     expect(decodeKeys("\x1b[")).toEqual({ keys: [], rest: "\x1b[" });
     expect(decodeKeys("\u6a21\x07\n").keys).toEqual([{ name: "char", char: "\u6a21" }, { name: "enter" }]);
+  });
+});
+
+/** The feed of 28 Dec 2026 for the models with options: what is sold, speeds and prices. */
+function live(plan = false): Menu {
+  const h = { execution_mode: "managed_inference" };
+  const inPlan = plan ? { manthan_usage_weight: 1 } : {};
+  const data = [
+    { ...h, ...inPlan, id: "ds", context_length: 1_048_568, default: true }, { ...h, ...inPlan, id: "ds-fast", context_length: 1_048_568 },
+    { ...h, ...inPlan, id: "glm", context_length: 262_144 }, { ...h, id: "glm-1m", context_length: 1_048_576 }, { ...h, id: "solo", context_length: 262_144 },
+    { ...h, id: "ds-1214", context_length: 1_048_568, manthan_base_model: "ds", manthan_revision: "Revision 1214" },
+    { ...h, id: "ds-india", context_length: 262_144, manthan_base_model: "ds", ...only("India") },
+    { ...h, id: "glm-india", context_length: 262_144, manthan_base_model: "glm", ...only("India") },
+  ];
+  const now = { label: "Revision 1214", mayDifferOnBackup: true };
+  const offers = [
+    { id: "ds", displayName: "DS", rates: micros([5.45, 0.28, 21.79]), revision: now, speed: tested(81.7) },
+    { id: "ds-fast", displayName: "DS Fast", pairedWithId: "ds", speedTier: "fast", rates: micros([25.43, 2.55, 99.87]), revision: now, speed: tested(139.8) },
+    { id: "glm", displayName: "GLM", rates: micros([10.65, 2.13, 35.08]), speed: tested(323.5) },
+    { id: "glm-1m", displayName: "GLM 1M", pairedWithId: "glm", speedTier: "standard", rates: micros([15.76, 3.16, 52.52]), speed: null },
+    { id: "solo", displayName: "Solo", rates: micros([100, 1, 200]), speed: null },
+  ];
+  const variants = [
+    { id: "ds-1214", rates: micros([10.3, 0.32, 30.88]), speed: tested(76.4) },
+    { id: "ds-india", rates: micros([9.21, 0.37, 63.83]), speed: tested(222.5, { reasoning: "on" }) },
+    { id: "glm-india", rates: micros([10.65, 2.13, 35.08]), speed: tested(326.9) },
+  ];
+  return modelMenu(withHostedFacts(classifyModels({ data }), hostedFactsFrom({ hostedCatalogue: { offers }, hostedVariantLayer: { variants } })));
+}
+const below = (menu: Menu, state: MenuState, size = WIDE) => strip(render(menu, state, size, MONO)).split("────").at(-1)!.replace(/\s+/g, " ");
+
+/** One model with these options: [id, speed, output price, only in]. The first is the model itself. */
+function options(rows: [string, number | null, number, string?][], over: Record<string, Record<string, unknown>> = {}, base = rows[0]![0]): Menu {
+  const h = { execution_mode: "managed_inference", context_length: 262_144 };
+  const data = rows.map(([id, , , place], i) => ({ ...h, id, ...(place ? { manthan_base_model: base, ...only(place) } : {}), ...(i ? {} : {}), ...over[id] }));
+  const rates = (n: number) => micros([1, 1, n]);
+  return modelMenu(withHostedFacts(classifyModels({ data }), hostedFactsFrom({
+    offers: rows.filter((r) => !r[3]).map(([id, n, price]) => ({ id, displayName: id.toUpperCase(), pairedWithId: id === base ? null : base, rates: rates(price), speed: tested(n ?? undefined), ...over[id] })),
+    variantLayer: { variants: rows.filter((r) => r[3]).map(([id, n, price]) => ({ id, rates: rates(price), speed: tested(n ?? undefined), ...over[id] })) },
+  })));
+}
+const labelsOf = (menu: Menu) => Object.fromEntries(menu.items.map((m) => [m.id!, m.line?.label ?? null]));
+
+describe("one row per model that opens into finished options", () => {
+  const menu = live();
+  test("one line per option that exists, cheapest first: name, speed, context, what the example request costs", () => {
+    expect(shownIds(menu, firstState(menu)).sort()).toEqual(["ds", "glm", "solo"]);
+    expect(optionLines(menu, press(menu, "ds<right>").state)).toEqual([
+      "Speed  Context  100 example coding requests",
+      "Standard  82 tok/s  1M  \u20b97.70  recommended",
+      "India only  223 tok/s  262K  \u20b915.09",
+      "Fast  140 tok/s  1M  \u20b943.34",
+    ]);
+    expect(optionLines(menu, press(menu, "glm<right>").state).slice(1)).toEqual(["Standard  324 tok/s  262K  \u20b923.96  recommended", "India only  327 tok/s  262K  \u20b923.96", "1M context  1M  \u20b935.56"]);
+    expect(optionLines(menu, press(menu, "solo<right>").state)).toEqual([]);
+  });
+  test("nothing is combined: no switch, no cross, and each line starts exactly its own id", () => {
+    const open = press(menu, "ds<right>").state;
+    expect(strip(render(menu, open, WIDE, MONO))).not.toMatch(/[●○×]|not available with|Location +Any/);
+    for (const [down, id] of [[0, "ds"], [1, "ds-india"], [2, "ds-fast"]] as const) {
+      const at = press(menu, "<down>".repeat(down), open).state;
+      expect(below(menu, at)).toContain(` ${id} 100 example coding requests: about`);
+      expect(press(menu, "<enter><yes>", at).id).toBe(id);
+    }
+  });
+  test("Fast needs 100 tok/s and 1.5 times the ordinary id in an equal test, not rounded, whatever its id, name or tier says", () => {
+    const at = (base: number | null, n: number | null, over = {}, baseOver = {}) => labelsOf(options([["m", base, 1], ["m-fast", n, 2]], { m: baseOver, "m-fast": { displayName: "M Fast", speedTier: "fast", ...over } }))["m-fast"];
+    expect([at(82, 122.99), at(82, 123), at(60, 99.99), at(60, 100), at(66.6, 99.96)]).toEqual(["m-fast", "Fast", "m-fast", "Fast", "m-fast"]);
+    // Exactly 1.5 times counts, whatever the binary fractions say.
+    for (const [base, own] of [[81.4, 122.1], [67.4, 101.1], [74.4, 111.6]] as const) {
+      expect(at(base, own)).toBe("Fast");
+      const m = options([["m", base, 1], ["m-fast", own, 2]]);
+      expect(below(m, press(m, "m-fast").state)).toContain("Fast: 1.5x the output speed of Standard");
+    }
+    // No comparable baseline: none, too old, another reasoning mode, another output cap, or a mode or cap nobody reported.
+    expect([at(null, 500), at(82, 140, {}, { speed: tested(82, { measuredOn: "2026-01-01" }) }), at(82, 140, { speed: tested(140, { reasoning: "on" }) }), at(82, 140, { speed: tested(140, { outputCapTokens: 2_000 }) }), at(82, 140, { speed: tested(140, { reasoning: undefined }) }, { speed: tested(82, { reasoning: undefined }) }), at(82, 140, { speed: tested(140, { outputCapTokens: undefined }) }, { speed: tested(82, { outputCapTokens: undefined }) })]).toEqual(Array(6).fill("m-fast"));
+    const noBase = options([["m", null, 1], ["m-fast", 500, 2]]);
+    expect(optionLines(noBase, press(noBase, "<right>").state)[2]).toStartWith("m-fast  500 tok/s");
+    // The ordinary id is never Fast, and a slower option is never Standard; both keep their figures.
+    const slow = options([["m", 340, 1], ["m-b", 99.96, 2], ["m-in", 341, 3, "India"]]);
+    expect(labelsOf(slow)).toEqual({ m: "Standard", "m-b": "m-b", "m-in": "India only" });
+    expect(optionLines(slow, press(slow, "<right>").state)[2]).toContain("m-b  99.9 tok/s");
+    expect(labelsOf(options([["m", 60, 1], ["m-in", 140, 2, "India"]]))["m-in"]).toBe("Fast, India only");
+  });
+  test("the details name the reasoning mode of the test, only when the feed states it", () => {
+    const day = String.raw`in our test on \d+ \w{3,4} \d{4}, `;
+    expect(below(menu, press(menu, "ds<right>").state)).toMatch(new RegExp(`82 tok/s ${day}reasoning off, not a guarantee`));
+    expect(below(menu, press(menu, "ds-india").state)).toMatch(new RegExp(`223 tok/s ${day}reasoning on, not a guarantee`));
+    for (const reasoning of [undefined, null, "", "optional", 1]) {
+      const m = options([["m", 60, 1], ["m-b", 140, 2]], { "m-b": { speed: tested(140, { reasoning }) } });
+      expect(below(m, press(m, "m-b").state)).toMatch(new RegExp(`140 tok/s ${day}not a guarantee`));
+    }
+  });
+  test("an option that reasons by default says a request can cost more than the example; no other option does", () => {
+    const says = "This estimate assumes 1,000 output tokens per request. With reasoning on, extra tokens can increase the cost and change which option is cheapest.";
+    expect(below(menu, press(menu, "ds-india").state)).toContain(says);
+    for (const id of ["ds<right>", "ds-fast", "ds-1214"]) expect(below(menu, press(menu, id).state)).not.toContain("With reasoning on");
+    const at = (over: Record<string, unknown>) => { const m = options([["m", 60, 1], ["m-b", 60, 2]], { "m-b": over }); return below(m, press(m, "m-b").state).includes(says); };
+    // The record's own default first, else the mode of its test; "optional" and silence say nothing; no example, no sentence.
+    expect([at({ capabilities: { reasoning: "on" } }), at({ speed: tested(60, { reasoning: "on" }) }), at({ capabilities: { reasoning: "on" }, speed: null })]).toEqual([true, true, true]);
+    expect([at({}), at({ speed: null }), at({ capabilities: { reasoning: "optional" }, speed: tested(60, { reasoning: "on" }) }), at({ capabilities: { reasoning: "on" }, rates: null })]).toEqual([false, false, false, false]);
+  });
+  test("the baseline is the whole model's: not the search, the short list, the row order, or who pays", () => {
+    const rows: Parameters<typeof options>[0] = [["m", 82, 9], ["m-a", 122.99, 1], ["m-b", 90, 2], ["m-c", 91, 3], ["m-d", 92, 4], ["m-e", 123, 5]];
+    const wanted = { m: "Standard", "m-a": "m-a", "m-b": "m-b", "m-c": "m-c", "m-d": "m-d", "m-e": "Fast" };
+    const overs: Parameters<typeof options>[1][] = [{}, { m: { manthan_usage_weight: 1 } }, { m: { available: false } }];
+    for (const over of overs) for (const m of [options(rows, over), options([...rows].reverse(), over, "m")]) {
+      for (const x of m.items) expect([x.id, x.option ?? "Standard"]).toEqual([x.id, wanted[x.id as keyof typeof wanted]]);
+      expect(below(m, press(m, "m-e").state)).toContain("Fast: 1.5x the output speed of Standard in the same test");
+    }
+    expect(below(menu, press(menu, "ds-fast").state)).toContain("Fast: 1.7x the output speed of Standard in the same test");
+    for (const id of ["ds-india", "ds-1214", "glm-1m"]) expect(below(menu, press(menu, id).state)).not.toContain("Fast:");
+  });
+  test("without a current test: no speed word and no figure", () => {
+    for (const bad of [{ measuredOn: "2026-01-01" }, { completedCount: 0 }, { requests: 0 }, { measuredOn: undefined }]) {
+      const old = options([["m", 60, 1], ["m-fast", 140, 2]], { "m-fast": { displayName: "M Fast", speedTier: "fast", speed: tested(140, bad) } });
+      const line = optionLines(old, press(old, "<right>").state)[2]!;
+      expect(line).not.toMatch(/Fast|Standard|tok\/s/);
+      expect(below(old, press(old, "m-fast").state)).not.toMatch(/tok\/s/);
+    }
+    expect(JSON.stringify([menu, live(true), PAYG, PLAN])).not.toMatch(/not (yet )?(measured|tested)|Processing|processing/i);
+  });
+  test("two options never read the same: the context, then the exact id tells them apart", () => {
+    for (const m of [menu, live(true), PAYG, PLAN, options([["m", 60, 1], ["m-b", 61, 2], ["m-c", 62, 3], ["m-in", 63, 2, "India"], ["m-in2", 64, 2, "India"]])]) {
+      for (const [i, x] of m.items.entries()) if (x.line) {
+        const same = m.items.filter((y, j) => (y.parent ?? j) === (x.parent ?? i) && y.line?.label === x.line!.label);
+        expect(same.map((y) => y.id)).toEqual([x.id]);
+      }
+    }
+    expect(labelsOf(options([["m", 60, 1], ["m-b", 61, 2]], { "m-b": { context_length: 1_048_576 } }))).toEqual({ m: "Standard", "m-b": "1M context" });
+  });
+  test("the example is the console's, at the option's own published rates; the difference and every rate stand below", () => {
+    const at = (typed: string) => below(menu, press(menu, typed).state);
+    for (const part of ["100 example coding requests: about \u20b915.09", "About 2x the cost of DS, Standard", "Each request uses 7K new input, 61K cached input and 1K output tokens", "262K context", "\u20b99.21 input", "\u20b90.37 cached", "\u20b963.83 output per 1M tokens", "If India is unavailable, the request stops."]) expect(at("ds<right><down>")).toContain(part);
+    expect(at("ds<right><down><down>")).toContain("About 5.6x the cost of DS, Standard");
+    expect(at("glm<right><down>")).toContain("About the same cost as GLM, Standard");
+    expect(at("ds<right>")).not.toContain("the cost");
+    const cost = (rates: unknown) => hostedFactsFrom({ offers: [{ id: "x", rates }] }).get("x")!.example?.text;
+    expect(cost(micros([27.24, 18.16, 817.1]))).toBe("\u20b9211.55");
+    expect(cost(micros([0.056, 0.01, 1], "USD"))).toBe("$0.20");
+    // No cached price: cached input is charged at the input price.
+    expect(cost({ currency: "INR", freshMicrosPerMtok: 1_000_000, outputMicrosPerMtok: 2_000_000 })).toBe("\u20b97.00");
+    expect(cost(null)).toBeUndefined();
+  });
+  test("an option without a price comes last with a dash, never a figure", () => {
+    const m = options([["m", 60, 5], ["m-x", 140, 1], ["m-y", 150, 9]], { "m-x": { rates: null, context_length: 1_048_576 } });
+    expect(m.items.map((x) => x.id)).toEqual(["m", "m-y", "m-x"]);
+    expect(optionLines(m, press(m, "<right>").state).at(-1)).toBe("Fast, 1M context  140 tok/s  1M  -");
+  });
+  test("a model that is not its cheapest option: the row stands for the model, the list is still cheapest first", () => {
+    const m = options([["m", 60, 50], ["m-b", 140, 1]]);
+    expect(shownIds(m, firstState(m))).toEqual(["m"]);
+    const open = press(m, "<right>").state;
+    expect(optionLines(m, open).slice(1).map((l) => l.split("  ")[0])).toEqual(["Fast", "Standard"]);
+    expect(m.items[open.cursor]!.id).toBe("m");
+    expect(press(m, "<up><enter>", open).id).toBe("m-b");
+    // The price alone does not move the mark.
+    expect(optionLines(m, open).slice(1).map((l) => l.includes("recommended"))).toEqual([false, true]);
+  });
+  test("recommended: the model itself when it can start; not beside a plan's default or the catalogue's own choice", () => {
+    const marked = (m: Menu) => m.items.filter((x) => x.line?.best).map((x) => x.id);
+    expect(marked(menu)).toEqual(["ds", "glm"]);
+    expect(marked(live(true))).toEqual([]);
+    // Said only beside its model's other options: never on a model's row, nor in the numbered list.
+    expect(render(menu, firstState(menu), WIDE, MONO) + plainMenu(menu, 120).join()).not.toContain("recommended");
+    expect(marked(options([["m", 60, 1], ["m-b", 140, 2]], { "m-b": { recommended: true } }))).toEqual([]);
+    expect(marked(options([["m", 60, 1], ["m-b", 140, 2]], { m: { available: false } }))).toEqual([]);
+  });
+  test("options at one cost: the same order and the same recommended id whatever order the rows arrive in", () => {
+    type Row = Parameters<typeof options>[0][number];
+    const rows: Row[] = [["m", 60, 1], ["m-b", 60, 1], ["m-a", 60, 1], ["m-in", 60, 1, "India"]];
+    for (const m of [options(rows), options([...rows].reverse(), {}, "m")]) {
+      expect(m.items.map((x) => x.id)).toEqual(["m", "m-a", "m-b", "m-in"]);
+      expect(m.items.filter((x) => x.line?.best).map((x) => x.id)).toEqual(["m"]);
+    }
+  });
+  test("costs that read the same are still ordered by the exact cost", () => {
+    const at = (perM: number) => ({ rates: { currency: "INR", freshMicrosPerMtok: 0, cachedMicrosPerMtok: 0, outputMicrosPerMtok: Math.round(perM * 1e6) } });
+    const over = { "m-z": at(239.56), "m-a": at(239.57) };
+    const rows: Parameters<typeof options>[0] = [["m", 60, 900], ["m-z", 60, 0], ["m-a", 60, 0]];
+    for (const m of [options(rows, over), options([...rows].reverse(), over, "m")]) expect(m.items.map((x) => [x.id, x.line!.cost]).slice(0, 2)).toEqual([["m-z", "\u20b923.96"], ["m-a", "\u20b923.96"]]);
+  });
+  test("a plan holder's separate paid rows of one model: by cost, then id, whatever order the rows arrive in", () => {
+    type Row = Parameters<typeof options>[0][number];
+    const rows: Row[] = [["m", 60, 1], ["m-c", 60, 3], ["m-in", 60, 2, "India"], ["m-b", 60, 3]];
+    for (const m of [options(rows, { m: { manthan_usage_weight: 1 } }), options([...rows].reverse(), { m: { manthan_usage_weight: 1 } }, "m")]) {
+      expect(m.items.map((x) => [x.id, x.parent])).toEqual([["m", null], ["m-in", null], ["m-b", null], ["m-c", null]]);
+    }
+  });
+  const six = options([["m", 60, 1], ["m-b", 61, 2], ["m-c", 62, 3], ["m-d", 63, 4], ["m-fast", 140, 5], ["m-in", 70, 6, "India"]]);
+  test("at most four options: the cheapest, a fast one and a place are among them; the rest is under All options", () => {
+    const open = press(six, "<right>").state;
+    expect(visibleRows(six, open).filter((r) => r.line >= 0 && !r.all).map((r) => six.items[r.item]!.id)).toEqual(["m", "m-b", "m-fast", "m-in"]);
+    expect(optionLines(six, open).at(-1)).toBe("All options (6)");
+    const more = press(six, "<down><down><down><down>", open).state;
+    expect(below(six, more)).toContain("Show all 6 options of M");
+    expect(strip(render(six, more, WIDE, MONO)).split("\n").filter((l) => l.includes("❯"))).toHaveLength(1);
+    // The line itself never starts anything: Enter or Right show the rest.
+    for (const key of ["<enter>", "<right>"]) {
+      const all = press(six, key, more);
+      expect(all.done).toBeUndefined();
+      expect(all.state.asked).toBeNull();
+      expect(six.items[all.state.cursor]!.id).toBe("m-c");
+      expect(visibleRows(six, all.state).filter((r) => r.line >= 0).map((r) => six.items[r.item]!.id)).toEqual(["m", "m-b", "m-c", "m-d", "m-fast", "m-in"]);
+      expect(press(six, "<enter>", all.state).id).toBe("m-c");
+      expect(press(six, "<left><right>", all.state).state.all).toEqual([]);
+    }
+    expect(optionLines(menu, press(menu, "ds<right>").state).join()).not.toContain("All options");
+    // Typing on that line searches; clearing it starts nothing unseen.
+    const cleared = escape(six, press(six, "zz", more).state).state;
+    expect([cleared.cursor, cleared.line]).toEqual([0, -1]);
+  });
+  test("a search covers every option, also one under All options, and shows it in place when cleared", () => {
+    expect(press(six, "m-d<enter><yes>").id).toBe("m-d");
+    expect([press(PAYG, "fast").id, press(PAYG, "deepseek india").id]).toEqual(["deepseek-v4.1-flash-fast", "deepseek-v4.1-flash-india"]);
+    const cleared = escape(six, press(six, "m-d").state).state;
+    expect(visibleRows(six, cleared).some((r) => r.item === cleared.cursor && r.line === cleared.line)).toBe(true);
+    expect(press(six, "<enter><yes>", cleared).id).toBe("m-d");
+  });
+  test("with a plan: the plan's options under its model; each one paid per use has its own row and says what it is", () => {
+    const plan = live(true);
+    expect(optionLines(plan, press(plan, "<right>").state)).toEqual(["Speed  Context  100 example coding requests", "Standard  82 tok/s  1M  \u20b97.70  default", "Fast  140 tok/s  1M  \u20b943.34"]);
+    expect(shownIds(plan, firstState(plan)).slice(0, 2)).toEqual(["ds", "glm"]);
+    const paid = visibleRows(plan, firstState(plan)).map((r) => plan.items[r.item]!).filter((m) => m.section === 3);
+    expect(paid.map((m) => `${m.name}, ${m.option}`)).toEqual(["Solo, null", "DS, India only", "GLM, India only", "GLM, 1M context"]);
+  });
+  test("options stay readable and inside the window at every width: the name and the cost go last", () => {
+    for (const columns of [40, 50, 60, 80, 120]) for (const typed of ["ds<right>", "ds<right><down>", "ds<right><down><down>", "glm<right><down>"]) {
+      const size = { columns, rows: 24 };
+      const lines = strip(render(menu, press(menu, typed, undefined, size).state, size, MONO)).split("\n");
+      for (const l of lines) expect(Bun.stringWidth(l, { ambiguousIsNarrow: true })).toBeLessThanOrEqual(columns);
+      expect(lines.find((l) => l.includes("❯"))).toMatch(/❯ +(Standard|Fast|India only) .*\u20b9\d/);
+    }
+  });
+  test("versions are not offered while browsing: no row, choice, text or number, drawn or as a numbered list", () => {
+    for (const m of [menu, live(true), PAYG, PLAN]) {
+      const every = { ...firstState(m), open: m.items.flatMap((x, i) => (x.parent === null ? [i] : [])) };
+      for (const text of [render(m, every, { columns: 120, rows: 90 }, MONO), plainMenu(m, 120).join("\n"), plainMenu(m, 50).join("\n")]) expect(text).not.toMatch(/1214|[Rr]evision|[Vv]ersion|Latest|Locked/);
+      const numbers = visibleRows(m, every).flatMap((r) => (r.number === null ? [] : [r.number]));
+      expect(numbers).toEqual(numbers.map((_, i) => i + 1));
+      expect(m.items.findIndex((x) => x.hidden)).toBe(m.items.filter((x) => !x.hidden).length);
+    }
+  });
+  test("a version is still found by its number or id, named as what it is, and never turns into another model", () => {
+    for (const m of [menu, live(true)]) for (const typed of ["1214", "ds 1214", "ds-1214", "revision 1214"]) {
+      const found = press(m, typed);
+      expect(shownIds(m, found.state)).toEqual(["ds-1214"]);
+      expect(strip(render(m, found.state, WIDE, MONO))).toMatch(/❯ +DS +Revision 1214/);
+      expect(press(m, "<enter><yes>", found.state).id).toBe("ds-1214");
+      // The search cleared: the same row, still highlighted and still what Enter starts.
+      const cleared = escape(m, found.state).state;
+      expect(shownIds(m, cleared)).toContain("ds-1214");
+      expect(m.items[cleared.cursor]!.id).toBe("ds-1214");
+      expect(press(m, "<enter><yes>", cleared).id).toBe("ds-1214");
+      expect(shownIds(m, press(m, "<up>", cleared).state)).not.toContain("ds-1214");
+    }
+    // A search that a listed model answers does not bring it up.
+    expect(shownIds(menu, press(menu, "ds").state)).toEqual(["ds"]);
+  });
+  test("a version is listed when it is all there is: its model is not in the list, or it is the default", () => {
+    const h = { execution_mode: "managed_inference" };
+    const pin = { ...h, id: "m-7", manthan_base_model: "m", manthan_revision: "Revision 7" };
+    expect(shownIds(modelMenu(classifyModels({ data: [pin] })), firstState(modelMenu(classifyModels({ data: [pin] }))))).toEqual(["m-7"]);
+    const plan = modelMenu(classifyModels({ data: [{ ...h, id: "m" }, { ...pin, manthan_usage_weight: 1, default: true }] }));
+    expect(plan.items[plan.defaultIndex]!.id).toBe("m-7");
+    expect(press(plan, "<enter>").id).toBe("m-7");
+  });
+  test("Esc on an option closes the list; then it clears or cancels as before; text searches again", () => {
+    const fast = press(menu, "<right><down><down>").state;
+    const closed = escape(menu, fast);
+    expect(closed.done).toBeUndefined();
+    expect(closed.state).toMatchObject({ line: -1, open: [] });
+    expect(menu.items[closed.state.cursor]!.id).toBe("ds");
+    expect(escape(menu, closed.state).done).toBeNull();
+    expect(press(menu, "solo", fast).state).toMatchObject({ line: -1, query: "solo" });
   });
 });
 
@@ -288,8 +586,8 @@ describe("Enter starts only what was chosen and can start", () => {
   });
   test("the exact id, who pays and the key that starts are on screen at every size, for every model", () => {
     for (const columns of [120, 80, 60, 40]) for (const rows of [40, 24, 12]) PAYG.items.forEach((m, cursor) => {
-      const open = m.parent === null ? [] : [m.parent];
-      const state = fit(PAYG, { ...firstState(PAYG), cursor, open, asked: "k" }, { columns, rows });
+      const root = m.parent ?? cursor;
+      const state = fit(PAYG, { ...firstState(PAYG), cursor, open: m.lead ? [] : [root], line: m.lead ? -1 : cursor - root, asked: "k" }, { columns, rows });
       const lines = render(PAYG, state, { columns, rows }, MONO).split("\n");
       const from = lines.map((l) => l.startsWith("  Start ")).lastIndexOf(true);
       expect({ columns, rows, says: lines.slice(from).map((l) => l.trim()).join(" ").replace(/ +/g, " ") }).toEqual({ columns, rows, says: `Start ${m.id}, pay as you go? k to start esc to cancel` });
@@ -554,16 +852,16 @@ describe("search, numbers and q", () => {
     expect(shownIds(PAYG, press(PAYG, "nothing like it").state)).toEqual([]);
     expect(press(PAYG, "nothing like it<enter>").done).toBeUndefined();
   });
-  test("a search only an option answers opens its model, highlights the option and hides the others", () => {
+  test("a search only an option answers shows its model as that option", () => {
     const { state } = press(PAYG, "india");
-    expect(shownIds(PAYG, state)).toEqual(["deepseek-v4.1-flash", "deepseek-v4.1-flash-india", "glm-5.3-flash", "glm-5.3-flash-india"]);
+    expect(shownIds(PAYG, state)).toEqual(["deepseek-v4.1-flash-india", "glm-5.3-flash-india"]);
     expect(press(PAYG, "india<enter><yes>").id).toBe("deepseek-v4.1-flash-india");
     expect(strip(render(PAYG, state, WIDE, COLOUR))).toContain("2 matches");
   });
   test("a whole number that is a row's number moves there and the list, so its numbers, stays put", () => {
     for (const r of visibleRows(PAYG, firstState(PAYG))) expect(press(PAYG, `${r.number}<enter><yes>`).done).toBe(r.item);
     const open = press(PAYG, "<right>").state;
-    for (const r of visibleRows(PAYG, open)) expect(press(PAYG, `${r.number}<enter><yes>`, open).done).toBe(r.item);
+    for (const r of visibleRows(PAYG, open).filter((x) => x.number !== null)) expect(press(PAYG, `${r.number}<enter><yes>`, open).done).toBe(r.item);
     expect(shownIds(PAYG, press(PAYG, "3").state)).toEqual(shownIds(PAYG, firstState(PAYG)));
     expect(press(PAYG, "3<down><enter><yes>").id).toBe("gemma-4-26b-a4b-it");
   });
@@ -625,14 +923,15 @@ describe("drawing", () => {
     expect(titles(80)).toEqual(["Context", "Input", "Output"]);
     expect(titles(60)).toEqual(["Input", "Output"]);
     expect(titles(40)).toEqual(["Input"]);
-    const rows = strip(render(PAYG, firstState(PAYG), WIDE, COLOUR)).split("\n").filter((l) => /^ +(❯ )? *\d+ /.test(l));
+    const rows = strip(render(PAYG, firstState(PAYG), WIDE, COLOUR)).split("\n").filter((l) => /^ +(❯ )? *\d+ {2}.*\u20b9/.test(l));
+    expect(rows).toHaveLength(shownIds(PAYG, firstState(PAYG)).length);
     expect(new Set(rows.map((l) => Bun.stringWidth(l))).size).toBe(1);
   });
   test("mixed currencies and finer rates keep every digit and line up on the point", () => {
     const list = withHostedFacts(classifyModels({ data: ["a", "b", "c"].map((id) => ({ id, execution_mode: "managed_inference" })) }), hostedFactsFrom({ offers: [
       { id: "a", displayName: "A", rates: micros([0.056, 0.01, 1.234567], "USD") }, { id: "b", displayName: "\u901a\u4e49 B", rates: micros([123456.78, 1, 2]) }, { id: "c", displayName: "C", rates: micros([5, 1, 2]) }] }));
     const menu = modelMenu(list);
-    const rows = strip(render(menu, firstState(menu), WIDE, COLOUR)).split("\n").filter((l) => /^ +(❯ )? *\d+ .*[$\u20b9]/.test(l));
+    const rows = strip(render(menu, firstState(menu), WIDE, COLOUR)).split("\n").filter((l) => /^ +(❯ )? *\d+ {2}.*[$\u20b9]/.test(l));
     expect(rows).toHaveLength(3);
     expect(rows[0]).toContain("$0.056");
     expect(rows[1]).toContain("\u20b91,23,456.78");
@@ -644,8 +943,8 @@ describe("drawing", () => {
     expect(render(PAYG, press(PAYG, "", undefined, size).state, size, MONO)).toMatch(/─ ↓ \d+ more/);
     expect(render(PAYG, press(PAYG, "<end>", undefined, size).state, size, MONO)).toMatch(/─ ↑ \d+ more/);
     const open = render(PAYG, press(PAYG, "7<right>", undefined, size).state, size, MONO);
-    expect(open).toContain("├ 1M context");
-    expect(open).toContain("└ India only");
+    expect(open).toMatch(/❯ +Standard +324 tok\/s/);
+    expect(open).toMatch(/ 1M context +153 tok\/s/);
   });
   test("a blank line stays above the keys when the window has room, also under a reason", () => {
     for (const id of ["glm-5.4", "llama"]) for (const size of [{ columns: 80, rows: 24 }, { columns: 100, rows: 30 }]) {
@@ -672,7 +971,7 @@ describe("drawing", () => {
   });
   test("the line left behind names the model, its id and its price", () => {
     expect(doneLine(PAYG, 0, 120, MONO)).toBe("Model  DeepSeek V4.1 Flash · deepseek-v4.1-flash · \u20b95.45 in, \u20b921.79 out per 1M");
-    expect(doneLine(PAYG, 1, 120, MONO)).toContain("DeepSeek V4.1 Flash · Fast · deepseek-v4.1-flash-fast");
+    expect(doneLine(PAYG, PAYG.items.findIndex((m) => m.id === "deepseek-v4.1-flash-india"), 120, MONO)).toContain("DeepSeek V4.1 Flash · India only · deepseek-v4.1-flash-india");
     expect(doneLine(PLAN, 0, 120, MONO)).toContain("included in your plan");
     expect(doneLine(PAYG, 0, 50, MONO)).toBe("Model  DeepSeek V4.1 Flash · deepseek-v4.1-flash");
   });
@@ -685,9 +984,9 @@ describe("the numbered list", () => {
       const text = lines.join("\n");
       expect(text).not.toContain("\x1b");
       expect(Math.max(...lines.map((l) => Bun.stringWidth(l)))).toBeLessThanOrEqual(columns);
-      expect(lines.flatMap((l) => /^ +(\d+)\. /.exec(l)?.[1] ?? [])).toEqual(menu.items.map((_, i) => String(i + 1)));
+      expect(lines.flatMap((l) => /^ +(\d+)\. /.exec(l)?.[1] ?? [])).toEqual(menu.items.filter((m) => !m.hidden).map((_, i) => String(i + 1)));
       const whole = text.replace(/\n +/g, ""); // a very narrow window breaks a long id over two lines
-      for (const m of menu.items) expect(columns >= 40 ? text : whole).toContain(m.id!);
+      for (const m of menu.items.filter((x) => !x.hidden)) expect(columns >= 40 ? text : whole).toContain(m.id!);
       expect(text).toContain("Pay as you go");
     }
     expect(plainMenu(PLAN, 120).join("\n")).toContain("Unavailable: Not in your plan");
@@ -861,8 +1160,8 @@ process.exit(await launch(parseLaunchArgs(["claude"]), { apiBase: "https://api.e
       const picked = runMenu(PAYG, x.t);
       await x.until("Number (q to cancel): ");
       x.t.input.write("99\n");
-      await x.until("Type a number from 1 to 21.");
-      x.t.input.write("2\n");
+      await x.until(`Type a number from 1 to ${PAYG.items.filter((m) => !m.hidden).length}.`);
+      x.t.input.write(`${PAYG.items.findIndex((m) => m.id === "deepseek-v4.1-flash-fast") + 1}\n`);
       if (x.t.input.isTTY) {
         await x.until("to cancel ", x.text().indexOf("Type a number"));
         expect(strip(x.text()).replace(/\s+/g, " ")).toMatch(/Start deepseek-v4\.1-flash-fast, pay as you go\? [a-z] to start esc to cancel $/);

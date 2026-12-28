@@ -59,10 +59,24 @@ A pay-as-you-go model is never chosen without an explicit act:
 
 ### The model menu
 
-Each model is one line with its context and its prices per 1M tokens. A model with options (a faster
-version, processing in one country only, a fixed revision, a longer context) says how many: press
-Right to open them and Left to close them. Each option is its own model ID with its own price.
-Enter starts the highlighted row, and nothing else is ever started in its place. When none of the
+Each model is one line with its context and its prices per 1M tokens. A model that comes in more than
+one way says how many options it has. Press Right to open them, cheapest first for the example below; Left or Esc closes them.
+
+| Column | Meaning |
+|---|---|
+| Name | "Standard" is the model's ordinary ID. "Fast" means at least 100 output tokens per second and at least 1.5 times the speed of Standard, in the same kind of test. It is about output speed, not the wait before the first word. An option without a comparable test shows its measured speed and no word. "India only" means the request runs only there: if India is unavailable, the request stops and is not sent to another country |
+| Speed | The measured output speed. The details give the date of the test and whether reasoning was on or off. It is a benchmark, not a guarantee |
+| Context | The largest context you can use with that option |
+| 100 example coding requests | An estimate at that option's prices. Each request uses 7K new input, 61K cached input and 1K output tokens. It is not a bundle: you pay for the tokens you use, at the prices per 1M tokens shown in the details. This estimate assumes 1,000 output tokens per request. With reasoning on, extra tokens can increase the cost and change which option is cheapest. |
+
+Each option is one finished choice with its own model ID, shown in the details: there is nothing to
+combine. At most four are listed; "All options" shows the rest, and a search covers all of them. When you
+have a plan, each option that the plan does not cover is a separate line under "Pay as you go".
+
+A model ID that is fixed to one revision is not listed. Search for its number or ID, or name it with
+`--model`; it is never replaced by the model it belongs to.
+
+Enter starts the highlighted model or option, and nothing else is ever started in its place. When none of the
 models is your default (no plan, machine or provider key), Enter only asks whether to start the
 highlighted model, with its ID and how it is paid for. After you have moved with the arrow, page, Home
 or End keys, one Enter starts it. Once you have typed anything, a search or a row's number, Enter asks

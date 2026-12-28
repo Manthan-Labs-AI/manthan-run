@@ -1,12 +1,13 @@
 /**
- * The chooser of `manthan launch`: one calm list, variants folded under their model, details of the highlighted row below.
+ * The chooser of `manthan launch`: one calm list with one row per model, details of the highlighted row below. A model that
+ * comes in more than one way opens into its options, cheapest first: each is one finished line for one exact item.
  *
  * Pure parts (tested in launch-menu.test.ts): visibleRows, step(menu, state, key), render(menu, state, size, look) and
  * plainMenu. runMenu is the thin terminal part: it draws on the alternate screen, always restores the terminal, and
  * leaves one line saying what was chosen. Without a capable terminal it prints a numbered list and asks for a number.
  *
- * Keys. Arrows, PageUp, PageDown, Home and End move. Right opens a model's options, Left closes them. Enter starts the
- * highlighted row; a row that cannot be used only points to its reason, and when nothing was chosen it asks for a letter
+ * Keys. Arrows, PageUp, PageDown, Home and End move. Right opens a model's options, Left or Esc closes them.
+ * Enter starts the highlighted row ("All options" only shows the rest); a row that cannot be used only points to its reason, and when nothing was chosen it asks for a letter
  * first (newLetter). Letters search. Esc clears the search, then cancels. Ctrl+C cancels.
  * Numbers: a whole number that is a row's number moves to that row (the list stays as it is, so the numbers do too).
  * Any other digits ("5.3", "1214") search. Rows have no number while a search is on.
@@ -18,13 +19,20 @@ import type { Readable, Writable } from "node:stream";
 
 export type MenuPrice = { input: string; cached: string; output: string };
 
-/** One selectable row. `parent` is the index of the model it is an option of (always earlier in the list). */
+/** One item that can be started. A model's options stand together, cheapest first; `parent` is the index of the first of them. */
 export type MenuItem = {
   /** The exact id a pick stands for. null when the choice has none (a coding tool). */
   id: string | null;
   name: string;
-  /** What sets this option apart ("Fast", "India only"). null for a model of its own. */
+  /** What sets this option apart ("Fast, India only"). null for the model itself. */
   option: string | null;
+  /** Its line among the model's options. null for a model that comes in one way. */
+  /** `best`: marked among its model's opened options only, since it says nothing about other models. */
+  line: { label: string; speed: string | null; cost: string | null; best: boolean } | null;
+  /** The one its model's row stands for. */
+  lead: boolean;
+  /** Shown only under "All options". */
+  rest?: true;
   parent: number | null;
   section: number;
   context: string | null;
@@ -41,10 +49,12 @@ export type MenuItem = {
   search: string;
   /** Context and price in words, in parts that wrap between them. */
   facts: string[];
-  /** What the columns do not say ("Processing location: India"): shown instead of `facts` when every column is on show. */
+  /** What the columns do not say ("Reads images"): shown instead of `facts` when every column is on show. */
   notes: string[];
   /** What the one remaining line says after the name and id. */
   done: string[];
+  /** Left out of the list (always a row of its own, after the others): only a search that finds nothing else shows it. */
+  hidden?: true;
 };
 
 export type Menu = {
@@ -65,7 +75,12 @@ export type Menu = {
 };
 
 export type MenuState = {
+  /** The highlighted item: what Enter starts. */
   cursor: number;
+  /** Its place among the open options of its model, or -1 on the model's own row. */
+  line: number;
+  /** What the typed search shows for each model it finds. Empty without a search. */
+  found: Readonly<Record<number, number>>;
   query: string;
   /** "q" was typed on an empty search: Enter or a short pause cancels, any other letter searches. */
   quitting: boolean;
@@ -79,8 +94,9 @@ export type MenuState = {
   last: string;
   /** Enter was pressed and on a row that cannot start: the hint line says why until the next key. */
   refused: boolean;
-  /** Models whose options are open. */
+  /** Models whose options are open, and those of them that show every option. */
   open: readonly number[];
+  all: readonly number[];
   /** First visible line of the list, and rows per page (both set by fit). */
   top: number;
   page: number;
@@ -104,11 +120,15 @@ export function contextLabel(tokens: number | null): string | null {
 // Rows and keys
 // ---------------------------------------------------------------------------------------------
 
-export type MenuRow = { item: number; child: boolean; last: boolean; number: number | null; match: boolean };
+/** A model (`line` -1), one of its open options, or its "All options" line (`all`: how many there are; it starts nothing). */
+export type MenuRow = { root: number; item: number; line: number; number: number | null; all?: number };
 
 const rootOf = (menu: Menu, i: number): number => menu.items[i]!.parent ?? i;
-const childrenOf = (menu: Menu, root: number): number[] => menu.items.flatMap((m, i) => (m.parent === root ? [i] : []));
+const familyOf = (menu: Menu, root: number): number[] => menu.items.flatMap((m, i) => (i === root || m.parent === root ? [i] : []));
 const squash = (s: string): string => s.toLowerCase().replace(/[^\p{L}\p{N}.]+/gu, "");
+
+/** The item a model's own row stands for. */
+const leadOf = (menu: Menu, root: number): number => familyOf(menu, root).find((i) => menu.items[i]!.lead) ?? root;
 
 function matches(menu: Menu, i: number, words: string[]): boolean {
   const m = menu.items[i]!;
@@ -120,43 +140,57 @@ function matches(menu: Menu, i: number, words: string[]): boolean {
 
 const words = (query: string): string[] => query.toLowerCase().split(/\s+/).filter(Boolean);
 
-/** The row a typed whole number points at, or null when the text is a search. */
+/** The model a typed whole number points at, as chosen, or null when the text is a search. */
 export function numberedRow(menu: Menu, state: MenuState): number | null {
   if (!/^[1-9]\d*$/.test(state.query)) return null;
-  return visibleRows(menu, { ...state, query: "" })[Number(state.query) - 1]?.item ?? null;
+  return visibleRows(menu, { ...state, query: "" }).find((r) => r.number === Number(state.query))?.item ?? null;
 }
 
 const isSearch = (menu: Menu, state: MenuState): boolean => state.query.trim() !== "" && !state.quitting && numberedRow(menu, state) === null;
 
-/** The rows on show, in order. A search that only an option answers opens its model and shows just those options. */
-export function visibleRows(menu: Menu, state: MenuState): MenuRow[] {
-  const out: MenuRow[] = [];
-  const add = (item: number, child: boolean, last: boolean, match: boolean, number: number | null) => out.push({ item, child, last, match, number });
-  const search = isSearch(menu, state);
+/** What a search shows for a model: the item with that exact id, else the model, or of its options that match the one that says the least ("fast" finds Fast before Fast, India only). */
+function foundIn(menu: Menu, state: MenuState, root: number): number | null {
+  const family = familyOf(menu, root);
+  const exact = family.find((i) => menu.items[i]!.id?.toLowerCase() === state.query.trim().toLowerCase());
+  if (exact !== undefined) return exact;
   const w = words(state.query);
-  menu.items.forEach((m, i) => {
-    if (m.parent !== null) return;
-    const kids = childrenOf(menu, i);
-    const open = state.open.includes(i);
-    if (!search) {
-      add(i, false, false, true, out.length + 1);
-      if (open) kids.forEach((k, n) => add(k, true, n === kids.length - 1, true, out.length + 1));
-      return;
-    }
-    const own = matches(menu, i, w);
-    const shown = own ? (open ? kids : []) : kids.filter((k) => matches(menu, k, w));
-    if (!own && !shown.length) return;
-    add(i, false, false, own, null);
-    shown.forEach((k, n) => add(k, true, n === shown.length - 1, true, null));
-  });
-  return out;
+  const hits = family.filter((i) => matches(menu, i, w));
+  const lead = leadOf(menu, root);
+  const length = (i: number) => menu.items[i]!.line?.label.length ?? 0;
+  return hits.includes(lead) ? lead : (hits.sort((a, b) => length(a) - length(b))[0] ?? null);
 }
 
-/** The first state: the default is highlighted (its model opened when it is an option), else the start row, else the first. */
+/** The rows on show, in order: one per model, with its options below it when open. */
+export function visibleRows(menu: Menu, state: MenuState): MenuRow[] {
+  const search = isSearch(menu, state);
+  let number = 0;
+  return menu.items.flatMap((m, root) => {
+    if (m.parent !== null) return [];
+    // One that a search found stays on show while it is highlighted, so it never turns into another model.
+    if (m.hidden && state.found[root] === undefined && state.cursor !== root) return [];
+    if (!m.hidden) number++;
+    if (search && state.found[root] === undefined) return [];
+    const item = state.found[root] ?? leadOf(menu, root);
+    const own: MenuRow = { root, item, line: -1, number: search || m.hidden ? null : number };
+    const family = familyOf(menu, root);
+    if (family.length < 2 || !state.open.includes(root)) return [own];
+    const every = state.all.includes(root) || !family.some((i) => menu.items[i]!.rest);
+    const options = family.flatMap((i, line): MenuRow[] => (every || !menu.items[i]!.rest ? [{ root, item: i, line, number: null }] : []));
+    return [own, ...options, ...(every ? [] : [{ root, item, line: family.length, number: null, all: family.length }])];
+  });
+}
+
+/** The rows changed so that this item has one: its model's own, or its place among the opened options. */
+function showing(menu: Menu, state: MenuState, item: number): MenuState {
+  const root = rootOf(menu, item);
+  if (menu.items[item]!.lead) return { ...state, cursor: item, line: -1 };
+  return { ...state, cursor: item, line: familyOf(menu, root).indexOf(item), open: [...new Set([...state.open, root])], all: menu.items[item]!.rest ? [...new Set([...state.all, root])] : state.all };
+}
+
+/** The first state: the default is highlighted, else the start row, else the first. */
 export function firstState(menu: Menu): MenuState {
-  const cursor = menu.defaultIndex >= 0 ? menu.defaultIndex : (menu.startIndex ?? 0);
-  const parent = menu.items[cursor]?.parent ?? null;
-  return { cursor, query: "", quitting: false, chosen: menu.defaultIndex >= 0, typed: false, asked: null, last: "", refused: false, open: parent === null ? [] : [parent], top: 0, page: 10 };
+  const cursor = menu.defaultIndex >= 0 ? menu.defaultIndex : leadOf(menu, rootOf(menu, menu.startIndex ?? 0));
+  return { cursor, line: -1, found: {}, query: "", quitting: false, chosen: menu.defaultIndex >= 0, typed: false, asked: null, last: "", refused: false, open: [], all: [], top: 0, page: 10 };
 }
 
 /** Letters that confirm paying: no q, n or y (they mean something already), and none that is easily misread. */
@@ -184,27 +218,38 @@ export function step(menu: Menu, from: MenuState, key: MenuKey, alone = true): {
   }
   const state: MenuState = { ...from, refused: false, typed: from.typed || key.name === "char" };
   const rows = visibleRows(menu, state);
-  const at = rows.findIndex((r) => r.item === state.cursor);
+  const root = rootOf(menu, state.cursor);
+  const at = rows.findIndex((r) => r.root === root && r.line === state.line);
   // Moving ends a typed number or a waiting "q"; a search stays.
   const settled: MenuState = isSearch(menu, state) ? state : { ...state, query: "", quitting: false };
-  const go = (n: number) => (rows.length ? { state: { ...settled, chosen: true, cursor: rows[Math.max(0, Math.min(rows.length - 1, n))]!.item } } : { state });
+  const go = (n: number) => {
+    if (!rows.length) return { state };
+    const row = rows[Math.max(0, Math.min(rows.length - 1, n))]!;
+    return { state: { ...settled, chosen: true, cursor: row.item, line: row.line } };
+  };
+  const without = (list: readonly number[]) => list.filter((x) => x !== root);
+  const close = () => ({ state: { ...settled, line: -1, cursor: state.found[root] ?? leadOf(menu, root), open: without(state.open), all: without(state.all) } });
+  /** "All options": the rest is shown, and the first of it highlighted. */
+  const showAll = () => {
+    const first = familyOf(menu, root).find((i) => menu.items[i]!.rest)!;
+    return { state: showing(menu, { ...settled, chosen: true }, first) };
+  };
+  const all = rows[at]?.all !== undefined;
   const typed = (query: string, quitting = false): { state: MenuState } => {
-    const next: MenuState = { ...state, query, quitting, top: 0 };
+    const next: MenuState = { ...state, query, quitting, top: 0, line: -1, cursor: all ? leadOf(menu, root) : state.cursor, found: {} };
     const jump = numberedRow(menu, next);
     if (jump !== null) return { state: { ...next, top: state.top, chosen: true, cursor: jump } };
-    if (quitting) return { state: { ...next, top: state.top } };
-    if (!words(query).length) {
-      // The highlighted option stays in view when the search that opened its model is cleared.
-      const parent = menu.items[state.cursor]!.parent;
-      return { state: { ...next, open: parent === null || next.open.includes(parent) ? next.open : [...next.open, parent] } };
-    }
-    const found = visibleRows(menu, next);
-    const keep = found.some((r) => r.item === state.cursor && r.match);
-    const hit = keep ? state.cursor : found.find((r) => r.match)?.item;
-    return { state: { ...next, chosen: state.chosen || hit !== undefined, cursor: hit ?? state.cursor } };
+    if (quitting) return { state: { ...showing(menu, next, next.cursor), top: state.top } };
+    if (!words(query).length) return { state: showing(menu, next, next.cursor) };
+    const search = (hidden: boolean) => menu.items.flatMap((m, i) => {
+      const item = m.parent === null && Boolean(m.hidden) === hidden ? foundIn(menu, next, i) : null;
+      return item === null ? [] : [[i, item] as const];
+    });
+    const listed = search(false);
+    const found = Object.fromEntries(listed.length ? listed : search(true));
+    const hit = found[root] ?? Object.values(found)[0];
+    return { state: { ...next, found, chosen: state.chosen || hit !== undefined, cursor: hit ?? state.cursor } };
   };
-  const root = rootOf(menu, state.cursor);
-  const kids = childrenOf(menu, root);
   switch (key.name) {
     case "cancel":
       return { state, done: null };
@@ -213,12 +258,14 @@ export function step(menu: Menu, from: MenuState, key: MenuKey, alone = true): {
     case "enter":
       if (state.quitting) return { state, done: null };
       if (at < 0) return { state };
+      if (all) return showAll();
       if (menu.items[state.cursor]!.state !== null) return { state: { ...state, refused: true } };
       // Without a default, an Enter that came with other text (a paste, or a fast "3" and Enter) only asks.
       if (state.chosen && !(state.typed && menu.items[state.cursor]!.pays) && (alone || menu.defaultIndex >= 0)) return { state, done: state.cursor };
       const letter = newLetter(state.last);
       return { state: { ...state, asked: letter, last: letter } };
     case "escape":
+      if (state.line >= 0) return close();
       return state.query && !state.quitting ? typed("") : { state, done: null };
     case "up":
       return go(at <= 0 ? rows.length - 1 : at - 1);
@@ -233,12 +280,11 @@ export function step(menu: Menu, from: MenuState, key: MenuKey, alone = true): {
     case "end":
       return go(rows.length - 1);
     case "right":
-      if (at < 0 || !kids.length || state.cursor !== root) return { state };
-      if (state.open.includes(root) || rows[at + 1]?.child) return go(at + 1);
-      return { state: { ...settled, open: [...state.open, root] } };
+      if (all) return showAll();
+      if (at < 0 || state.line >= 0 || familyOf(menu, root).length < 2) return { state };
+      return { state: { ...settled, line: familyOf(menu, root).indexOf(state.cursor), open: [...new Set([...state.open, root])], all: menu.items[state.cursor]!.rest ? [...new Set([...state.all, root])] : state.all } };
     case "left":
-      if (at < 0) return { state };
-      return { state: { ...settled, cursor: root, open: state.open.filter((x) => x !== root) } };
+      return at < 0 ? { state } : close();
     case "pastestart":
     case "pasteend":
       return { state: from };
@@ -376,18 +422,16 @@ function alignCell(value: string, dec: number): string {
   return own === null ? value : value + " ".repeat(dec - own);
 }
 
-const familySize = (menu: Menu, i: number): number => childrenOf(menu, i).length + 1;
-
 function tagsOf(menu: Menu, i: number, row: { open: boolean; short: boolean }): string {
   const m = menu.items[i]!;
-  const size = m.parent === null ? familySize(menu, i) : 1;
-  const options = size === 1 ? null : row.open ? (row.short ? null : "Standard") : row.short ? `+${size - 1}` : `${size} options`;
-  return [m.parent === null ? m.option : null, m.state, i === menu.defaultIndex && m.id !== null ? "default" : null, m.recommended ? "recommended" : null, options].filter(Boolean).join(" · ");
+  const options = familyOf(menu, rootOf(menu, i)).length;
+  const more = !row.open && !m.option && options > 1 ? (row.short ? "+" : `${options} options`) : null;
+  return [m.option, m.state, i === menu.defaultIndex && m.id !== null ? "default" : null, m.recommended ? "recommended" : null, more].filter(Boolean).join(" · ");
 }
-const rowName = (m: MenuItem): string => clean(m.parent === null ? m.name : (m.option ?? m.name));
+const rowName = (m: MenuItem): string => clean(m.name);
 
-/** Without a column for it, an option that stands alone carries its label in its name, so no two rows read the same. */
-const aloneName = (m: MenuItem): string => (m.parent === null && m.option ? `${rowName(m)}, ${clean(m.option)}` : rowName(m));
+/** Without a column for it, the option stands in the name, so no two rows read the same. */
+const aloneName = (m: MenuItem): string => (m.option ? `${rowName(m)}, ${clean(m.option)}` : rowName(m));
 
 type Layout = { width: number; /** No column was left out. */ complete: boolean; gap: number; numbers: number; name: number; tag: number; short: boolean; columns: { key: Column; width: number; decimals: number }[] };
 
@@ -395,11 +439,11 @@ type Layout = { width: number; /** No column was left out. */ complete: boolean;
 function layoutOf(menu: Menu, columns: number): Layout {
   const items = menu.items;
   const room = Math.max(8, columns - 4);
-  const numbers = String(items.length).length;
+  const numbers = String(items.filter((m) => m.parent === null && !m.hidden).length).length;
   const lead = 2 + numbers + 2;
-  const name = Math.max(...items.map((m) => cells(rowName(m)) + (m.parent === null ? 0 : 2)));
-  const loneName = Math.max(name, ...items.map((m) => cells(aloneName(m))));
-  const tag = (short: boolean) => Math.max(0, ...items.flatMap((m, i) => (m.parent === null ? [false, true] : [false]).map((open) => cells(tagsOf(menu, i, { open, short })))));
+  const name = Math.max(...items.map((m) => cells(rowName(m))));
+  const loneName = Math.max(name, ...items.filter((m) => m.lead && !m.hidden).map((m) => cells(aloneName(m))));
+  const tag = (short: boolean) => Math.max(0, ...items.map((_, i) => cells(clean(tagsOf(menu, i, { open: false, short })))));
   const used = (["context", "input", "cached", "output"] as Column[]).filter((c) => items.some((m) => (c === "context" ? m.context : m.price)));
   const column = (key: Column) => {
     const dec = decimals(items, key);
@@ -418,7 +462,7 @@ function layoutOf(menu: Menu, columns: number): Layout {
   };
   for (const [set, gap, short, withTag] of [
     [0, 3, false, true], [1, 3, false, true], [1, 2, false, true], [1, 2, true, true],
-    [2, 2, false, true], [2, 2, true, true], [3, 2, true, true], [2, 2, true, false], [3, 2, true, false],
+    [2, 2, false, true], [2, 2, true, true], [2, 2, true, false], [3, 2, true, true], [3, 2, true, false],
   ] as const) {
     const l = fits(COLUMN_SETS[set]!, gap, short, withTag);
     if (l) return l;
@@ -431,13 +475,12 @@ function layoutOf(menu: Menu, columns: number): Layout {
     : { width: room, complete: false, gap: 2, numbers, name: Math.max(1, room - lead), tag: 0, short: true, columns: [] };
 }
 
-/** The highlighted row in full: name, exact id, then its context, price or the reason it cannot be used yet. */
+/** The highlighted row in full: name, exact id, then its context, price or the reason it cannot be used yet. `complete`: its line shows the prices. */
 function detailOf(menu: Menu, i: number, { width, complete }: Layout, refused = false): Seg[][] {
   const m = menu.items[i]!;
   if (m.id === null && !m.facts.length) return [];
-  const option = m.option ?? (familySize(menu, i) > 1 ? "Standard" : null);
   const name = clean(m.name);
-  const full = option ? `${name} · ${option}` : name;
+  const full = m.option ? `${name} · ${clean(m.option)}` : name;
   const id = clean(m.id ?? "");
   const head: Seg[][] = cells(full) + 3 + cells(id) <= width
     ? [[[name, "bold"], [full.slice(name.length), "dim"], [" ".repeat(width - cells(full) - cells(id))], [id]]]
@@ -447,7 +490,7 @@ function detailOf(menu: Menu, i: number, { width, complete }: Layout, refused = 
   return [...head, ...reason.map((l): Seg[] => [[l, refused ? "bold" : "plain"]]), ...rest.map((l): Seg[] => [[l, "dim"]])];
 }
 
-type Line = { kind: "gap" } | { kind: "heading"; section: number } | { kind: "row"; row: MenuRow };
+type Line = { kind: "gap" } | { kind: "heading"; section: number } | { kind: "titles"; root: number } | { kind: "row"; row: MenuRow };
 
 function listLines(menu: Menu, rows: MenuRow[]): Line[] {
   const out: Line[] = [];
@@ -456,6 +499,7 @@ function listLines(menu: Menu, rows: MenuRow[]): Line[] {
     const s = menu.items[row.item]!.section;
     if (s !== section) out.push({ kind: "gap" }, { kind: "heading", section: s });
     section = s;
+    if (row.line === 0 || (row.line > 0 && rows[rows.indexOf(row) - 1]!.line < 0)) out.push({ kind: "titles", root: row.root });
     out.push({ kind: "row", row });
   }
   return out;
@@ -467,10 +511,10 @@ function shareOut(menu: Menu, state: MenuState, size: MenuSize, layout: Layout) 
   // While searching the list keeps its height, so the details below stay where they are.
   const full = isSearch(menu, state) ? listLines(menu, visibleRows(menu, { ...state, query: "" })).length : 0;
   const want = Math.max(lines.length, full, 1);
-  const lengths = menu.items.map((_, i) => detailOf(menu, i, layout).length);
-  const detail = Math.max(0, ...lengths);
   const head = menu.sections.some((s) => s.title) || layout.columns.length ? 1 : 0;
   const search = menu.searchable ? 1 : 0;
+  // In a very small window the end of the details goes, never the highlighted row or the keys.
+  const detail = Math.max(0, Math.min(size.rows - head - search - 5, Math.max(...menu.items.flatMap((m, i) => (m.line ? [true, false] : [true]).map((own) => detailOf(menu, i, { ...layout, complete: layout.complete && own }).length)))));
   const tight = 1 + search + head + (detail ? 1 + detail : 0) + 1;
   const airy = tight + 2 + search + (detail ? 1 : 0) + 1;
   const roomy = size.rows - airy >= Math.min(want, 8);
@@ -480,19 +524,19 @@ function shareOut(menu: Menu, state: MenuState, size: MenuSize, layout: Layout) 
 /** The same state scrolled so that the highlighted row (and its open options, when they fit) is in view. */
 export function fit(menu: Menu, state: MenuState, size: MenuSize): MenuState {
   const { lines, height } = shareOut(menu, state, size, layoutOf(menu, size.columns));
-  const at = lines.findIndex((l) => l.kind === "row" && l.row.item === state.cursor);
+  const at = lines.findIndex((l) => l.kind === "row" && l.row.item === state.cursor && l.row.line === state.line);
   let top = Math.max(0, Math.min(state.top, lines.length - height));
   if (at >= 0) {
     let last = at;
-    while (state.cursor === rootOf(menu, state.cursor) && isChild(lines[last + 1])) last++;
+    while (isOption(lines[last + 1])) last++;
     if (last >= top + height) top = last - height + 1;
     if (at < top) top = at;
   }
   // The line above the list names the section of its first row, so a heading is never the first line of the list.
-  while (top < lines.length - 1 && lines[top]!.kind !== "row") top++;
+  while (top < lines.length - 1 && (lines[top]!.kind === "gap" || lines[top]!.kind === "heading")) top++;
   return { ...state, top, page: Math.max(1, height - 1) };
 }
-const isChild = (l: Line | undefined): boolean => l?.kind === "row" && l.row.child;
+const isOption = (l: Line | undefined): boolean => l?.kind === "titles" || (l?.kind === "row" && l.row.line >= 0);
 
 function headingSegs(menu: Menu, section: number, layout: Layout, titles: boolean): Seg[] {
   const s = menu.sections[section]!;
@@ -504,21 +548,57 @@ function headingSegs(menu: Menu, section: number, layout: Layout, titles: boolea
   return [[title], [said, "dim"], [" ".repeat(Math.max(0, room - cells(title + said)))], [right, "dim"]];
 }
 
+/** One model's option lines: the label, then what fits of speed, context, example cost and tags. Titles come from the same place. */
+function optionSegs(menu: Menu, root: number, layout: Layout, state: MenuState, row: MenuRow | null): Seg[] {
+  const family = familyOf(menu, root).map((i) => menu.items[i]!);
+  const tags = (m: MenuItem): string => [m.state, menu.items[menu.defaultIndex] === m ? "default" : null, m.recommended || m.line!.best ? "recommended" : null].filter(Boolean).join(" · ");
+  const columns = {
+    speed: { titles: ["Speed"], of: (m: MenuItem) => m.line!.speed ?? "" },
+    context: { titles: ["Context"], of: (m: MenuItem) => m.context ?? "-" },
+    cost: { titles: ["100 example coding requests", "100 requests", "Per 100"], of: (m: MenuItem) => m.line!.cost ?? "-" },
+    tags: { titles: [""], of: tags },
+  };
+  type Key = keyof typeof columns;
+  const used = (keys: Key[]) => keys.filter((k) => family.some((m) => !["", "-"].includes(columns[k].of(m))));
+  const lead = layout.numbers + 4;
+  const room = layout.width - lead;
+  const label = Math.max(...family.map((m) => cells(clean(m.line!.label))));
+  const sized = (keys: Key[], title: number) => used(keys).map((key) => {
+    const named = columns[key].titles[Math.min(title, columns[key].titles.length - 1)]!;
+    return { key, title: named, width: Math.max(cells(named), ...family.map((m) => cells(clean(columns[key].of(m))))) };
+  });
+  const sets: [Key[], number][] = [[["speed", "context", "cost", "tags"], 0], [["speed", "context", "cost", "tags"], 1], [["speed", "context", "cost"], 1], [["speed", "cost"], 1], [["cost"], 2]];
+  const shown = sets.map(([keys, title]) => sized(keys, title)).find((cols) => label + cols.reduce((n, c) => n + 3 + c.width, 0) <= room) ?? [];
+  const names = Math.min(label, room);
+  const on = row !== null && row.item === state.cursor && row.line === state.line;
+  const start: Seg[] = [[on ? "❯ " : "  ", "accent"], [" ".repeat(lead - 2)]];
+  if (row?.all) return [...start, [`All options (${row.all})`, on ? "bold" : "plain"]];
+  const m = row && menu.items[row.item]!;
+  const tone: Tone = on && !m?.state ? "plain" : "dim";
+  return [
+    ...start,
+    [padEnd(m ? clip(clean(m.line!.label), names) : "", names), on ? "bold" : m?.state ? "dim" : "plain"],
+    ...shown.map(({ key, title, width }): Seg => {
+      const text = m ? clean(columns[key].of(m)) : title;
+      return ["   " + (key === "tags" ? text : padStart(text, width)), key === "tags" ? "dim" : tone];
+    }),
+  ];
+}
+
 function rowSegs(menu: Menu, state: MenuState, row: MenuRow, layout: Layout): Seg[] {
+  if (row.line >= 0) return optionSegs(menu, row.root, layout, state, row);
   const m = menu.items[row.item]!;
-  const on = row.item === state.cursor;
-  const quiet = m.state !== null || !row.match;
-  const branch = row.child ? (row.last ? "└ " : "├ ") : "";
-  const open = !row.child && state.open.includes(row.item);
-  const name = clip(layout.tag ? rowName(m) : aloneName(m), layout.name - cells(branch));
+  const here = rootOf(menu, state.cursor) === row.root;
+  const on = here && state.line < 0;
+  const quiet = m.state !== null;
+  const name = clip(layout.tag ? rowName(m) : aloneName(m), layout.name);
   const segs: Seg[] = [
     [on ? "❯ " : "  ", "accent"],
     [`${padStart(row.number === null ? "" : String(row.number), layout.numbers)}  `, "dim"],
-    [branch, "dim"],
-    [name, on ? "bold" : quiet ? "dim" : "plain"],
-    [" ".repeat(Math.max(0, layout.name - cells(branch + name)))],
+    [name, here ? "bold" : quiet ? "dim" : "plain"],
+    [" ".repeat(Math.max(0, layout.name - cells(name)))],
   ];
-  if (layout.tag) segs.push([" ".repeat(layout.gap) + padEnd(clean(tagsOf(menu, row.item, { open: open || Boolean(!row.match), short: layout.short })), layout.tag), "dim"]);
+  if (layout.tag) segs.push([" ".repeat(layout.gap) + padEnd(clean(tagsOf(menu, row.item, { open: state.open.includes(row.root), short: layout.short })), layout.tag), "dim"]);
   const right = layout.columns.reduce((n, c) => n + layout.gap + c.width, 0);
   const used = segs.reduce((n, [t]) => n + cells(t), 0);
   segs.push([" ".repeat(Math.max(0, layout.width - right - used))]);
@@ -529,11 +609,14 @@ function rowSegs(menu: Menu, state: MenuState, row: MenuRow, layout: Layout): Se
   return segs;
 }
 
+/** The highlighted row, when it is on show. */
+const rowOf = (menu: Menu, state: MenuState): MenuRow | undefined => visibleRows(menu, state).find((r) => r.item === state.cursor && r.line === state.line);
+
 function hintSegs(menu: Menu, state: MenuState, width: number): Seg[] {
   const root = rootOf(menu, state.cursor);
-  const size = familySize(menu, root);
-  const shown = visibleRows(menu, state).some((r) => r.item === state.cursor);
-  const usable = shown && menu.items[state.cursor]!.state === null;
+  const row = rowOf(menu, state);
+  const shown = row !== undefined;
+  const usable = shown && !row.all && menu.items[state.cursor]!.state === null;
   const keys: [string, string][] = [];
   if (state.asked) keys.push([state.asked, "to start"], ["esc", "to cancel"]);
   else if (state.quitting) keys.push(["↵", "to cancel"], ["", "or keep typing to search"]);
@@ -542,11 +625,11 @@ function hintSegs(menu: Menu, state: MenuState, width: number): Seg[] {
     else if (state.refused) keys.push(["", "This one cannot start now"]);
     if (shown) {
       keys.push(["↑↓", state.chosen ? "move" : "choose"]);
-      if (size > 1 && state.open.includes(root)) keys.push(["←", "close"]);
-      else if (size > 1 && state.cursor === root && !isSearch(menu, state)) keys.push(["→", "options"]);
+      if (state.line < 0 && familyOf(menu, root).length > 1) keys.push(["→", "options"]);
+      if (row.all) keys.push(["↵", "show all"]);
       if (usable && state.chosen) keys.push(["↵", "start"]);
     }
-    keys.push(!state.query ? ["esc", "to cancel"] : usable ? ["esc", "clear"] : ["esc", "to see all models"]);
+    keys.push(state.line >= 0 ? ["esc", "back"] : !state.query ? ["esc", "to cancel"] : usable ? ["esc", "clear"] : ["esc", "to see all models"]);
   }
   const length = () => keys.reduce((n, [k, l]) => n + (k ? cells(k) + 1 : 0) + cells(l) + 3, -3);
   // The way out and a message stay; before a choice is made, "choose" also outlives "options".
@@ -578,7 +661,7 @@ export function render(menu: Menu, state: MenuState, size: MenuSize, look: MenuL
   out.push([[menu.title, "bold"], [" ".repeat(Math.max(0, layout.width - cells(menu.title) - cells(aside)))], [aside, "dim"]]);
   gap();
   if (menu.searchable) {
-    const found = isSearch(menu, state) ? visibleRows(menu, state).filter((r) => r.match).length : null;
+    const found = isSearch(menu, state) ? visibleRows(menu, state).filter((r) => r.line < 0).length : null;
     const count = found === null ? "" : found === 1 ? "1 match" : `${found} matches`;
     if (state.query) {
       const typed = clip(clean(state.query), Math.max(1, layout.width - cells(count) - 3));
@@ -592,18 +675,19 @@ export function render(menu: Menu, state: MenuState, size: MenuSize, look: MenuL
     out.push(first?.kind === "row" ? headingSegs(menu, menu.items[first.row.item]!.section, layout, true) : []);
   }
   if (!lines.length) out.push([[`No model matches "${clean(state.query)}".`, "dim"]]);
-  for (const l of shown) out.push(l.kind === "gap" ? [] : l.kind === "heading" ? headingSegs(menu, l.section, layout, false) : rowSegs(menu, state, l.row, layout));
+  for (const l of shown) out.push(l.kind === "gap" ? [] : l.kind === "heading" ? headingSegs(menu, l.section, layout, false) : l.kind === "titles" ? optionSegs(menu, l.root, layout, state, null) : rowSegs(menu, state, l.row, layout));
   const drawn = lines.length ? shown.length : 1;
   for (let i = drawn; i < height; i++) out.push([]);
   if (detail) {
-    const rowsIn = (ls: Line[]) => ls.filter((l) => l.kind === "row").length;
+    const rowsIn = (ls: Line[]) => ls.filter((l) => l.kind === "row" && !isOption(l)).length;
     const above = rowsIn(lines.slice(0, top));
     const below = rowsIn(lines.slice(top + height));
     const cue = [above ? `↑ ${above}` : "", below ? `↓ ${below}` : ""].filter(Boolean).join("  ");
     const more = cue ? ` ${cue} more` : "";
     gap();
     out.push([["─".repeat(Math.max(0, layout.width - cells(more))) + more, "dim"]]);
-    const about = visibleRows(menu, state).some((r) => r.item === state.cursor) ? detailOf(menu, state.cursor, layout, state.refused) : [];
+    const row = rowOf(menu, state);
+    const about: Seg[][] = !row ? [] : row.all ? [[[`Show all ${row.all} options of ${clean(menu.items[row.item]!.name)}`]]] : detailOf(menu, state.cursor, { ...layout, complete: layout.complete && row.line < 0 }, state.refused);
     for (let i = 0; i < detail; i++) out.push(about[i] ?? []);
   }
   gap();
@@ -634,13 +718,18 @@ export function doneLine(menu: Menu, index: number, columns: number, look: MenuL
   return paint([[`${menu.doneLabel}  `, "dim"], [name, "bold"], [rest.map((r) => ` · ${r}`).join(""), "dim"]], Math.max(columns, 20), look);
 }
 
+/** What is listed: the others come after these, so their numbers are places in the menu. */
+const listedOf = (menu: Menu): MenuItem[] => menu.items.filter((m) => !m.hidden);
+
 /** The numbered list for terminals that cannot draw: same order and sections, every option listed, no escape codes. */
-export function plainMenu(menu: Menu, columns: number): string[] {
+export function plainMenu(all: Menu, columns: number): string[] {
+  const menu = { ...all, items: listedOf(all) };
   const numbers = String(menu.items.length).length;
   const lead = " ".repeat(2 + numbers + 2);
   const names = menu.items.map((m, i) => {
-    const tags = [m.parent === null && m.option ? m.option : null, m.state, i === menu.defaultIndex ? "default" : null, m.recommended ? "recommended" : null].filter(Boolean).join(", ");
-    return clean(`${m.parent === null ? "" : "  "}${rowName(m)}${tags ? ` (${tags})` : ""}`);
+    const label = m.line && (m.option || m.line.speed) ? [m.line.label, m.line.speed].filter(Boolean).join(", ") : m.option;
+    const tags = [m.parent === null ? label : null, m.state, i === menu.defaultIndex ? "default" : null, m.recommended ? "recommended" : null].filter(Boolean).join(", ");
+    return clean(`${m.parent === null ? rowName(m) : `  ${label ?? m.name}`}${tags ? ` (${tags})` : ""}`);
   });
   const keys = (["context", "input", "cached", "output"] as Column[]).filter((c) => menu.items.some((m) => (c === "context" ? m.context : m.price)));
   const cols: { title: string; values: string[]; right: boolean }[] = [
@@ -983,7 +1072,7 @@ async function askPlain(menu: Menu, t: MenuTerminal): Promise<number | null> {
   rl.on("close", stop);
   process.on("SIGINT", stop);
   try {
-    if (menu.items.every((m) => m.state !== null)) t.output.write("None of these can be started now.\n");
+    if (listedOf(menu).every((m) => m.state !== null)) t.output.write("None of these can be started now.\n");
     for (;;) {
       const hint = menu.defaultIndex >= 0 ? ` [${menu.defaultIndex + 1}]` : "";
       t.output.write(`Number${hint} (q to cancel): `);
@@ -996,13 +1085,13 @@ async function askPlain(menu: Menu, t: MenuTerminal): Promise<number | null> {
       if (/^q(uit)?$/i.test(a)) return null;
       if (!a && menu.defaultIndex >= 0) return menu.defaultIndex;
       const n = Number(a);
-      if (/^\d+$/.test(a) && n >= 1 && n <= menu.items.length) {
+      if (/^\d+$/.test(a) && n >= 1 && n <= listedOf(menu).length) {
         const m = menu.items[n - 1]!;
         if (m.state === null) return n - 1;
         t.output.write(`${clean(m.option ? `${m.name}, ${m.option}` : m.name)} cannot be started. ${clean(m.reason ?? m.state)}. Choose another number.\n`);
         continue;
       }
-      t.output.write(`Type a number from 1 to ${menu.items.length}.\n`);
+      t.output.write(`Type a number from 1 to ${listedOf(menu).length}.\n`);
     }
   } finally {
     process.off("SIGINT", stop);
