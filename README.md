@@ -104,6 +104,7 @@ Qwen3.5 4B and 9B have recorded Claude Code and OpenCode runs on release-candida
 
 Local inference needs no account. When you also want your Macs available from other computers, or to
 your team, connect them to a Manthan workspace (sign up at [manthanlabs.io](https://manthanlabs.io)).
+A new Manthan account currently needs an Indian mobile number (+91) that can receive an SMS code.
 Create an install code in the Manthan console (Run on your Mac), then on each Mac:
 
 ```sh

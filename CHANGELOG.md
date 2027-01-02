@@ -11,6 +11,13 @@ those tags below.
 
 ## [Unreleased]
 
+## [0.1.25] - 2027-01-02
+
+### Fixed
+
+- Whole numbers above 9,007,199,254,740,991 (2^53 - 1) in tool calls keep every digit. Before, a long record ID such as
+  9007199254740993 could reach the tool, or the model on a later turn, with its last digits changed.
+
 ## [0.1.24] - 2026-12-28
 
 ### Changed

@@ -6,6 +6,7 @@
 import { estimateMessageTokens } from "./prompt-lcp";
 import { mediaKindOf, toOpenAIMediaPart, type ChatContentPart } from "./media-content";
 import { anthropicPromptTooLongMessage } from "./context-overflow";
+import { exactCopyOf, isExactNumber, parseJsonExact, rememberExact, stringifyExact } from "./exact-json-numbers";
 import { adjustBashBackgroundArgs } from "./tool-calling/bash-background";
 import { CLAUDE_FILE_BODY_MAX, claudeOutboundPolicy as policy } from "./anthropic-outbound-policy";
 
@@ -260,13 +261,16 @@ const STRIP_TOOL_KEYS = new Set([
 ]);
 
 function stripCacheControlFromBlock(block: unknown): unknown {
-  if (!block || typeof block !== "object") return block;
+  if (!block || typeof block !== "object" || isExactNumber(block)) return block;
   if (Array.isArray(block)) return block.map(stripCacheControlFromBlock);
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(block as Record<string, unknown>)) {
     if (k === "cache_control") continue;
     out[k] = k === "content" ? stripCacheControlFromBlock(v) : v;
   }
+  // The copy prints the same digits as the block it was made from.
+  const exact = exactCopyOf(block);
+  if (exact) rememberExact(out, stripCacheControlFromBlock(exact));
   return out;
 }
 
@@ -673,7 +677,7 @@ export function anthropicRequestToOpenAi(
           type: "function" as const,
           function: {
             name: String(b.name || ""),
-            arguments: JSON.stringify(b.input ?? {}),
+            arguments: stringifyExact(b.input ?? {}),
           },
         }));
         // Claude Code replays the thinking block beside each tool_use. The
@@ -706,7 +710,7 @@ export function anthropicRequestToOpenAi(
         const c = tr.content;
         if (typeof c === "string") content = c;
         else if (Array.isArray(c)) content = textFromBlocks(c as AnthropicContentBlock[]);
-        else if (c != null) content = JSON.stringify(c);
+        else if (c != null) content = stringifyExact(c);
         if (tr.is_error) {
           content = content ? `Tool error:\n${content}` : "Tool error";
         }
@@ -1040,7 +1044,7 @@ export function openAiChatToAnthropicMessage(
     }
     let input: unknown = {};
     try {
-      input = JSON.parse(argsRaw || "{}");
+      input = parseJsonExact(argsRaw || "{}");
     } catch {
       input = { raw: fn.arguments };
     }

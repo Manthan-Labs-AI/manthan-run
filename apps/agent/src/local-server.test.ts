@@ -488,3 +488,41 @@ describe("banner", () => {
     expect(localBaseUrl("::1", 9000)).toBe("http://[::1]:9000");
   });
 });
+
+test("/v1/messages: a whole number past 2^53 keeps its digits to the model and back to the client", async () => {
+  const seen: AgentJob[] = [];
+  const { base } = await start(async (job) => {
+    seen.push(job);
+    sendAgentFrame({
+      type: "job_result",
+      jobId: job.id,
+      content: "",
+      finish_reason: "tool_calls",
+      stop_sequence: null,
+      tool_calls: [{ id: "call_2", type: "function", function: { name: "get_order", arguments: '{"id":9007199254740995}' } }],
+      tokensIn: 3,
+      tokensOut: 1,
+    });
+  });
+  const res = await fetch(`${base}/v1/messages`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "anthropic-version": "2023-06-01" },
+    body: `{"model":"${MODEL}","max_tokens":64,"tools":[{"name":"get_order","input_schema":{"type":"object","properties":{"id":{"type":"integer"}},"required":["id"]}}],"messages":[
+      {"role":"user","content":"look it up"},
+      {"role":"assistant","content":[{"type":"tool_use","id":"call_1","name":"get_order","input":{"id":9007199254740993}}]},
+      {"role":"user","content":[{"type":"tool_result","tool_use_id":"call_1","content":{"id":9007199254740993,"content":9007199254740993}}]}]}`,
+  });
+  expect(res.status).toBe(200);
+  expect(JSON.stringify(seen[0]!.messages)).toContain('{\\"id\\":9007199254740993}');
+  expect(JSON.stringify(seen[0]!.messages)).toContain('{\\"id\\":9007199254740993,\\"content\\":9007199254740993}');
+  expect(seen[0]!.max_tokens).toBe(64);
+  expect(await res.text()).toContain('"input":{"id":9007199254740995}');
+});
+
+test("/v1/messages: a body that is not JSON is still a 400", async () => {
+  const { base } = await start(async (job) => result(job.id));
+  for (const body of ["", '{"model":']) {
+    const res = await fetch(`${base}/v1/messages`, { method: "POST", headers: { "content-type": "application/json" }, body });
+    expect(res.status).toBe(400);
+  }
+});

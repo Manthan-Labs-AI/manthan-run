@@ -6,6 +6,7 @@
  * call with run_in_background=true. A chain of both is refused so setup can
  * finish before the long-running process starts.
  */
+import { parseJsonExact } from "../exact-json-numbers";
 
 export const BASH_BACKGROUND_CONTRACT =
   "Bash runs on the user's machine. A localhost service started here is on that machine. A background job stays alive across later turns.\n" +
@@ -72,7 +73,7 @@ export function adjustBashBackgroundArgs(argsRaw: string): {
 } {
   let obj: Record<string, unknown>;
   try {
-    const parsed = JSON.parse(argsRaw || "{}") as unknown;
+    const parsed = parseJsonExact(argsRaw || "{}");
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       return { argsRaw, blockReason: null };
     }

@@ -8,6 +8,13 @@ import type {
   OpenAIToolDefinition,
   SchemaValidationResult,
 } from "./types";
+import {
+  isExactInteger,
+  isExactNumber,
+  jsonValueToString,
+  numberFromText,
+  parseJsonExact,
+} from "../exact-json-numbers";
 
 export function newToolCallId(): string {
   return `call_${Math.random().toString(36).slice(2, 12)}`;
@@ -81,13 +88,13 @@ function isType(value: unknown, type: string): boolean {
     case "string":
       return typeof value === "string";
     case "number":
-      return typeof value === "number" && Number.isFinite(value);
+      return (typeof value === "number" && Number.isFinite(value)) || isExactNumber(value);
     case "integer":
-      return typeof value === "number" && Number.isInteger(value);
+      return (typeof value === "number" && Number.isInteger(value)) || isExactInteger(value);
     case "boolean":
       return typeof value === "boolean";
     case "object":
-      return value !== null && typeof value === "object" && !Array.isArray(value);
+      return value !== null && typeof value === "object" && !Array.isArray(value) && !isExactNumber(value);
     case "array":
       return Array.isArray(value);
     case "null":
@@ -101,13 +108,12 @@ function coerceToType(value: unknown, type: string): unknown {
   if (isType(value, type)) return value;
   if (type === "string") {
     if (value == null) return "";
-    return String(value);
+    return jsonValueToString(value);
   }
   if (type === "number" || type === "integer") {
-    if (typeof value === "string" && value.trim() && !Number.isNaN(Number(value))) {
-      const n = Number(value);
-      return type === "integer" ? Math.trunc(n) : n;
-    }
+    const n = typeof value === "string" ? numberFromText(value) : null;
+    if (typeof n === "number") return type === "integer" ? Math.trunc(n) : n;
+    if (n) return n;
   }
   if (type === "boolean") {
     if (value === "true" || value === 1) return true;
@@ -115,7 +121,7 @@ function coerceToType(value: unknown, type: string): unknown {
   }
   if (type === "array" && typeof value === "string") {
     try {
-      const p = JSON.parse(value);
+      const p = parseJsonExact(value);
       if (Array.isArray(p)) return p;
     } catch {
       // ignore
@@ -123,7 +129,7 @@ function coerceToType(value: unknown, type: string): unknown {
   }
   if (type === "object" && typeof value === "string") {
     try {
-      const p = JSON.parse(value);
+      const p = parseJsonExact(value);
       if (p && typeof p === "object" && !Array.isArray(p)) return p;
     } catch {
       // ignore
@@ -149,7 +155,7 @@ export function validateToolArguments(
       parsed = {};
     } else {
       try {
-        parsed = JSON.parse(trimmed);
+        parsed = parseJsonExact(trimmed);
       } catch {
         // Unambiguous single-property repair when schema has exactly one required string.
         const props = (tool.parameters.properties || {}) as Record<
@@ -191,7 +197,7 @@ export function validateToolArguments(
     }
   }
 
-  if (parsed == null || typeof parsed !== "object" || Array.isArray(parsed)) {
+  if (parsed == null || typeof parsed !== "object" || Array.isArray(parsed) || isExactNumber(parsed)) {
     // Single required string param: wrap scalar.
     const props = (tool.parameters.properties || {}) as Record<
       string,
@@ -201,7 +207,7 @@ export function validateToolArguments(
       ? (tool.parameters.required as string[])
       : [];
     if (required.length === 1 && (props[required[0]!]?.type === "string" || !props[required[0]!])) {
-      parsed = { [required[0]!]: parsed == null ? "" : String(parsed) };
+      parsed = { [required[0]!]: parsed == null ? "" : jsonValueToString(parsed) };
       repaired = true;
     } else {
       return {

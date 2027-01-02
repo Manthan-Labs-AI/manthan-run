@@ -15,6 +15,7 @@ import type {
   ParsedToolAttempt,
   ToolStreamEmit,
 } from "../types";
+import { numberFromText, parseJsonExact } from "../../exact-json-numbers";
 import { extractAllForTools } from "./common";
 import { newToolCallId } from "../schema";
 
@@ -73,7 +74,7 @@ function jsonArgBody(body: string): Record<string, unknown> | null {
   const t = body.trim();
   if (!t.startsWith("{") && !t.startsWith('"')) return null;
   try {
-    const parsed = JSON.parse(t.startsWith("{") ? t : `{${t}}`) as unknown;
+    const parsed = parseJsonExact(t.startsWith("{") ? t : `{${t}}`) as unknown;
     return parsed && typeof parsed === "object" && !Array.isArray(parsed)
       ? (parsed as Record<string, unknown>)
       : null;
@@ -168,7 +169,7 @@ function parseGemma4Value(
   // number
   const num = s.slice(i).match(/^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/);
   if (num) {
-    return { value: Number(num[0]), next: i + num[0].length };
+    return { value: numberFromText(num[0]) ?? num[0], next: i + num[0].length };
   }
 
   // bare identifier / fallback until comma or end

@@ -55,3 +55,16 @@ describe("reshapeMessagesForNemotronCascadeTemplate", () => {
     expect(isNemotronCascadeTemplateModel("qwen3.6-27b")).toBe(false);
   });
 });
+
+test("a whole number past 2^53 in replayed arguments keeps its digits", () => {
+  const out = reshapeMessagesForNemotronCascadeTemplate([
+    { role: "assistant", tool_calls: [{ function: { name: "get_order", arguments: '{"id":9007199254740993,"n":7}' } }] },
+  ]);
+  expect(JSON.stringify(out)).toContain('"arguments":{"id":9007199254740993,"n":7}');
+});
+
+test("arguments that are not an object stay the text they were", () => {
+  const tc = { function: { name: "get_order", arguments: "9007199254740993" } };
+  const out = reshapeMessagesForNemotronCascadeTemplate([{ role: "assistant", tool_calls: [tc] }]);
+  expect(JSON.stringify(out)).toContain('"arguments":"9007199254740993"');
+});

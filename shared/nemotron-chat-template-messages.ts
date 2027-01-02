@@ -8,6 +8,8 @@
  * is rewritten.
  */
 
+import { isExactNumber, parseJsonExact } from "./exact-json-numbers";
+
 const NEMOTRON_CASCADE_IDS = new Set([
   "nemotron-cascade-2",
   "nemotron-cascade-2-30b-a3b",
@@ -24,8 +26,8 @@ function argumentsObject(raw: unknown): Record<string, unknown> | null {
   }
   if (typeof raw !== "string") return null;
   try {
-    const parsed = JSON.parse(raw) as unknown;
-    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+    const parsed = parseJsonExact(raw);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed) && !isExactNumber(parsed)) {
       return parsed as Record<string, unknown>;
     }
   } catch {

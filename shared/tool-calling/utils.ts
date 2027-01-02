@@ -1,4 +1,5 @@
 /** Shared text utilities for model tool adapters. */
+import { numberFromText, parseJsonExact } from "../exact-json-numbers";
 
 export function stripAssistantMessageWrappers(text: string): string {
   if (!text) return text;
@@ -455,13 +456,13 @@ export function coerceXmlArgValue(raw: string): unknown {
   if (t === "true") return true;
   if (t === "false") return false;
   if (t === "null") return null;
-  if (/^-?\d+(\.\d+)?$/.test(t)) return Number(t);
+  if (/^-?\d+(\.\d+)?$/.test(t)) return numberFromText(t) ?? t;
   if (
     (t.startsWith("{") && t.endsWith("}")) ||
     (t.startsWith("[") && t.endsWith("]"))
   ) {
     try {
-      return JSON.parse(t);
+      return parseJsonExact(t);
     } catch {
       // keep string
     }

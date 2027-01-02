@@ -41,6 +41,7 @@ import {
   wireContextFor,
 } from "./local-wire";
 import { assertLocalMode, localApiKeyPath, localServerStatePath } from "./run-mode";
+import { parseAnthropicRequestJson } from "../../../shared/exact-json-numbers";
 import { homeFor } from "../../../shared/state-dir";
 
 /** A stalled client: more than this much response text waiting to be read cancels the job. */
@@ -445,7 +446,8 @@ export function startLocalServer(deps: LocalServerDeps): LocalServerHandle {
   const runChat = async (req: Request, surface: Surface): Promise<Response> => {
     let rawBody: unknown;
     try {
-      rawBody = await req.json();
+      // An Anthropic tool call arrives as JSON values and is printed again for the model: its numbers keep their digits.
+      rawBody = surface === "anthropic" ? parseAnthropicRequestJson(await req.text()) : await req.json();
     } catch {
       return refuse(req, surface, 400, openAiError(400, "The request body is not valid JSON.", "invalid_json"));
     }

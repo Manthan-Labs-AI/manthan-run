@@ -90,3 +90,9 @@ describe("bash stay-running contract", () => {
     expect(field).not.toContain("x".repeat(20));
   });
 });
+
+test("a rewritten call keeps the digits of its other arguments", () => {
+  const out = adjustBashBackgroundArgs('{"command":"npm run dev &","ticket":9007199254740993}');
+  expect(out.argsRaw).toContain('"run_in_background":true');
+  expect(out.argsRaw).toContain('"ticket":9007199254740993');
+});

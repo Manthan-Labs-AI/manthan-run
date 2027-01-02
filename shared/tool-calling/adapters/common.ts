@@ -3,6 +3,7 @@
  */
 
 import type { AllowedTool, ParsedToolAttempt } from "../types";
+import { isExactNumber, jsonValueToString, numberFromText, parseJsonExact } from "../../exact-json-numbers";
 import { argsToString } from "../schema";
 import {
   balancedJsonArrayAt,
@@ -71,7 +72,7 @@ export function sanitizeQwenParameterBleed(args: unknown): unknown {
     // string field; treating the whole blob as parameter markup drops keys.
     if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
       try {
-        return sanitizeQwenParameterBleed(JSON.parse(trimmed));
+        return sanitizeQwenParameterBleed(parseJsonExact(trimmed));
       } catch {
         // fall through
       }
@@ -80,7 +81,7 @@ export function sanitizeQwenParameterBleed(args: unknown): unknown {
     if (asParams) return asParams;
     return args;
   }
-  if (!args || typeof args !== "object" || Array.isArray(args)) return args;
+  if (!args || typeof args !== "object" || Array.isArray(args) || isExactNumber(args)) return args;
   const obj: Record<string, unknown> = {
     ...(args as Record<string, unknown>),
   };
@@ -120,7 +121,7 @@ export function parseNamedJsonPayload(
   if (!trimmed) return null;
   if (trimmed.startsWith("{")) {
     try {
-      const obj = JSON.parse(trimmed) as Record<string, unknown>;
+      const obj = parseJsonExact(trimmed) as Record<string, unknown>;
       const named =
         (typeof obj.name === "string" && obj.name) ||
         (typeof obj.tool === "string" && obj.tool) ||
@@ -155,7 +156,7 @@ export function parseNamedJsonPayload(
     try {
       return {
         name: named[1]!,
-        arguments: JSON.parse(named[2]!),
+        arguments: parseJsonExact(named[2]!),
         source: "name_json_line",
       };
     } catch {
@@ -190,8 +191,8 @@ export function parseDevstralFunctionInner(inner: string): ParsedToolAttempt | n
   const name =
     typeof nameRaw === "string"
       ? nameRaw.trim()
-      : typeof nameRaw === "number" || typeof nameRaw === "boolean"
-        ? String(nameRaw)
+      : typeof nameRaw === "number" || typeof nameRaw === "boolean" || isExactNumber(nameRaw)
+        ? jsonValueToString(nameRaw)
         : "";
   if (!name) return null;
   let args: unknown = {};
@@ -201,13 +202,13 @@ export function parseDevstralFunctionInner(inner: string): ParsedToolAttempt | n
       const s = children.arguments.trim();
       if (s.startsWith("{") || s.startsWith("[")) {
         try {
-          args = JSON.parse(s);
+          args = parseJsonExact(s);
         } catch {
           args = { input: s };
         }
       } else args = { input: s };
     } else args = children.arguments;
-  } else if (children.parameters != null && typeof children.parameters === "object") {
+  } else if (children.parameters != null && typeof children.parameters === "object" && !isExactNumber(children.parameters)) {
     args = children.parameters;
   } else {
     const rest: Record<string, unknown> = { ...children };
@@ -246,7 +247,7 @@ function cohereActionItemToAttempt(
     const s = args.trim();
     if (s.startsWith("{") || s.startsWith("[")) {
       try {
-        args = JSON.parse(s);
+        args = parseJsonExact(s);
       } catch {
         args = { input: s };
       }
@@ -279,7 +280,7 @@ export function parseCohereActionItems(inner: string): ParsedToolAttempt[] {
     const arrJson = balancedJsonArrayAt(trimmed, arrStart);
     if (arrJson) {
       try {
-        const items = JSON.parse(arrJson) as unknown;
+        const items = parseJsonExact(arrJson);
         if (Array.isArray(items)) {
           for (const item of items) {
             const a = cohereActionItemToAttempt(item);
@@ -299,7 +300,7 @@ export function parseCohereActionItems(inner: string): ParsedToolAttempt[] {
     const objJson = balancedJsonObjectAt(trimmed, objStart);
     if (objJson) {
       try {
-        const a = cohereActionItemToAttempt(JSON.parse(objJson));
+        const a = cohereActionItemToAttempt(parseJsonExact(objJson));
         if (a) return [a];
       } catch {
         // ignore
@@ -432,7 +433,7 @@ export function extractStructuredMarkup(text: string): ExtractBundle {
           end: braceAt + json.length,
           a: {
             name: m[1]!.trim(),
-            arguments: JSON.parse(json),
+            arguments: parseJsonExact(json),
             source: "mistral_tool_calls",
           },
         });
@@ -526,7 +527,7 @@ export function extractStructuredMarkup(text: string): ExtractBundle {
   if (attempts.length === 0) {
     const trimmed = content.trim();
     const bare = parseNamedJsonPayload(trimmed);
-    if (bare && (bare.name || typeof bare.arguments === "object")) {
+    if (bare && (bare.name || (typeof bare.arguments === "object" && !isExactNumber(bare.arguments)))) {
       if (bare.name) {
         bare.source = "bare_json";
         attempts.push(bare);
@@ -596,7 +597,7 @@ function jsonObjectAfterName(
     const json = balancedJsonObjectAt(content, i);
     if (json) {
       try {
-        const obj = JSON.parse(json) as unknown;
+        const obj = parseJsonExact(json);
         if (obj && typeof obj === "object" && !Array.isArray(obj)) {
           return { obj: obj as Record<string, unknown> };
         }
@@ -873,7 +874,7 @@ function parseOpenHandsArgBody(
         (val.startsWith("[") && val.endsWith("]")))
     ) {
       try {
-        val = JSON.parse(val);
+        val = parseJsonExact(val);
       } catch {
         // keep string
       }
@@ -932,7 +933,7 @@ function argKeyDeclaredType(
 
 function jsonOr(raw: string, fallback: unknown): unknown {
   try {
-    return JSON.parse(raw);
+    return parseJsonExact(raw);
   } catch {
     return fallback;
   }
@@ -955,8 +956,7 @@ export function coerceArgKeyValue(
     return raw;
   }
   if (declared === "number" || declared === "integer") {
-    const n = Number(trimmed);
-    return trimmed !== "" && Number.isFinite(n) ? n : raw;
+    return numberFromText(trimmed) ?? raw;
   }
   if (declared === "object" || declared === "array") {
     return jsonOr(trimmed, raw);
@@ -967,7 +967,7 @@ export function coerceArgKeyValue(
   if (/^true$/i.test(trimmed)) return true;
   if (/^false$/i.test(trimmed)) return false;
   if (trimmed === "null") return null;
-  if (/^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(trimmed)) return Number(trimmed);
+  if (/^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(trimmed)) return numberFromText(trimmed) ?? raw;
   if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
     return jsonOr(trimmed, raw);
   }
